@@ -121,7 +121,7 @@
   pointer-events: none;
 }
 
-/* 3. Typography & Sub-captions (Centered directly below logo) */
+/* 3. Typography & Sub-captions (Bold Editorial Serif matching next page) */
 .bi-brand-info {
   margin-top: 18px;
   display: flex;
@@ -134,28 +134,30 @@
 }
 
 .bi-title {
-  font-family: var(--font-editorial, "Instrument Serif", "Cormorant Garamond", "Playfair Display", Georgia, serif);
-  font-size: 2.2rem;
-  font-weight: 400;
-  letter-spacing: 0.14em;
+  font-family: "Cormorant Garamond", "Playfair Display", var(--font-editorial, "Instrument Serif", Georgia, serif);
+  font-size: 2.7rem;
+  font-weight: 700;
+  letter-spacing: 0.16em;
   text-transform: uppercase;
   margin: 0;
   line-height: 1.1;
-  background: linear-gradient(135deg, #ffffff 40%, #dce8ff 75%, #a8c8ff 100%);
+  background: linear-gradient(135deg, #ffffff 40%, #e0edff 70%, #b4d3ff 100%);
   -webkit-background-clip: text;
   -webkit-text-fill-color: transparent;
-  filter: drop-shadow(0 2px 14px rgba(0, 102, 255, 0.45));
+  filter: drop-shadow(0 3px 18px rgba(0, 102, 255, 0.6));
+  -webkit-text-stroke: 0.6px rgba(255, 255, 255, 0.7);
 }
 
 .bi-subtitle {
   font-family: var(--font-editorial, "Instrument Serif", "Cormorant Garamond", Georgia, serif);
   font-style: italic;
-  font-size: 0.96rem;
+  font-size: 1.05rem;
   font-weight: 400;
   letter-spacing: 0.08em;
-  color: #9cbfe8;
-  margin-top: 4px;
+  color: #a8c8f8;
+  margin-top: 6px;
   opacity: 0.95;
+  text-shadow: 0 2px 12px rgba(0, 0, 0, 0.8);
 }
 
 .bi-tag-badge {
@@ -189,90 +191,31 @@
   100% { opacity: 1; transform: scale(1.15); }
 }
 
-/* 4. Top Controls (Sound & Skip) */
-.bi-top-controls {
-  position: absolute;
-  top: 24px;
-  right: 28px;
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  z-index: 50;
-  transition: opacity 0.3s ease, transform 0.3s ease;
-  animation: biFadeIn 0.5s ease forwards;
-}
-
-@keyframes biFadeIn {
-  from { opacity: 0; transform: translateY(-8px); }
-  to { opacity: 1; transform: translateY(0); }
-}
-
-.bi-ctrl-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 7px 14px;
-  border-radius: 999px;
-  background: rgba(255, 255, 255, 0.08);
-  border: 1px solid rgba(255, 255, 255, 0.18);
-  color: #e2e8f0;
-  font-size: 0.74rem;
-  font-weight: 600;
-  letter-spacing: 0.06em;
-  cursor: pointer;
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
-  transition: all 0.2s ease;
-}
-
-.bi-ctrl-btn:hover {
-  background: rgba(255, 255, 255, 0.18);
-  border-color: rgba(255, 255, 255, 0.35);
-  color: #ffffff;
-  transform: translateY(-1px);
-}
-
-.bi-skip-btn {
-  background: rgba(0, 102, 255, 0.2);
-  border-color: rgba(0, 140, 255, 0.4);
-  color: #93c5fd;
-}
-
-.bi-skip-btn:hover {
-  background: rgba(0, 102, 255, 0.35);
-  border-color: rgba(0, 140, 255, 0.65);
-  color: #ffffff;
-}
-
-/* 5. Top-Left Docked Logo Pill in Navigation Header */
+/* 4. Top-Left Docked Brand Signature (Seamlessly matched to website live background & classic design) */
 .bi-docked-pill {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
-  padding: 4px 12px 4px 6px;
-  border-radius: 9999px;
-  background: rgba(10, 18, 36, 0.88);
-  backdrop-filter: blur(14px);
-  -webkit-backdrop-filter: blur(14px);
-  border: 1px solid rgba(255, 255, 255, 0.16);
-  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.4), 0 0 12px rgba(0, 102, 255, 0.2);
+  gap: 12px;
+  padding: 6px 10px;
+  border-radius: 12px;
+  background: transparent;
+  border: none;
+  box-shadow: none;
   cursor: pointer;
-  transition: all 0.25s ease;
+  transition: all 0.22s cubic-bezier(0.16, 1, 0.3, 1);
   text-decoration: none;
 }
 
 .bi-docked-pill:hover {
-  background: rgba(15, 28, 56, 0.95);
-  border-color: rgba(0, 140, 255, 0.45);
-  box-shadow: 0 6px 24px rgba(0, 102, 255, 0.35);
+  background: rgba(255, 255, 255, 0.08);
   transform: translateY(-1px);
 }
 
 .bi-docked-logo-img {
-  height: 28px;
+  height: 36px;
   width: auto;
   object-fit: contain;
-  filter: drop-shadow(0 2px 6px rgba(0, 0, 0, 0.4));
+  filter: drop-shadow(0 2px 8px rgba(0, 0, 0, 0.5));
   display: block;
   opacity: 1;
 }
@@ -280,25 +223,41 @@
 .bi-docked-pill .bi-docked-text {
   display: flex;
   flex-direction: column;
-  line-height: 1.1;
+  line-height: 1.15;
   text-align: left;
 }
 
 .bi-docked-pill .bi-docked-name {
-  font-family: 'Plus Jakarta Sans', system-ui, sans-serif;
-  font-size: 0.78rem;
-  font-weight: 800;
-  letter-spacing: 0.08em;
+  font-family: "Cormorant Garamond", var(--font-editorial, "Instrument Serif", Georgia, serif);
+  font-size: 1.25rem;
+  font-weight: 700;
+  letter-spacing: 0.09em;
   color: #ffffff;
   text-transform: uppercase;
+  text-shadow: 0 2px 10px rgba(0, 0, 0, 0.7);
 }
 
 .bi-docked-pill .bi-docked-sub {
   font-family: 'Inter', system-ui, sans-serif;
-  font-size: 0.62rem;
+  font-size: 0.65rem;
   font-weight: 600;
-  color: #93c5fd;
-  letter-spacing: 0.05em;
+  color: rgba(255, 255, 255, 0.75);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  text-shadow: 0 1px 8px rgba(0, 0, 0, 0.6);
+}
+
+/* Light mode support for portals */
+html[data-theme="light"] .bi-docked-pill .bi-docked-name {
+  color: var(--navy-900, #0A1628);
+  text-shadow: none;
+}
+html[data-theme="light"] .bi-docked-pill .bi-docked-sub {
+  color: var(--blue-700, #0050C8);
+  text-shadow: none;
+}
+html[data-theme="light"] .bi-docked-pill:hover {
+  background: rgba(0, 80, 200, 0.08);
 }
 
 /* Replay trigger button in top navigation */
@@ -325,12 +284,21 @@
     width: min(340px, 85vw);
   }
   .bi-title {
-    font-size: 1.7rem;
+    font-size: 2.0rem;
     letter-spacing: 0.12em;
   }
   .bi-subtitle {
-    font-size: 0.82rem;
+    font-size: 0.88rem;
     letter-spacing: 0.06em;
+  }
+  .bi-docked-logo-img {
+    height: 30px;
+  }
+  .bi-docked-pill .bi-docked-name {
+    font-size: 1.1rem;
+  }
+  .bi-docked-pill .bi-docked-sub {
+    font-size: 0.6rem;
   }
   .top-left-bar {
     top: 12px;

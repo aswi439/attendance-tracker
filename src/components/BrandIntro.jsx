@@ -16,7 +16,6 @@ export default function BrandIntro({ onComplete, forcePlay = false }) {
   const [stage, setStage] = useState('playing');
   const [showBrandText, setShowBrandText] = useState(false);
   const [visible, setVisible] = useState(true);
-  const [isMuted, setIsMuted] = useState(true);
   const [videoStarted, setVideoStarted] = useState(false);
   const videoRef = useRef(null);
   const transitionStartedRef = useRef(false);
@@ -107,22 +106,6 @@ export default function BrandIntro({ onComplete, forcePlay = false }) {
     }
   }
 
-  function handleSkip() {
-    transitionStartedRef.current = true;
-    zoomingStartedRef.current = true;
-    setStage('done');
-    setVisible(false);
-    if (onComplete) onComplete();
-  }
-
-  function toggleSound(e) {
-    e.stopPropagation();
-    if (!videoRef.current) return;
-    const nextMute = !isMuted;
-    videoRef.current.muted = nextMute;
-    setIsMuted(nextMute);
-  }
-
   if (!visible) return null;
 
   const isPlaying = stage === 'playing';
@@ -153,7 +136,7 @@ export default function BrandIntro({ onComplete, forcePlay = false }) {
               ref={videoRef}
               src="/logo-assembly.mp4"
               autoPlay
-              muted={isMuted}
+              muted
               playsInline
               preload="auto"
               onTimeUpdate={handleTimeUpdate}
@@ -182,53 +165,6 @@ export default function BrandIntro({ onComplete, forcePlay = false }) {
               <span>WorkTrack Attendance System</span>
             </div>
           </div>
-
-          {/* Top Controls: Sound Toggle & Skip Button */}
-          <div
-            className="bi-top-controls"
-            style={{
-              opacity: isZooming ? 0 : 1,
-              pointerEvents: isZooming ? 'none' : 'auto',
-            }}
-          >
-            <button
-              type="button"
-              className="bi-ctrl-btn"
-              onClick={toggleSound}
-              title={isMuted ? 'Unmute Sound' : 'Mute Sound'}
-            >
-              {isMuted ? (
-                <>
-                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                    <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" />
-                    <line x1="23" y1="9" x2="17" y2="15" />
-                    <line x1="17" y1="9" x2="23" y2="15" />
-                  </svg>
-                  <span>Sound Off</span>
-                </>
-              ) : (
-                <>
-                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                    <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" />
-                    <path d="M19.07 4.93a10 10 0 0 1 0 14.14M15.54 8.46a5 5 0 0 1 0 7.07" />
-                  </svg>
-                  <span style={{ color: '#60a5fa' }}>Sound On</span>
-                </>
-              )}
-            </button>
-
-            <button
-              type="button"
-              className="bi-ctrl-btn bi-skip-btn"
-              onClick={handleSkip}
-              title="Skip to portal"
-            >
-              <span>Skip</span>
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-                <polyline points="9 18 15 12 9 6" />
-              </svg>
-            </button>
-          </div>
         </div>
       )}
 
@@ -254,8 +190,8 @@ export default function BrandIntro({ onComplete, forcePlay = false }) {
 }
 
 /**
- * BrandLogoHeader - Reusable top header pill for Landing, Supervisor, and Admin
- * Displays the client logo and allows clicking to replay the exact cinematic intro.
+ * BrandLogoHeader - Reusable top header brand signature for Landing, Supervisor, and Admin
+ * Seamlessly matches the live website background and classic design with zero box/capsule borders.
  */
 export function BrandLogoHeader({ onReplay, subtitle = 'Attendance System' }) {
   return (
