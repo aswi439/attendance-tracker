@@ -1,67 +1,96 @@
 import React, { useState, useEffect, useRef } from 'react';
 import './BrandIntro.css';
 
-export default function BrandIntro({ onComplete, forcePlay = false }) {
-  // stages: 'assembly' (0 - 3.2s) -> 'glide' (3.2s - 4.2s) -> 'done' (4.2s+)
+export default function BrandIntro({ onComplete }) {
+  // stages: 'assembly' -> 'glide' -> 'done'
   const [stage, setStage] = useState('assembly');
   const [showBrandText, setShowBrandText] = useState(false);
   const [glideCoords, setGlideCoords] = useState({ x: 0, y: 0, scale: 1 });
   const [visible, setVisible] = useState(true);
   const [isMuted, setIsMuted] = useState(true);
+  const [videoStarted, setVideoStarted] = useState(false);
   const videoRef = useRef(null);
+  const glideStartedRef = useRef(false);
 
   useEffect(() => {
-    if (!forcePlay) {
-      const alreadySeen = sessionStorage.getItem('al_taba_intro_seen');
-      if (alreadySeen) {
-        setVisible(false);
-        if (onComplete) onComplete();
-        return;
-      }
+    // Attempt playback immediately on mount
+    if (videoRef.current) {
+      videoRef.current.muted = true;
+      videoRef.current.play().catch(() => {
+        // Fallback if browser prevents autoplay
+        setTimeout(() => {
+          if (!glideStartedRef.current) {
+            triggerGlide();
+          }
+        }, 3200);
+      });
     }
 
-    sessionStorage.setItem('al_taba_intro_seen', '1');
-
-    // 1. Reveal brand typography after logo pieces begin coming together (~2.4s)
-    const tText = setTimeout(() => {
-      setShowBrandText(true);
-    }, 2400);
-
-    // 2. Begin glide-to-top transition at 3.3s (when logo assembly is complete)
-    const tGlide = setTimeout(() => {
-      startGlide();
-    }, 3300);
-
-    // 3. Mark complete at 4.25s
-    const tDone = setTimeout(() => {
-      setStage('done');
-      setVisible(false);
-      if (onComplete) onComplete();
-    }, 4250);
+    // Safety timeout: if video is blocked or CDN lags, proceed after 4.5s
+    const safetyTimer = setTimeout(() => {
+      if (!glideStartedRef.current) {
+        triggerGlide();
+      }
+    }, 4500);
 
     return () => {
-      clearTimeout(tText);
-      clearTimeout(tGlide);
-      clearTimeout(tDone);
+      clearTimeout(safetyTimer);
     };
-  }, [forcePlay, onComplete]);
+  }, []);
 
-  function startGlide() {
+  function triggerGlide() {
+    if (glideStartedRef.current) return;
+    glideStartedRef.current = true;
+
     const isMobile = window.innerWidth < 768;
-    // Calculate vector from center of screen to top-left brand header badge
     const targetY = -(window.innerHeight / 2 - 38);
     const targetX = isMobile ? 0 : -(window.innerWidth / 2 - 140);
     const targetScale = isMobile ? 0.16 : 0.20;
 
     setGlideCoords({ x: targetX, y: targetY, scale: targetScale });
     setStage('glide');
+
+    // Complete transition after 950ms glide
+    setTimeout(() => {
+      setStage('done');
+      setVisible(false);
+      if (onComplete) onComplete();
+    }, 950);
+  }
+
+  function handleTimeUpdate() {
+    if (!videoRef.current) return;
+    const cur = videoRef.current.currentTime;
+
+    if (cur > 0.1 && !videoStarted) {
+      setVideoStarted(true);
+    }
+
+    // Reveal company text as logo forms
+    if (cur >= 2.0 && !showBrandText) {
+      setShowBrandText(true);
+    }
+
+    // Trigger glide when assembly is complete (~3.2s)
+    if (cur >= 3.2 && !glideStartedRef.current) {
+      triggerGlide();
+    }
+  }
+
+  function handleVideoEnded() {
+    if (!glideStartedRef.current) {
+      triggerGlide();
+    }
   }
 
   function handleSkip() {
-    setStage('done');
-    setVisible(false);
-    sessionStorage.setItem('al_taba_intro_seen', '1');
-    if (onComplete) onComplete();
+    if (!glideStartedRef.current) {
+      triggerGlide();
+    } else {
+      setStage('done');
+      setVisible(false);
+      if (onComplete) onComplete();
+    }
   }
 
   function toggleSound(e) {
@@ -152,12 +181,25 @@ export default function BrandIntro({ onComplete, forcePlay = false }) {
               : 'scale(1)',
           }}
         >
+          {/* Static placeholder logo if video is buffering for a split second */}
+          {!videoStarted && (
+            <img
+              src="/client-logo.png"
+              alt="AL TABA Logo"
+              className="bi-placeholder-logo"
+            />
+          )}
+
           <video
             ref={videoRef}
             src="/logo-assembly.mp4"
             autoPlay
             muted={isMuted}
             playsInline
+            preload="auto"
+            onTimeUpdate={handleTimeUpdate}
+            onEnded={handleVideoEnded}
+            onPlay={() => setVideoStarted(true)}
             className="bi-video-player"
           />
 

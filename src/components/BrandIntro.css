@@ -152,6 +152,20 @@
   z-index: 2;
 }
 
+.bi-placeholder-logo {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: 55%;
+  height: auto;
+  object-fit: contain;
+  opacity: 0.85;
+  filter: drop-shadow(0 10px 30px rgba(0, 102, 255, 0.6));
+  z-index: 1;
+  animation: biAuraPulse 2s ease-in-out infinite alternate;
+}
+
 /* Upward Comet Glide Trail */
 .bi-glide-trail {
   position: absolute;
