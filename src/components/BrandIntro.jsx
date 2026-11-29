@@ -2,7 +2,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import './BrandIntro.css';
 
 export default function BrandIntro({ onComplete }) {
-  // stages: 'assembly' (0..3.15s) -> 'glow' (holds for 1s) -> 'glide' (1.2s) -> 'done'
+  // stages: 'assembly' (0..3.15s) -> 'glow' (0.45s sweep) -> 'glide' (0.95s) -> 'done'
   const [stage, setStage] = useState('assembly');
   const [showBrandText, setShowBrandText] = useState(false);
   const [glideCoords, setGlideCoords] = useState({ x: 0, y: 0, scale: 1 });
@@ -10,7 +10,6 @@ export default function BrandIntro({ onComplete }) {
   const [isMuted, setIsMuted] = useState(true);
   const [videoStarted, setVideoStarted] = useState(false);
   const videoRef = useRef(null);
-  const stageRef = useRef(null);
   const logoRef = useRef(null);
   const assemblyDoneRef = useRef(false);
   const glideStartedRef = useRef(false);
@@ -45,53 +44,49 @@ export default function BrandIntro({ onComplete }) {
       videoRef.current.pause();
     }
 
-    // Step 1: Trigger Glow effect strictly inside the logo (pure black background preserved)
+    // Step 1: Trigger Glow effect strictly inside the logo
     setStage('glow');
 
-    // Step 2: "the logo should be in that place for one more sec"
-    // Hold centered for 1000ms, then smoothly glide to the corner
+    // Step 2: Once the glow effect sweep completes (~450ms), immediately glide to the corner!
+    // No 1-second delay!
     setTimeout(() => {
       triggerGlide();
-    }, 1000);
+    }, 450);
   }
 
   function triggerGlide() {
     if (glideStartedRef.current) return;
     glideStartedRef.current = true;
 
-    // Calculate exact target coordinates of the header logo image
+    // Calculate EXACT 1-to-1 pixel coordinates from current logo to corner docked logo
     const targetImg =
       document.querySelector('.bi-docked-logo-img') ||
       document.querySelector('.bi-docked-pill img');
-    const logoEl = logoRef.current || document.querySelector('.bi-gliding-logo');
+    const logoEl = logoRef.current;
 
-    let targetX = -(window.innerWidth / 2 - 60);
-    let targetY = -(window.innerHeight / 2 - 36);
-    let targetScale = 0.14;
+    let deltaX = -(window.innerWidth / 2 - 40);
+    let deltaY = -(window.innerHeight / 2 - 34);
+    let scale = 0.14;
 
     if (targetImg && logoEl) {
       const targetRect = targetImg.getBoundingClientRect();
-      const currentRect = logoEl.getBoundingClientRect();
+      const startRect = logoEl.getBoundingClientRect();
 
-      const targetCenterX = targetRect.left + targetRect.width / 2;
-      const targetCenterY = targetRect.top + targetRect.height / 2;
-      const currentCenterX = currentRect.left + currentRect.width / 2;
-      const currentCenterY = currentRect.top + currentRect.height / 2;
-
-      targetX = targetCenterX - currentCenterX;
-      targetY = targetCenterY - currentCenterY;
-      targetScale = currentRect.width > 0 ? targetRect.width / currentRect.width : 0.14;
+      // Top-left anchor matching with transform-origin: 0 0
+      deltaX = targetRect.left - startRect.left;
+      deltaY = targetRect.top - startRect.top;
+      scale = startRect.width > 0 ? targetRect.width / startRect.width : 0.14;
     }
 
-    setGlideCoords({ x: targetX, y: targetY, scale: targetScale });
+    setGlideCoords({ x: deltaX, y: deltaY, scale });
     setStage('glide');
 
-    // Complete transition after 1200ms smooth glide & smudge dissolve
+    // Complete transition after 950ms smooth glide & smudge dissolve
     setTimeout(() => {
       setStage('done');
       setVisible(false);
       if (onComplete) onComplete();
-    }, 1200);
+    }, 950);
   }
 
   function handleTimeUpdate() {
@@ -107,7 +102,7 @@ export default function BrandIntro({ onComplete }) {
       setShowBrandText(true);
     }
 
-    // When logo assembly finishes (~3.15s), trigger glow + 1s hold
+    // When logo assembly finishes (~3.15s), trigger glow then glide immediately
     if (cur >= 3.15 && !assemblyDoneRef.current) {
       handleAssemblyDone();
     }
@@ -143,7 +138,7 @@ export default function BrandIntro({ onComplete }) {
 
   return (
     <div className={`brand-intro-root ${isDone ? 'done-mode' : ''}`}>
-      {/* 1. Black Smudge Curtain: Dissolves away independently so the logo NEVER fades out */}
+      {/* 1. Black Smudge Curtain: Dissolves independently revealing the website */}
       <div className={`bi-smudge-curtain ${isGlide ? 'dissolve' : ''}`} />
 
       {/* 2. Top Controls: Sound Toggle & Skip Button */}
@@ -189,18 +184,10 @@ export default function BrandIntro({ onComplete }) {
         </div>
       )}
 
-      {/* 3. Central Stage: Glides smoothly into the corner with 100% constant opacity */}
-      <div
-        ref={stageRef}
-        className="bi-stage"
-        style={{
-          transform: isGlide
-            ? `translate3d(${glideCoords.x}px, ${glideCoords.y}px, 0) scale(${glideCoords.scale})`
-            : 'translate3d(0, 0, 0) scale(1)',
-        }}
-      >
+      {/* 3. Central Stage */}
+      <div className="bi-stage">
         <div className="bi-video-container">
-          {/* Exact Video Assembly Player (Watermark-free, pure black background) */}
+          {/* Exact Video Assembly Player */}
           <video
             ref={videoRef}
             src="/logo-assembly.mp4"
@@ -214,16 +201,25 @@ export default function BrandIntro({ onComplete }) {
             className={`bi-video-player ${isGlowOrAfter ? 'hidden-glow' : ''}`}
           />
 
-          {/* Gliding Transparent Logo with In-Logo Shimmer Flare */}
+          {/* Gliding Transparent Logo that directly travels to the corner */}
           <div className={`bi-gliding-logo-wrap ${isGlowOrAfter ? 'active' : (!videoStarted ? 'buffering' : 'hidden')}`}>
             <img
               ref={logoRef}
               src="/client-logo.png"
               alt="AL TABA Logo"
               className={`bi-gliding-logo ${isGlowOrAfter ? 'blooming' : ''}`}
+              style={{
+                transformOrigin: '0 0',
+                transform: isGlide
+                  ? `translate3d(${glideCoords.x}px, ${glideCoords.y}px, 0) scale(${glideCoords.scale})`
+                  : 'translate3d(0, 0, 0) scale(1)',
+                transition: isGlide
+                  ? 'transform 0.95s cubic-bezier(0.22, 1, 0.36, 1)'
+                  : 'none',
+              }}
             />
             {/* Shimmer Light Flare Sweep strictly across the logo */}
-            <div className={`bi-shimmer-flare ${isGlowOrAfter ? 'active' : ''}`} />
+            <div className={`bi-shimmer-flare ${stage === 'glow' ? 'active' : ''}`} />
           </div>
         </div>
 

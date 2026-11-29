@@ -33,7 +33,7 @@
 /* Smudge Dissolve Animation: The black background dissolves away independently like an organic ink smudge */
 .bi-smudge-curtain.dissolve {
   pointer-events: none;
-  animation: biSmudgeReveal 1.2s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  animation: biSmudgeReveal 0.95s cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
 
 @keyframes biSmudgeReveal {
@@ -52,7 +52,7 @@
     mask-image: radial-gradient(ellipse 70% 70% at 45% 45%, transparent 15%, rgba(0,0,0,0.85) 45%, rgba(0,0,0,1) 80%);
   }
   60% {
-    opacity: 0.58;
+    opacity: 0.55;
     backdrop-filter: blur(9px);
     -webkit-backdrop-filter: blur(9px);
     -webkit-mask-image: radial-gradient(ellipse 85% 85% at 35% 30%, transparent 45%, rgba(0,0,0,0.45) 75%, rgba(0,0,0,1) 110%);
@@ -128,17 +128,15 @@
   color: #ffffff;
 }
 
-/* 3. Central Stage Container - Retains 100% Solid Opacity During Flight! */
+/* 3. Central Stage Container - Unconstrained & Unclipped */
 .bi-stage {
   position: relative;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  transition: transform 1.2s cubic-bezier(0.22, 1, 0.36, 1);
   z-index: 10;
-  will-change: transform;
-  transform-origin: center center;
+  overflow: visible;
 }
 
 /* The Video / Logo Container */
@@ -150,7 +148,6 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  transform-origin: center center;
   overflow: visible;
 }
 
@@ -171,16 +168,15 @@
   visibility: hidden;
 }
 
-/* Gliding / Glowing Logo Wrapper */
+/* Gliding / Glowing Logo Wrapper - OVERFLOW VISIBLE so flight is NEVER clipped */
 .bi-gliding-logo-wrap {
   position: absolute;
   inset: 0;
   display: flex;
   align-items: center;
   justify-content: center;
-  overflow: hidden;
-  border-radius: 20px;
-  z-index: 2;
+  overflow: visible;
+  z-index: 20;
   transition: opacity 0.2s ease;
 }
 
@@ -198,15 +194,19 @@
   visibility: visible;
 }
 
+/* Gliding Logo: Direct Flight to Top Left Corner */
 .bi-gliding-logo {
   width: 70%;
   height: auto;
   object-fit: contain;
   pointer-events: none;
-  transition: filter 0.5s ease;
+  position: relative;
+  z-index: 30;
+  will-change: transform;
+  transition: filter 0.4s ease;
 }
 
-/* Glow strictly in the logo: Sharp blue rim light and bright sheen with zero background spill */
+/* Glow strictly in the logo: Sharp luminous rim light and sheen with zero background spill */
 .bi-gliding-logo.blooming {
   filter: drop-shadow(0 0 16px rgba(0, 160, 255, 0.85))
           brightness(1.15);
@@ -226,12 +226,12 @@
   );
   transform: translateX(-130%) skewX(-20deg);
   pointer-events: none;
-  z-index: 4;
+  z-index: 35;
   opacity: 0;
 }
 
 .bi-shimmer-flare.active {
-  animation: biFlareSweep 0.85s cubic-bezier(0.16, 1, 0.3, 1) 0.05s forwards;
+  animation: biFlareSweep 0.45s cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
 
 @keyframes biFlareSweep {
@@ -239,7 +239,7 @@
     transform: translateX(-130%) skewX(-20deg);
     opacity: 0;
   }
-  25% {
+  30% {
     opacity: 1;
   }
   100% {
@@ -255,7 +255,7 @@
   flex-direction: column;
   align-items: center;
   text-align: center;
-  transition: opacity 0.3s ease, transform 0.3s ease;
+  transition: opacity 0.25s ease, transform 0.25s ease;
 }
 
 .bi-title {
