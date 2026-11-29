@@ -2,7 +2,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import './BrandIntro.css';
 
 export default function BrandIntro({ onComplete }) {
-  // stages: 'assembly' -> 'glide' -> 'done'
+  // stages: 'assembly' (0..3.15s) -> 'glow' (holds for 1s) -> 'glide' (1.2s) -> 'done'
   const [stage, setStage] = useState('assembly');
   const [showBrandText, setShowBrandText] = useState(false);
   const [glideCoords, setGlideCoords] = useState({ x: 0, y: 0, scale: 1 });
@@ -11,6 +11,7 @@ export default function BrandIntro({ onComplete }) {
   const [videoStarted, setVideoStarted] = useState(false);
   const videoRef = useRef(null);
   const stageRef = useRef(null);
+  const assemblyDoneRef = useRef(false);
   const glideStartedRef = useRef(false);
 
   useEffect(() => {
@@ -20,48 +21,76 @@ export default function BrandIntro({ onComplete }) {
       videoRef.current.play().catch(() => {
         // Fallback if browser policy blocks autoplay
         setTimeout(() => {
-          if (!glideStartedRef.current) triggerGlide();
+          if (!assemblyDoneRef.current) handleAssemblyDone();
         }, 3400);
       });
     }
 
-    // Safety timeout: proceed if video takes too long or encounters issues
+    // Safety timeout: ensure intro proceeds even if video lags
     const safetyTimer = setTimeout(() => {
-      if (!glideStartedRef.current) triggerGlide();
+      if (!assemblyDoneRef.current) handleAssemblyDone();
     }, 4500);
 
-    return () => clearTimeout(safetyTimer);
+    return () => {
+      clearTimeout(safetyTimer);
+      document.body.classList.remove('brand-intro-gliding');
+    };
   }, []);
+
+  function handleAssemblyDone() {
+    if (assemblyDoneRef.current) return;
+    assemblyDoneRef.current = true;
+
+    if (videoRef.current) {
+      videoRef.current.pause();
+    }
+
+    // 1. Trigger Glow effect on the logo
+    setStage('glow');
+
+    // 2. Hold in place for 1 more second, then smoothly glide to the corner
+    setTimeout(() => {
+      triggerGlide();
+    }, 1000);
+  }
 
   function triggerGlide() {
     if (glideStartedRef.current) return;
     glideStartedRef.current = true;
 
-    // Calculate exact target coordinates of the header logo
-    const targetEl = document.querySelector('.bi-docked-pill img') || document.querySelector('.bi-docked-pill');
-    let targetX = -(window.innerWidth / 2 - 120);
-    let targetY = -(window.innerHeight / 2 - 36);
-    let targetScale = 0.16;
+    // Helper class on body so the static navbar logo hides until arrival
+    document.body.classList.add('brand-intro-gliding');
 
-    if (targetEl) {
-      const rect = targetEl.getBoundingClientRect();
+    // Calculate exact target coordinates of the header logo image
+    const targetImg =
+      document.querySelector('.bi-docked-logo-img') ||
+      document.querySelector('.bi-docked-pill img');
+    let targetX = -(window.innerWidth / 2 - 60);
+    let targetY = -(window.innerHeight / 2 - 36);
+    let targetScale = 0.14;
+
+    if (targetImg) {
+      const rect = targetImg.getBoundingClientRect();
       const targetCenterX = rect.left + rect.width / 2;
       const targetCenterY = rect.top + rect.height / 2;
-      targetX = targetCenterX - (window.innerWidth / 2);
-      targetY = targetCenterY - (window.innerHeight / 2);
-      // Base video/logo width is around 540px, pill logo height is ~32px
-      targetScale = Math.max(0.10, Math.min(0.24, rect.height / 190));
+      targetX = targetCenterX - window.innerWidth / 2;
+      targetY = targetCenterY - window.innerHeight / 2;
+
+      // The logo inside bi-video-container has a rendered width of ~580px * 0.70 = 406px
+      const initialLogoWidth = Math.min(580 * 0.70, window.innerWidth * 0.86 * 0.70);
+      targetScale = rect.width > 0 ? rect.width / initialLogoWidth : 0.14;
     }
 
     setGlideCoords({ x: targetX, y: targetY, scale: targetScale });
     setStage('glide');
 
-    // Complete transition after 850ms glide
+    // Complete transition after 1200ms smooth glide & smudge dissolve
     setTimeout(() => {
+      document.body.classList.remove('brand-intro-gliding');
       setStage('done');
       setVisible(false);
       if (onComplete) onComplete();
-    }, 850);
+    }, 1200);
   }
 
   function handleTimeUpdate() {
@@ -72,25 +101,27 @@ export default function BrandIntro({ onComplete }) {
       setVideoStarted(true);
     }
 
-    // Reveal company text as logo forms (~1.9s)
-    if (cur >= 1.9 && !showBrandText) {
+    // Reveal company text as logo forms (~1.8s)
+    if (cur >= 1.8 && !showBrandText) {
       setShowBrandText(true);
     }
 
-    // Trigger glide when assembly is complete (~3.2s)
-    if (cur >= 3.2 && !glideStartedRef.current) {
-      triggerGlide();
+    // When logo assembly finishes (~3.15s), trigger glow + 1s hold
+    if (cur >= 3.15 && !assemblyDoneRef.current) {
+      handleAssemblyDone();
     }
   }
 
   function handleVideoEnded() {
-    if (!glideStartedRef.current) {
-      triggerGlide();
+    if (!assemblyDoneRef.current) {
+      handleAssemblyDone();
     }
   }
 
   function handleSkip() {
+    assemblyDoneRef.current = true;
     glideStartedRef.current = true;
+    document.body.classList.remove('brand-intro-gliding');
     setStage('done');
     setVisible(false);
     if (onComplete) onComplete();
@@ -106,6 +137,7 @@ export default function BrandIntro({ onComplete }) {
 
   if (!visible) return null;
 
+  const isGlowOrAfter = stage === 'glow' || stage === 'glide';
   const isGlide = stage === 'glide';
   const isDone = stage === 'done';
 
@@ -172,7 +204,10 @@ export default function BrandIntro({ onComplete }) {
             transform: isGlide ? `scale(${glideCoords.scale})` : 'scale(1)',
           }}
         >
-          {/* Exact Video Assembly Player (Watermark-free, Seamless Black) */}
+          {/* Radial Bloom Flare behind the logo */}
+          <div className={`bi-glow-burst ${isGlowOrAfter ? 'active' : ''}`} />
+
+          {/* Exact Video Assembly Player (Watermark-free, pure black background) */}
           <video
             ref={videoRef}
             src="/logo-assembly.mp4"
@@ -183,15 +218,19 @@ export default function BrandIntro({ onComplete }) {
             onTimeUpdate={handleTimeUpdate}
             onEnded={handleVideoEnded}
             onPlay={() => setVideoStarted(true)}
-            className={`bi-video-player ${isGlide ? 'hidden-glide' : ''}`}
+            className={`bi-video-player ${isGlowOrAfter ? 'hidden-glow' : ''}`}
           />
 
-          {/* Gliding Transparent Logo that takes over on glide */}
-          <img
-            src="/client-logo.png"
-            alt="AL TABA Logo"
-            className={`bi-gliding-logo ${isGlide ? 'active-glide' : (!videoStarted ? 'buffering-placeholder' : 'hidden')}`}
-          />
+          {/* Gliding Transparent Logo with Shimmer Flare */}
+          <div className={`bi-gliding-logo-wrap ${isGlowOrAfter ? 'active' : (!videoStarted ? 'buffering' : 'hidden')}`}>
+            <img
+              src="/client-logo.png"
+              alt="AL TABA Logo"
+              className={`bi-gliding-logo ${isGlowOrAfter ? 'blooming' : ''}`}
+            />
+            {/* Shimmer Light Flare Sweep across the logo */}
+            <div className={`bi-shimmer-flare ${isGlowOrAfter ? 'active' : ''}`} />
+          </div>
         </div>
 
         {/* Company Title & Workforce System Badge */}
@@ -200,7 +239,7 @@ export default function BrandIntro({ onComplete }) {
           style={{
             opacity: isGlide ? 0 : showBrandText ? 1 : 0,
             transform: isGlide
-              ? 'translateY(30px) scale(0.9)'
+              ? 'translateY(36px) scale(0.9)'
               : showBrandText
               ? 'translateY(0) scale(1)'
               : 'translateY(16px) scale(0.95)',
@@ -232,7 +271,7 @@ export function BrandLogoHeader({ onReplay, subtitle = 'Attendance System' }) {
       title="Click to replay logo assembly animation"
     >
       <div className="bi-docked-pill">
-        <img src="/client-logo.png" alt="AL TABA" />
+        <img src="/client-logo.png" alt="AL TABA" className="bi-docked-logo-img" />
         <div className="bi-docked-text">
           <span className="bi-docked-name">AL TABA</span>
           <span className="bi-docked-sub">{subtitle}</span>
