@@ -2,13 +2,13 @@ import React, { useState, useEffect, useRef } from 'react';
 import './BrandIntro.css';
 
 /**
- * BrandIntro - Cinematic 1080p Brand Intro & White Flash Website Reveal
+ * BrandIntro - Sleek, Refined Brand Intro & Cinematic White Flash Website Reveal
  * 
  * Stages:
- * 1. 'playing'     (0.0s - 4.7s)  : Logo assembly & electric ring rotation on pitch-black stage
- * 2. 'zooming'     (4.7s - 5.65s) : White arrow charges into camera lens, scaling to fill viewport
+ * 1. 'playing'     (0.0s - 4.7s)  : Logo assembly & glowing ring at sleek, elegant size (~240px)
+ * 2. 'zooming'     (4.7s - 5.65s) : White arrow charges into camera lens, scaling to engulf viewport
  * 3. 'whitescreen' (5.65s - 5.75s): Pure solid white screen takes over as arrow reaches maximum zoom
- * 4. 'flash'       (5.75s - 5.85s): Sudden blinding white flash burst with radial lens bloom
+ * 4. 'flash'       (5.75s - 5.85s): Sudden blinding white flash burst with radial bloom
  * 5. 'reveal'      (5.85s - 6.40s): White flash smoothly dissipates directly to reveal the website
  * 6. 'done'        (6.40s+)       : Intro complete, unmounted
  */
@@ -27,7 +27,6 @@ export default function BrandIntro({ onComplete, forcePlay = false }) {
     if (videoRef.current) {
       videoRef.current.muted = true;
       videoRef.current.play().catch(() => {
-        // Fallback if browser policy blocks autoplay
         setTimeout(() => {
           if (!transitionStartedRef.current) triggerWhiteSequence();
         }, 6000);
@@ -146,10 +145,10 @@ export default function BrandIntro({ onComplete, forcePlay = false }) {
         isDone ? 'done-mode' : ''
       }`}
     >
-      {/* 1. Black Cinema Stage (Fullscreen Video + Centered Brand Typography) */}
+      {/* 1. Black Cinema Stage (Centered Logo & Refined Typography) */}
       {showBlackStage && (
         <div className="bi-main-stage">
-          <div className="bi-video-container">
+          <div className={`bi-video-container ${isZooming ? 'bi-container-zooming' : ''}`}>
             <video
               ref={videoRef}
               src="/logo-assembly.mp4"
@@ -169,10 +168,10 @@ export default function BrandIntro({ onComplete, forcePlay = false }) {
           <div
             className="bi-brand-info"
             style={{
-              opacity: showBrandText ? 1 : 0,
-              transform: showBrandText
-                ? 'translateX(-50%) translateY(0)'
-                : 'translateX(-50%) translateY(16px)',
+              opacity: showBrandText && !isZooming ? 1 : 0,
+              transform: showBrandText && !isZooming
+                ? 'translateY(0)'
+                : 'translateY(12px)',
             }}
           >
             <h1 className="bi-title">AL TABA</h1>

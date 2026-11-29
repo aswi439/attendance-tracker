@@ -1,5 +1,5 @@
 /* ==========================================================================
-   BRAND INTRO - 1080P CINEMATIC LOGO ZOOM & WHITE FLASH REVEAL
+   BRAND INTRO - SLEEK, REFINED LOGO INTRO & WHITE FLASH REVEAL
    ========================================================================== */
 
 .brand-intro-root {
@@ -25,7 +25,7 @@
   display: none;
 }
 
-/* 1. Main Stage: Pure Pitch-Black Cinema Screen with Fullscreen Video */
+/* 1. Main Stage: Pure Pitch-Black Cinema Screen with Centered Logo */
 .bi-main-stage {
   position: fixed;
   inset: 0;
@@ -33,42 +33,47 @@
   height: 100vh;
   background: #000000;
   display: flex;
+  flex-direction: column;
   align-items: center;
   justify-content: center;
   z-index: 10;
   overflow: hidden;
 }
 
-/* Video Container: Fills 100% of viewport with zero border, zero letterboxing artifacts */
+/* Video Container: Sleek, compact, perfectly proportioned corporate size */
 .bi-video-container {
-  position: absolute;
-  inset: 0;
-  width: 100vw;
-  height: 100vh;
+  position: relative;
+  width: min(440px, 72vw);
+  aspect-ratio: 16 / 9;
   display: flex;
   align-items: center;
   justify-content: center;
   background: #000000;
-  overflow: hidden;
+  transform-origin: center center;
+  will-change: transform;
+  transition: transform 0.85s cubic-bezier(0.16, 0.85, 0.3, 1);
+}
+
+/* Zoom expansion: white arrow rushes outward across screen at 4.7s */
+.bi-video-container.bi-container-zooming {
+  transform: scale(5.0);
 }
 
 .bi-video-player {
-  width: 100vw;
-  height: 100vh;
+  width: 100%;
+  height: 100%;
   object-fit: contain;
   display: block;
   background: #000000;
   border: none;
   outline: none;
   transform-origin: center center;
-  will-change: transform, filter;
-  transition: transform 0.85s cubic-bezier(0.2, 0.8, 0.25, 1), filter 0.8s ease;
+  will-change: filter;
+  transition: filter 0.8s ease;
 }
 
-/* Dramatic camera zoom into the screen as white arrow charges toward viewer */
 .bi-video-player.bi-video-zooming {
-  transform: scale(2.4);
-  filter: brightness(1.7) contrast(1.1);
+  filter: brightness(1.6) contrast(1.1);
 }
 
 /* 2. White Screen & Sudden Flash Burst Overlay */
@@ -116,69 +121,66 @@
   pointer-events: none;
 }
 
-/* 3. Typography & Sub-captions (Centered cleanly below central logo) */
+/* 3. Typography & Sub-captions (Centered directly below logo) */
 .bi-brand-info {
-  position: absolute;
-  bottom: 12vh;
-  left: 50%;
-  transform: translateX(-50%);
+  margin-top: 18px;
   display: flex;
   flex-direction: column;
   align-items: center;
   text-align: center;
   z-index: 20;
   pointer-events: none;
-  transition: opacity 0.4s ease, transform 0.4s cubic-bezier(0.16, 1, 0.3, 1);
+  transition: opacity 0.35s ease, transform 0.35s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 .bi-title {
   font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
-  font-size: 2.2rem;
+  font-size: 1.5rem;
   font-weight: 800;
-  letter-spacing: 0.24em;
+  letter-spacing: 0.22em;
   text-transform: uppercase;
   margin: 0;
   line-height: 1.1;
   background: linear-gradient(135deg, #ffffff 30%, #c5d8ff 70%, #8ab2ff 100%);
   -webkit-background-clip: text;
   -webkit-text-fill-color: transparent;
-  filter: drop-shadow(0 2px 14px rgba(0, 102, 255, 0.5));
+  filter: drop-shadow(0 2px 10px rgba(0, 102, 255, 0.4));
 }
 
 .bi-subtitle {
   font-family: 'Inter', system-ui, sans-serif;
-  font-size: 0.76rem;
+  font-size: 0.68rem;
   font-weight: 600;
-  letter-spacing: 0.28em;
+  letter-spacing: 0.22em;
   text-transform: uppercase;
   color: #8da4d0;
-  margin-top: 8px;
+  margin-top: 6px;
   opacity: 0.9;
 }
 
 .bi-tag-badge {
-  margin-top: 16px;
+  margin-top: 12px;
   display: inline-flex;
   align-items: center;
-  gap: 8px;
-  padding: 5px 14px;
+  gap: 6px;
+  padding: 4px 12px;
   border-radius: 999px;
   background: rgba(0, 102, 255, 0.12);
   border: 1px solid rgba(0, 150, 255, 0.3);
-  font-size: 0.68rem;
+  font-size: 0.62rem;
   font-weight: 700;
-  letter-spacing: 0.18em;
+  letter-spacing: 0.16em;
   text-transform: uppercase;
   color: #60a5fa;
-  box-shadow: 0 4px 18px rgba(0, 102, 255, 0.2);
+  box-shadow: 0 4px 14px rgba(0, 102, 255, 0.18);
 }
 
 .bi-status-dot {
-  width: 7px;
-  height: 7px;
+  width: 6px;
+  height: 6px;
   border-radius: 50%;
   background: #10b981;
-  box-shadow: 0 0 10px #10b981, 0 0 20px #10b981;
+  box-shadow: 0 0 8px #10b981, 0 0 16px #10b981;
   animation: biBlink 1.4s ease-in-out infinite alternate;
 }
 
@@ -209,12 +211,12 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  padding: 8px 16px;
+  padding: 7px 14px;
   border-radius: 999px;
   background: rgba(255, 255, 255, 0.08);
   border: 1px solid rgba(255, 255, 255, 0.18);
   color: #e2e8f0;
-  font-size: 0.78rem;
+  font-size: 0.74rem;
   font-weight: 600;
   letter-spacing: 0.06em;
   cursor: pointer;
@@ -246,8 +248,8 @@
 .bi-docked-pill {
   display: inline-flex;
   align-items: center;
-  gap: 10px;
-  padding: 5px 14px 5px 8px;
+  gap: 8px;
+  padding: 4px 12px 4px 6px;
   border-radius: 9999px;
   background: rgba(10, 18, 36, 0.88);
   backdrop-filter: blur(14px);
@@ -267,7 +269,7 @@
 }
 
 .bi-docked-logo-img {
-  height: 32px;
+  height: 28px;
   width: auto;
   object-fit: contain;
   filter: drop-shadow(0 2px 6px rgba(0, 0, 0, 0.4));
@@ -284,7 +286,7 @@
 
 .bi-docked-pill .bi-docked-name {
   font-family: 'Plus Jakarta Sans', system-ui, sans-serif;
-  font-size: 0.82rem;
+  font-size: 0.78rem;
   font-weight: 800;
   letter-spacing: 0.08em;
   color: #ffffff;
@@ -293,7 +295,7 @@
 
 .bi-docked-pill .bi-docked-sub {
   font-family: 'Inter', system-ui, sans-serif;
-  font-size: 0.65rem;
+  font-size: 0.62rem;
   font-weight: 600;
   color: #93c5fd;
   letter-spacing: 0.05em;
@@ -319,17 +321,16 @@
 }
 
 @media (max-width: 768px) {
-  .bi-brand-info {
-    bottom: 8vh;
-    width: 90vw;
+  .bi-video-container {
+    width: min(340px, 85vw);
   }
   .bi-title {
-    font-size: 1.6rem;
+    font-size: 1.3rem;
     letter-spacing: 0.18em;
   }
   .bi-subtitle {
-    font-size: 0.68rem;
-    letter-spacing: 0.18em;
+    font-size: 0.62rem;
+    letter-spacing: 0.16em;
   }
   .top-left-bar {
     top: 12px;
