@@ -12,61 +12,20 @@
   justify-content: center;
   background: #000000;
   overflow: hidden;
-  transition: opacity 0.95s cubic-bezier(0.16, 1, 0.3, 1), backdrop-filter 0.95s ease;
+  transition: opacity 0.85s cubic-bezier(0.16, 1, 0.3, 1);
   pointer-events: auto;
   user-select: none;
+  opacity: 1;
 }
 
 .brand-intro-overlay.glide-mode {
   pointer-events: none;
-  background: transparent !important;
+  opacity: 0;
 }
 
-/* Background Atmosphere */
-.bi-atmosphere {
-  position: absolute;
-  inset: 0;
+.brand-intro-overlay.done-mode {
+  opacity: 0;
   pointer-events: none;
-  overflow: hidden;
-  transition: opacity 0.85s ease;
-}
-
-.bi-grid {
-  position: absolute;
-  inset: -50%;
-  width: 200%;
-  height: 200%;
-  background-image: 
-    linear-gradient(rgba(0, 102, 255, 0.04) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(0, 102, 255, 0.04) 1px, transparent 1px);
-  background-size: 60px 60px;
-  transform: perspective(600px) rotateX(55deg) translateY(-20%);
-  animation: biGridPan 24s linear infinite;
-  opacity: 0.5;
-}
-
-@keyframes biGridPan {
-  0% { transform: perspective(600px) rotateX(55deg) translateY(0); }
-  100% { transform: perspective(600px) rotateX(55deg) translateY(60px); }
-}
-
-.bi-glow-aura {
-  position: absolute;
-  top: 50%;
-  left: 50%;
-  width: 650px;
-  height: 420px;
-  transform: translate(-50%, -50%);
-  border-radius: 50%;
-  background: radial-gradient(circle, rgba(0, 102, 255, 0.28) 0%, rgba(238, 20, 35, 0.14) 45%, transparent 70%);
-  filter: blur(60px);
-  animation: biAuraPulse 3.5s ease-in-out infinite alternate;
-  pointer-events: none;
-}
-
-@keyframes biAuraPulse {
-  0% { transform: translate(-50%, -50%) scale(0.92); opacity: 0.7; }
-  100% { transform: translate(-50%, -50%) scale(1.15); opacity: 1; }
 }
 
 /* Top Controls */
@@ -78,6 +37,12 @@
   align-items: center;
   gap: 12px;
   z-index: 50;
+  animation: biFadeIn 0.5s ease forwards;
+}
+
+@keyframes biFadeIn {
+  from { opacity: 0; transform: translateY(-8px); }
+  to { opacity: 1; transform: translateY(0); }
 }
 
 .bi-ctrl-btn {
@@ -86,33 +51,34 @@
   gap: 6px;
   padding: 8px 16px;
   border-radius: 999px;
-  background: rgba(255, 255, 255, 0.07);
-  border: 1px solid rgba(255, 255, 255, 0.15);
-  color: #cbd5e1;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  color: #e2e8f0;
   font-size: 0.78rem;
   font-weight: 600;
   letter-spacing: 0.06em;
   cursor: pointer;
   backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
   transition: all 0.2s ease;
 }
 
 .bi-ctrl-btn:hover {
-  background: rgba(255, 255, 255, 0.16);
+  background: rgba(255, 255, 255, 0.18);
   border-color: rgba(255, 255, 255, 0.35);
   color: #ffffff;
   transform: translateY(-1px);
 }
 
 .bi-skip-btn {
-  background: rgba(0, 102, 255, 0.15);
-  border-color: rgba(0, 140, 255, 0.35);
+  background: rgba(0, 102, 255, 0.2);
+  border-color: rgba(0, 140, 255, 0.4);
   color: #93c5fd;
 }
 
 .bi-skip-btn:hover {
-  background: rgba(0, 102, 255, 0.3);
-  border-color: rgba(0, 140, 255, 0.6);
+  background: rgba(0, 102, 255, 0.35);
+  border-color: rgba(0, 140, 255, 0.65);
   color: #ffffff;
 }
 
@@ -123,11 +89,12 @@
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  transition: transform 0.95s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.85s ease;
+  transition: transform 0.85s cubic-bezier(0.16, 1, 0.3, 1);
   z-index: 10;
+  will-change: transform;
 }
 
-/* The Video Player Container */
+/* The Video / Logo Container */
 .bi-video-container {
   position: relative;
   width: 580px;
@@ -137,57 +104,53 @@
   align-items: center;
   justify-content: center;
   transform-origin: center center;
-  transition: transform 0.95s cubic-bezier(0.16, 1, 0.3, 1);
+  transition: transform 0.85s cubic-bezier(0.16, 1, 0.3, 1);
+  will-change: transform;
   overflow: visible;
 }
 
+/* Absolutely no rectangular border or shadow */
 .bi-video-player {
   width: 100%;
   height: 100%;
   object-fit: contain;
   display: block;
-  mix-blend-mode: screen;
-  filter: drop-shadow(0 14px 40px rgba(0, 102, 255, 0.5)) drop-shadow(0 4px 18px rgba(238, 20, 35, 0.3));
-  position: relative;
-  z-index: 2;
+  background: #000000;
+  border: none;
+  outline: none;
+  transition: opacity 0.15s ease;
 }
 
-.bi-placeholder-logo {
+.bi-video-player.hidden-glide {
+  opacity: 0;
+  visibility: hidden;
+}
+
+/* Gliding Logo (Transparent PNG taking over the video) */
+.bi-gliding-logo {
   position: absolute;
   top: 50%;
   left: 50%;
   transform: translate(-50%, -50%);
-  width: 55%;
+  width: 70%;
   height: auto;
   object-fit: contain;
-  opacity: 0.85;
-  filter: drop-shadow(0 10px 30px rgba(0, 102, 255, 0.6));
-  z-index: 1;
-  animation: biAuraPulse 2s ease-in-out infinite alternate;
-}
-
-/* Upward Comet Glide Trail */
-.bi-glide-trail {
-  position: absolute;
-  top: 50%;
-  left: 50%;
-  width: 6px;
-  height: 260px;
-  transform: translate(-50%, -50%);
-  background: linear-gradient(180deg, rgba(0, 140, 255, 0.85), rgba(238, 20, 35, 0.5), transparent);
-  filter: blur(4px);
-  opacity: 0;
   pointer-events: none;
+  filter: drop-shadow(0 4px 20px rgba(0, 102, 255, 0.45));
+  transition: opacity 0.2s ease;
 }
 
-.brand-intro-overlay.glide-mode .bi-glide-trail {
-  opacity: 0.8;
-  animation: biTrailFade 0.75s ease-out forwards;
+.bi-gliding-logo.buffering-placeholder {
+  opacity: 0.9;
 }
 
-@keyframes biTrailFade {
-  0% { transform: translate(-50%, 0) scaleY(1); opacity: 0.9; }
-  100% { transform: translate(-50%, 160px) scaleY(0.2); opacity: 0; }
+.bi-gliding-logo.active-glide {
+  opacity: 1;
+}
+
+.bi-gliding-logo.hidden {
+  opacity: 0;
+  visibility: hidden;
 }
 
 /* Typography & Sub-captions */
@@ -197,7 +160,7 @@
   flex-direction: column;
   align-items: center;
   text-align: center;
-  transition: opacity 0.55s ease, transform 0.55s ease;
+  transition: opacity 0.45s ease, transform 0.45s ease;
 }
 
 .bi-title {
@@ -256,24 +219,27 @@
   100% { opacity: 1; transform: scale(1.15); }
 }
 
-/* Persistent Header Docked Logo Indicator */
+/* Persistent Header Docked Logo Pill */
 .bi-docked-pill {
   display: inline-flex;
   align-items: center;
   gap: 10px;
-  padding: 4px 12px 4px 6px;
-  border-radius: 12px;
-  background: rgba(255, 255, 255, 0.04);
-  border: 1px solid rgba(255, 255, 255, 0.08);
+  padding: 5px 14px 5px 8px;
+  border-radius: 9999px;
+  background: rgba(10, 18, 36, 0.88);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.4), 0 0 12px rgba(0, 102, 255, 0.2);
   cursor: pointer;
   transition: all 0.25s ease;
   text-decoration: none;
 }
 
 .bi-docked-pill:hover {
-  background: rgba(0, 102, 255, 0.12);
-  border-color: rgba(0, 140, 255, 0.35);
-  box-shadow: 0 0 20px rgba(0, 102, 255, 0.25);
+  background: rgba(15, 28, 56, 0.95);
+  border-color: rgba(0, 140, 255, 0.45);
+  box-shadow: 0 6px 24px rgba(0, 102, 255, 0.35);
   transform: translateY(-1px);
 }
 
@@ -281,7 +247,7 @@
   height: 32px;
   width: auto;
   object-fit: contain;
-  filter: drop-shadow(0 2px 8px rgba(0, 102, 255, 0.4));
+  filter: drop-shadow(0 2px 6px rgba(0, 0, 0, 0.4));
 }
 
 .bi-docked-pill .bi-docked-text {
@@ -292,7 +258,8 @@
 }
 
 .bi-docked-pill .bi-docked-name {
-  font-size: 0.78rem;
+  font-family: 'Plus Jakarta Sans', system-ui, sans-serif;
+  font-size: 0.82rem;
   font-weight: 800;
   letter-spacing: 0.08em;
   color: #ffffff;
@@ -300,9 +267,10 @@
 }
 
 .bi-docked-pill .bi-docked-sub {
-  font-size: 0.62rem;
-  font-weight: 500;
-  color: #94a3b8;
+  font-family: 'Inter', system-ui, sans-serif;
+  font-size: 0.65rem;
+  font-weight: 600;
+  color: #93c5fd;
   letter-spacing: 0.05em;
 }
 

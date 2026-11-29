@@ -10,6 +10,7 @@ export default function BrandIntro({ onComplete }) {
   const [isMuted, setIsMuted] = useState(true);
   const [videoStarted, setVideoStarted] = useState(false);
   const videoRef = useRef(null);
+  const stageRef = useRef(null);
   const glideStartedRef = useRef(false);
 
   useEffect(() => {
@@ -17,57 +18,62 @@ export default function BrandIntro({ onComplete }) {
     if (videoRef.current) {
       videoRef.current.muted = true;
       videoRef.current.play().catch(() => {
-        // Fallback if browser prevents autoplay
+        // Fallback if browser policy blocks autoplay
         setTimeout(() => {
-          if (!glideStartedRef.current) {
-            triggerGlide();
-          }
-        }, 3200);
+          if (!glideStartedRef.current) triggerGlide();
+        }, 3400);
       });
     }
 
-    // Safety timeout: if video is blocked or CDN lags, proceed after 4.5s
+    // Safety timeout: proceed if video takes too long or encounters issues
     const safetyTimer = setTimeout(() => {
-      if (!glideStartedRef.current) {
-        triggerGlide();
-      }
+      if (!glideStartedRef.current) triggerGlide();
     }, 4500);
 
-    return () => {
-      clearTimeout(safetyTimer);
-    };
+    return () => clearTimeout(safetyTimer);
   }, []);
 
   function triggerGlide() {
     if (glideStartedRef.current) return;
     glideStartedRef.current = true;
 
-    const isMobile = window.innerWidth < 768;
-    const targetY = -(window.innerHeight / 2 - 38);
-    const targetX = isMobile ? 0 : -(window.innerWidth / 2 - 140);
-    const targetScale = isMobile ? 0.16 : 0.20;
+    // Calculate exact target coordinates of the header logo
+    const targetEl = document.querySelector('.bi-docked-pill img') || document.querySelector('.bi-docked-pill');
+    let targetX = -(window.innerWidth / 2 - 120);
+    let targetY = -(window.innerHeight / 2 - 36);
+    let targetScale = 0.16;
+
+    if (targetEl) {
+      const rect = targetEl.getBoundingClientRect();
+      const targetCenterX = rect.left + rect.width / 2;
+      const targetCenterY = rect.top + rect.height / 2;
+      targetX = targetCenterX - (window.innerWidth / 2);
+      targetY = targetCenterY - (window.innerHeight / 2);
+      // Base video/logo width is around 540px, pill logo height is ~32px
+      targetScale = Math.max(0.10, Math.min(0.24, rect.height / 190));
+    }
 
     setGlideCoords({ x: targetX, y: targetY, scale: targetScale });
     setStage('glide');
 
-    // Complete transition after 950ms glide
+    // Complete transition after 850ms glide
     setTimeout(() => {
       setStage('done');
       setVisible(false);
       if (onComplete) onComplete();
-    }, 950);
+    }, 850);
   }
 
   function handleTimeUpdate() {
     if (!videoRef.current) return;
     const cur = videoRef.current.currentTime;
 
-    if (cur > 0.1 && !videoStarted) {
+    if (cur > 0.05 && !videoStarted) {
       setVideoStarted(true);
     }
 
-    // Reveal company text as logo forms
-    if (cur >= 2.0 && !showBrandText) {
+    // Reveal company text as logo forms (~1.9s)
+    if (cur >= 1.9 && !showBrandText) {
       setShowBrandText(true);
     }
 
@@ -84,13 +90,10 @@ export default function BrandIntro({ onComplete }) {
   }
 
   function handleSkip() {
-    if (!glideStartedRef.current) {
-      triggerGlide();
-    } else {
-      setStage('done');
-      setVisible(false);
-      if (onComplete) onComplete();
-    }
+    glideStartedRef.current = true;
+    setStage('done');
+    setVisible(false);
+    if (onComplete) onComplete();
   }
 
   function toggleSound(e) {
@@ -108,20 +111,10 @@ export default function BrandIntro({ onComplete }) {
 
   return (
     <div
-      className={`brand-intro-overlay ${isGlide ? 'glide-mode' : ''}`}
-      style={{
-        opacity: isDone ? 0 : isGlide ? 0 : 1,
-        backdropFilter: isGlide ? 'blur(0px)' : 'blur(20px)',
-      }}
+      className={`brand-intro-overlay ${isGlide ? 'glide-mode' : ''} ${isDone ? 'done-mode' : ''}`}
     >
-      {/* Background Atmosphere & Radial Glow */}
-      <div className="bi-atmosphere" style={{ opacity: isGlide ? 0 : 1 }}>
-        <div className="bi-grid" />
-        <div className="bi-glow-aura" />
-      </div>
-
       {/* Top Controls: Sound Toggle & Skip Button */}
-      {stage !== 'glide' && (
+      {!isGlide && (
         <div className="bi-top-controls">
           <button
             type="button"
@@ -165,6 +158,7 @@ export default function BrandIntro({ onComplete }) {
 
       {/* Central Moving Stage that glides up to the header */}
       <div
+        ref={stageRef}
         className="bi-stage"
         style={{
           transform: isGlide
@@ -172,24 +166,13 @@ export default function BrandIntro({ onComplete }) {
             : 'translate3d(0, 0, 0)',
         }}
       >
-        {/* Exact Video Assembly Player */}
         <div
           className="bi-video-container"
           style={{
-            transform: isGlide
-              ? `scale(${glideCoords.scale})`
-              : 'scale(1)',
+            transform: isGlide ? `scale(${glideCoords.scale})` : 'scale(1)',
           }}
         >
-          {/* Static placeholder logo if video is buffering for a split second */}
-          {!videoStarted && (
-            <img
-              src="/client-logo.png"
-              alt="AL TABA Logo"
-              className="bi-placeholder-logo"
-            />
-          )}
-
+          {/* Exact Video Assembly Player (Watermark-free, Seamless Black) */}
           <video
             ref={videoRef}
             src="/logo-assembly.mp4"
@@ -200,11 +183,15 @@ export default function BrandIntro({ onComplete }) {
             onTimeUpdate={handleTimeUpdate}
             onEnded={handleVideoEnded}
             onPlay={() => setVideoStarted(true)}
-            className="bi-video-player"
+            className={`bi-video-player ${isGlide ? 'hidden-glide' : ''}`}
           />
 
-          {/* Upward Comet Glide Trail */}
-          {isGlide && <div className="bi-glide-trail" />}
+          {/* Gliding Transparent Logo that takes over on glide */}
+          <img
+            src="/client-logo.png"
+            alt="AL TABA Logo"
+            className={`bi-gliding-logo ${isGlide ? 'active-glide' : (!videoStarted ? 'buffering-placeholder' : 'hidden')}`}
+          />
         </div>
 
         {/* Company Title & Workforce System Badge */}
