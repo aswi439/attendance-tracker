@@ -2,17 +2,14 @@ import React, { useState, useEffect, useRef } from 'react';
 import './BrandIntro.css';
 
 export default function BrandIntro({ onComplete }) {
-  // stages: 'assembly' (0..3.15s) -> 'glow' (0.45s sweep) -> 'glide' (0.95s) -> 'done'
-  const [stage, setStage] = useState('assembly');
+  // stages: 'playing' (0..5.75s) -> 'flash' (sudden white flash) -> 'reveal' (flash dissipates) -> 'done'
+  const [stage, setStage] = useState('playing');
   const [showBrandText, setShowBrandText] = useState(false);
-  const [glideCoords, setGlideCoords] = useState({ x: 0, y: 0, scale: 1 });
   const [visible, setVisible] = useState(true);
   const [isMuted, setIsMuted] = useState(true);
   const [videoStarted, setVideoStarted] = useState(false);
   const videoRef = useRef(null);
-  const logoRef = useRef(null);
-  const assemblyDoneRef = useRef(false);
-  const glideStartedRef = useRef(false);
+  const transitionStartedRef = useRef(false);
 
   useEffect(() => {
     // Attempt playback immediately on mount
@@ -21,72 +18,38 @@ export default function BrandIntro({ onComplete }) {
       videoRef.current.play().catch(() => {
         // Fallback if browser policy blocks autoplay
         setTimeout(() => {
-          if (!assemblyDoneRef.current) handleAssemblyDone();
-        }, 3400);
+          if (!transitionStartedRef.current) triggerWhiteFlash();
+        }, 5500);
       });
     }
 
-    // Safety timeout: ensure intro proceeds even if video lags
+    // Safety timeout: ensure site reveals even if video lags
     const safetyTimer = setTimeout(() => {
-      if (!assemblyDoneRef.current) handleAssemblyDone();
-    }, 4500);
+      if (!transitionStartedRef.current) triggerWhiteFlash();
+    }, 6500);
 
     return () => {
       clearTimeout(safetyTimer);
     };
   }, []);
 
-  function handleAssemblyDone() {
-    if (assemblyDoneRef.current) return;
-    assemblyDoneRef.current = true;
+  function triggerWhiteFlash() {
+    if (transitionStartedRef.current) return;
+    transitionStartedRef.current = true;
 
-    if (videoRef.current) {
-      videoRef.current.pause();
-    }
+    // 1. Sudden bright white flash as logo zooms into the screen
+    setStage('flash');
 
-    // Step 1: Trigger Glow effect strictly inside the logo
-    setStage('glow');
-
-    // Step 2: Once the glow effect sweep completes (~450ms), immediately glide to the corner!
-    // No 1-second delay!
+    // 2. Once white covers the screen (120ms), switch to reveal stage so flash clears
     setTimeout(() => {
-      triggerGlide();
-    }, 450);
-  }
-
-  function triggerGlide() {
-    if (glideStartedRef.current) return;
-    glideStartedRef.current = true;
-
-    // Calculate EXACT 1-to-1 pixel coordinates from current logo to corner docked logo
-    const targetImg =
-      document.querySelector('.bi-docked-logo-img') ||
-      document.querySelector('.bi-docked-pill img');
-    const logoEl = logoRef.current;
-
-    let deltaX = -(window.innerWidth / 2 - 40);
-    let deltaY = -(window.innerHeight / 2 - 34);
-    let scale = 0.14;
-
-    if (targetImg && logoEl) {
-      const targetRect = targetImg.getBoundingClientRect();
-      const startRect = logoEl.getBoundingClientRect();
-
-      // Top-left anchor matching with transform-origin: 0 0
-      deltaX = targetRect.left - startRect.left;
-      deltaY = targetRect.top - startRect.top;
-      scale = startRect.width > 0 ? targetRect.width / startRect.width : 0.14;
-    }
-
-    setGlideCoords({ x: deltaX, y: deltaY, scale });
-    setStage('glide');
-
-    // Complete transition after 950ms smooth glide & smudge dissolve
-    setTimeout(() => {
-      setStage('done');
-      setVisible(false);
-      if (onComplete) onComplete();
-    }, 950);
+      setStage('reveal');
+      // 3. Smoothly dissipate flash over 450ms, revealing the website underneath
+      setTimeout(() => {
+        setStage('done');
+        setVisible(false);
+        if (onComplete) onComplete();
+      }, 450);
+    }, 120);
   }
 
   function handleTimeUpdate() {
@@ -97,26 +60,30 @@ export default function BrandIntro({ onComplete }) {
       setVideoStarted(true);
     }
 
-    // Reveal company text as logo forms (~1.8s)
-    if (cur >= 1.8 && !showBrandText) {
+    // Reveal company text beneath logo at ~1.8s
+    if (cur >= 1.8 && cur < 5.0 && !showBrandText) {
       setShowBrandText(true);
     }
 
-    // When logo assembly finishes (~3.15s), trigger glow then glide immediately
-    if (cur >= 3.15 && !assemblyDoneRef.current) {
-      handleAssemblyDone();
+    // Hide company text as the logo begins zooming into screen (~5.0s)
+    if (cur >= 5.0 && showBrandText) {
+      setShowBrandText(false);
+    }
+
+    // Trigger sudden white flash as white arrow fills the screen (~5.75s)
+    if (cur >= 5.75 && !transitionStartedRef.current) {
+      triggerWhiteFlash();
     }
   }
 
   function handleVideoEnded() {
-    if (!assemblyDoneRef.current) {
-      handleAssemblyDone();
+    if (!transitionStartedRef.current) {
+      triggerWhiteFlash();
     }
   }
 
   function handleSkip() {
-    assemblyDoneRef.current = true;
-    glideStartedRef.current = true;
+    transitionStartedRef.current = true;
     setStage('done');
     setVisible(false);
     if (onComplete) onComplete();
@@ -132,17 +99,55 @@ export default function BrandIntro({ onComplete }) {
 
   if (!visible) return null;
 
-  const isGlowOrAfter = stage === 'glow' || stage === 'glide';
-  const isGlide = stage === 'glide';
+  const isPlaying = stage === 'playing';
+  const isFlash = stage === 'flash';
+  const isReveal = stage === 'reveal';
   const isDone = stage === 'done';
 
   return (
     <div className={`brand-intro-root ${isDone ? 'done-mode' : ''}`}>
-      {/* 1. Black Smudge Curtain: Dissolves independently revealing the website */}
-      <div className={`bi-smudge-curtain ${isGlide ? 'dissolve' : ''}`} />
+      {/* 1. Main Stage: Video + Typography on Pitch-Black Screen */}
+      <div className={`bi-main-stage ${isReveal || isDone ? 'hidden-stage' : ''}`}>
+        <div className="bi-video-container">
+          <video
+            ref={videoRef}
+            src="/logo-assembly.mp4"
+            autoPlay
+            muted={isMuted}
+            playsInline
+            preload="auto"
+            onTimeUpdate={handleTimeUpdate}
+            onEnded={handleVideoEnded}
+            onPlay={() => setVideoStarted(true)}
+            className="bi-video-player"
+          />
+        </div>
 
-      {/* 2. Top Controls: Sound Toggle & Skip Button */}
-      {!isGlide && (
+        {/* Company Title & Workforce System Badge */}
+        <div
+          className="bi-brand-info"
+          style={{
+            opacity: showBrandText ? 1 : 0,
+            transform: showBrandText ? 'translateY(0) scale(1)' : 'translateY(16px) scale(0.95)',
+          }}
+        >
+          <h1 className="bi-title">AL TABA</h1>
+          <div className="bi-subtitle">General Contracting & Manpower Supply</div>
+
+          <div className="bi-tag-badge">
+            <span className="bi-status-dot" />
+            <span>WorkTrack Attendance System</span>
+          </div>
+        </div>
+      </div>
+
+      {/* 2. Sudden White Flash Overlay */}
+      <div
+        className={`bi-white-flash ${isFlash ? 'flash-in' : isReveal ? 'flash-out' : ''}`}
+      />
+
+      {/* 3. Top Controls: Sound Toggle & Skip Button */}
+      {isPlaying && (
         <div className="bi-top-controls">
           <button
             type="button"
@@ -183,67 +188,6 @@ export default function BrandIntro({ onComplete }) {
           </button>
         </div>
       )}
-
-      {/* 3. Central Stage */}
-      <div className="bi-stage">
-        <div className="bi-video-container">
-          {/* Exact Video Assembly Player */}
-          <video
-            ref={videoRef}
-            src="/logo-assembly.mp4"
-            autoPlay
-            muted={isMuted}
-            playsInline
-            preload="auto"
-            onTimeUpdate={handleTimeUpdate}
-            onEnded={handleVideoEnded}
-            onPlay={() => setVideoStarted(true)}
-            className={`bi-video-player ${isGlowOrAfter ? 'hidden-glow' : ''}`}
-          />
-
-          {/* Gliding Transparent Logo that directly travels to the corner */}
-          <div className={`bi-gliding-logo-wrap ${isGlowOrAfter ? 'active' : (!videoStarted ? 'buffering' : 'hidden')}`}>
-            <img
-              ref={logoRef}
-              src="/client-logo.png"
-              alt="AL TABA Logo"
-              className={`bi-gliding-logo ${isGlowOrAfter ? 'blooming' : ''}`}
-              style={{
-                transformOrigin: '0 0',
-                transform: isGlide
-                  ? `translate3d(${glideCoords.x}px, ${glideCoords.y}px, 0) scale(${glideCoords.scale})`
-                  : 'translate3d(0, 0, 0) scale(1)',
-                transition: isGlide
-                  ? 'transform 0.95s cubic-bezier(0.22, 1, 0.36, 1)'
-                  : 'none',
-              }}
-            />
-            {/* Shimmer Light Flare Sweep strictly across the logo */}
-            <div className={`bi-shimmer-flare ${stage === 'glow' ? 'active' : ''}`} />
-          </div>
-        </div>
-
-        {/* Company Title & Workforce System Badge */}
-        <div
-          className="bi-brand-info"
-          style={{
-            opacity: isGlide ? 0 : showBrandText ? 1 : 0,
-            transform: isGlide
-              ? 'translateY(24px) scale(0.92)'
-              : showBrandText
-              ? 'translateY(0) scale(1)'
-              : 'translateY(16px) scale(0.95)',
-          }}
-        >
-          <h1 className="bi-title">AL TABA</h1>
-          <div className="bi-subtitle">General Contracting & Manpower Supply</div>
-
-          <div className="bi-tag-badge">
-            <span className="bi-status-dot" />
-            <span>WorkTrack Attendance System</span>
-          </div>
-        </div>
-      </div>
     </div>
   );
 }
@@ -258,7 +202,7 @@ export function BrandLogoHeader({ onReplay, subtitle = 'Attendance System' }) {
       type="button"
       className="bi-replay-trigger"
       onClick={onReplay}
-      title="Click to replay logo assembly animation"
+      title="Click to replay logo animation"
     >
       <div className="bi-docked-pill">
         <img src="/client-logo.png" alt="AL TABA" className="bi-docked-logo-img" />

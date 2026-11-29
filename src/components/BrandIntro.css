@@ -1,15 +1,12 @@
 /* ==========================================================================
-   BRAND INTRO - EXACT LOGO ASSEMBLY VIDEO & GLIDE-TO-HEADER
+   BRAND INTRO - 1080P LOGO ANIMATION & WHITE FLASH WEBSITE REVEAL
    ========================================================================== */
 
 .brand-intro-root {
   position: fixed;
   inset: 0;
   z-index: 999999;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
+  background: #000000;
   overflow: hidden;
   pointer-events: auto;
   user-select: none;
@@ -21,60 +18,68 @@
   visibility: hidden;
 }
 
-/* 1. Black Smudge Curtain: Pure pitch-black background with NO unwanted color blobs */
-.bi-smudge-curtain {
+/* 1. Main Stage: Pitch-Black Screen with Centered Video */
+.bi-main-stage {
   position: absolute;
   inset: 0;
   background: #000000;
-  z-index: 1;
-  pointer-events: auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  z-index: 10;
+  transition: opacity 0.2s ease;
 }
 
-/* Smudge Dissolve Animation: The black background dissolves away independently like an organic ink smudge */
-.bi-smudge-curtain.dissolve {
+.bi-main-stage.hidden-stage {
+  opacity: 0;
+  visibility: hidden;
+}
+
+/* Video Container: Zero borders, pure black, seamless integration */
+.bi-video-container {
+  position: relative;
+  width: 90vw;
+  max-width: 960px;
+  aspect-ratio: 16 / 9;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #000000;
+  overflow: hidden;
+}
+
+.bi-video-player {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  display: block;
+  background: #000000;
+  border: none;
+  outline: none;
+}
+
+/* 2. Sudden White Flash Overlay: Bursts on zoom and smoothly clears to show website */
+.bi-white-flash {
+  position: fixed;
+  inset: 0;
+  background: #ffffff;
+  z-index: 9999999;
   pointer-events: none;
-  animation: biSmudgeReveal 0.95s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  opacity: 0;
 }
 
-@keyframes biSmudgeReveal {
-  0% {
-    opacity: 1;
-    backdrop-filter: blur(28px);
-    -webkit-backdrop-filter: blur(28px);
-    -webkit-mask-image: radial-gradient(ellipse 100% 100% at 50% 50%, rgba(0,0,0,1) 0%, rgba(0,0,0,1) 100%);
-    mask-image: radial-gradient(ellipse 100% 100% at 50% 50%, rgba(0,0,0,1) 0%, rgba(0,0,0,1) 100%);
-  }
-  25% {
-    opacity: 0.92;
-    backdrop-filter: blur(18px);
-    -webkit-backdrop-filter: blur(18px);
-    -webkit-mask-image: radial-gradient(ellipse 70% 70% at 45% 45%, transparent 15%, rgba(0,0,0,0.85) 45%, rgba(0,0,0,1) 80%);
-    mask-image: radial-gradient(ellipse 70% 70% at 45% 45%, transparent 15%, rgba(0,0,0,0.85) 45%, rgba(0,0,0,1) 80%);
-  }
-  60% {
-    opacity: 0.55;
-    backdrop-filter: blur(9px);
-    -webkit-backdrop-filter: blur(9px);
-    -webkit-mask-image: radial-gradient(ellipse 85% 85% at 35% 30%, transparent 45%, rgba(0,0,0,0.45) 75%, rgba(0,0,0,1) 110%);
-    mask-image: radial-gradient(ellipse 85% 85% at 35% 30%, transparent 45%, rgba(0,0,0,0.45) 75%, rgba(0,0,0,1) 110%);
-  }
-  85% {
-    opacity: 0.20;
-    backdrop-filter: blur(3px);
-    -webkit-backdrop-filter: blur(3px);
-    -webkit-mask-image: radial-gradient(ellipse 120% 120% at 20% 15%, transparent 75%, rgba(0,0,0,0.15) 100%, transparent 120%);
-    mask-image: radial-gradient(ellipse 120% 120% at 20% 15%, transparent 75%, rgba(0,0,0,0.15) 100%, transparent 120%);
-  }
-  100% {
-    opacity: 0;
-    backdrop-filter: blur(0px);
-    -webkit-backdrop-filter: blur(0px);
-    -webkit-mask-image: radial-gradient(ellipse 150% 150% at 10% 10%, transparent 100%, transparent 120%);
-    mask-image: radial-gradient(ellipse 150% 150% at 10% 10%, transparent 100%, transparent 120%);
-  }
+.bi-white-flash.flash-in {
+  opacity: 1;
+  transition: opacity 0.1s ease-in;
 }
 
-/* 2. Top Controls */
+.bi-white-flash.flash-out {
+  opacity: 0;
+  transition: opacity 0.45s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+/* 3. Top Controls */
 .bi-top-controls {
   position: absolute;
   top: 24px;
@@ -128,126 +133,6 @@
   color: #ffffff;
 }
 
-/* 3. Central Stage Container - Unconstrained & Unclipped */
-.bi-stage {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  z-index: 10;
-  overflow: visible;
-}
-
-/* The Video / Logo Container */
-.bi-video-container {
-  position: relative;
-  width: 580px;
-  max-width: 86vw;
-  aspect-ratio: 16 / 9;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  overflow: visible;
-}
-
-/* Video Player: zero borders, pure black, seamless blend */
-.bi-video-player {
-  width: 100%;
-  height: 100%;
-  object-fit: contain;
-  display: block;
-  background: #000000;
-  border: none;
-  outline: none;
-  transition: opacity 0.15s ease;
-}
-
-.bi-video-player.hidden-glow {
-  opacity: 0;
-  visibility: hidden;
-}
-
-/* Gliding / Glowing Logo Wrapper - OVERFLOW VISIBLE so flight is NEVER clipped */
-.bi-gliding-logo-wrap {
-  position: absolute;
-  inset: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  overflow: visible;
-  z-index: 20;
-  transition: opacity 0.2s ease;
-}
-
-.bi-gliding-logo-wrap.hidden {
-  opacity: 0;
-  visibility: hidden;
-}
-
-.bi-gliding-logo-wrap.buffering {
-  opacity: 0.85;
-}
-
-.bi-gliding-logo-wrap.active {
-  opacity: 1;
-  visibility: visible;
-}
-
-/* Gliding Logo: Direct Flight to Top Left Corner */
-.bi-gliding-logo {
-  width: 70%;
-  height: auto;
-  object-fit: contain;
-  pointer-events: none;
-  position: relative;
-  z-index: 30;
-  will-change: transform;
-  transition: filter 0.4s ease;
-}
-
-/* Glow strictly in the logo: Sharp luminous rim light and sheen with zero background spill */
-.bi-gliding-logo.blooming {
-  filter: drop-shadow(0 0 16px rgba(0, 160, 255, 0.85))
-          brightness(1.15);
-}
-
-/* Shimmer Light Flare Sweep strictly across the logo surface */
-.bi-shimmer-flare {
-  position: absolute;
-  inset: -20%;
-  background: linear-gradient(
-    115deg,
-    transparent 28%,
-    rgba(255, 255, 255, 0.2) 40%,
-    rgba(255, 255, 255, 0.98) 50%,
-    rgba(56, 189, 248, 0.95) 56%,
-    transparent 68%
-  );
-  transform: translateX(-130%) skewX(-20deg);
-  pointer-events: none;
-  z-index: 35;
-  opacity: 0;
-}
-
-.bi-shimmer-flare.active {
-  animation: biFlareSweep 0.45s cubic-bezier(0.16, 1, 0.3, 1) forwards;
-}
-
-@keyframes biFlareSweep {
-  0% {
-    transform: translateX(-130%) skewX(-20deg);
-    opacity: 0;
-  }
-  30% {
-    opacity: 1;
-  }
-  100% {
-    transform: translateX(130%) skewX(-20deg);
-    opacity: 0;
-  }
-}
-
 /* Typography & Sub-captions */
 .bi-brand-info {
   margin-top: 14px;
@@ -255,7 +140,7 @@
   flex-direction: column;
   align-items: center;
   text-align: center;
-  transition: opacity 0.25s ease, transform 0.25s ease;
+  transition: opacity 0.3s ease, transform 0.3s ease;
 }
 
 .bi-title {
@@ -314,7 +199,7 @@
   100% { opacity: 1; transform: scale(1.15); }
 }
 
-/* Persistent Header Docked Logo Pill */
+/* 4. Top-Left Docked Logo Pill in Navigation Header */
 .bi-docked-pill {
   display: inline-flex;
   align-items: center;
