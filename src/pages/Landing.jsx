@@ -1,7 +1,8 @@
 import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { api } from '../api.js';
-import { useTheme } from '../App.jsx';
+import { useTheme, useIntro } from '../App.jsx';
+import { BrandLogoHeader } from '../components/BrandIntro.jsx';
 
 function BackgroundVideo() {
   return (
@@ -54,6 +55,7 @@ const PORTALS = {
 
 export default function Landing({ me, setMe }) {
   const { dark, toggleTheme } = useTheme();
+  const { replayIntro } = useIntro() || {};
   const navigate = useNavigate();
 
   // If already logged in, redirect directly to portal
@@ -100,6 +102,49 @@ export default function Landing({ me, setMe }) {
   return (
     <div className="landing-premium has-video-bg">
       <BackgroundVideo />
+
+      {/* Top Brand Header Bar */}
+      <div className="landing-top-bar" style={{
+        position: 'fixed',
+        top: '18px',
+        left: '24px',
+        right: '24px',
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        zIndex: 999,
+        pointerEvents: 'auto',
+      }}>
+        <BrandLogoHeader onReplay={replayIntro} subtitle="Workforce Attendance" />
+
+        <div style={{ display: 'inline-flex', alignItems: 'center', gap: '10px' }}>
+          <button
+            type="button"
+            className="top-theme-btn"
+            onClick={toggleTheme}
+            title={dark ? 'Switch to Light mode' : 'Switch to Dark mode'}
+            aria-label={dark ? 'Switch to Light mode' : 'Switch to Dark mode'}
+          >
+            {dark ? (
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <circle cx="12" cy="12" r="5" />
+                <line x1="12" y1="1" x2="12" y2="3" />
+                <line x1="12" y1="21" x2="12" y2="23" />
+                <line x1="4.22" y1="4.22" x2="5.64" y2="5.64" />
+                <line x1="18.36" y1="18.36" x2="19.78" y2="19.78" />
+                <line x1="1" y1="12" x2="3" y2="12" />
+                <line x1="21" y1="12" x2="23" y2="12" />
+                <line x1="4.22" y1="19.78" x2="5.64" y2="18.36" />
+                <line x1="18.36" y1="5.64" x2="19.78" y2="4.22" />
+              </svg>
+            ) : (
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z" />
+              </svg>
+            )}
+          </button>
+        </div>
+      </div>
 
       {/* In-page Glassmorphism Login Card or Main Hero */}
       {activePortal && p ? (

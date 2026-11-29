@@ -7,9 +7,13 @@ import Supervisor from './pages/Supervisor.jsx';
 import Admin from './pages/Admin.jsx';
 import WorkerDetail from './pages/WorkerDetail.jsx';
 import WorkerPublicVerify from './pages/WorkerPublicVerify.jsx';
+import BrandIntro from './components/BrandIntro.jsx';
 
 const ThemeContext = createContext();
 export function useTheme() { return useContext(ThemeContext); }
+
+export const IntroContext = createContext();
+export function useIntro() { return useContext(IntroContext); }
 
 export function useAuth() {
   const [me, setMe] = useState(undefined);
@@ -31,6 +35,15 @@ function Guard({ role, me, children }) {
 
 export default function App() {
   const { me, setMe, signOut } = useAuth();
+  const [introKey, setIntroKey] = useState(0);
+  const [showIntro, setShowIntro] = useState(true);
+
+  const replayIntro = () => {
+    sessionStorage.removeItem('al_taba_intro_seen');
+    setIntroKey((k) => k + 1);
+    setShowIntro(true);
+  };
+
   const [dark, setDark] = useState(() => {
     const saved = localStorage.getItem('wt-theme');
     return saved !== null ? saved === 'dark' : true;
@@ -47,15 +60,24 @@ export default function App() {
 
   return (
     <ThemeContext.Provider value={{ dark, toggleTheme }}>
-      <Routes>
-        <Route path="/" element={<Landing me={me} setMe={setMe} />} />
-        <Route path="/login/:portal" element={<Login me={me} setMe={setMe} />} />
-        <Route path="/supervisor" element={<Guard role="supervisor" me={me}><Supervisor me={me} onSignOut={signOut} /></Guard>} />
-        <Route path="/admin" element={<Guard role="admin" me={me}><Admin me={me} onSignOut={signOut} /></Guard>} />
-        <Route path="/admin/worker/:id" element={<Guard role="admin" me={me}><WorkerDetail me={me} onSignOut={signOut} /></Guard>} />
-        <Route path="/verify/worker/:id" element={<WorkerPublicVerify />} />
-        <Route path="*" element={<Navigate to="/" replace />} />
-      </Routes>
+      <IntroContext.Provider value={{ replayIntro }}>
+        {showIntro && (
+          <BrandIntro
+            key={introKey}
+            forcePlay={introKey > 0}
+            onComplete={() => setShowIntro(false)}
+          />
+        )}
+        <Routes>
+          <Route path="/" element={<Landing me={me} setMe={setMe} />} />
+          <Route path="/login/:portal" element={<Login me={me} setMe={setMe} />} />
+          <Route path="/supervisor" element={<Guard role="supervisor" me={me}><Supervisor me={me} onSignOut={signOut} /></Guard>} />
+          <Route path="/admin" element={<Guard role="admin" me={me}><Admin me={me} onSignOut={signOut} /></Guard>} />
+          <Route path="/admin/worker/:id" element={<Guard role="admin" me={me}><WorkerDetail me={me} onSignOut={signOut} /></Guard>} />
+          <Route path="/verify/worker/:id" element={<WorkerPublicVerify />} />
+          <Route path="*" element={<Navigate to="/" replace />} />
+        </Routes>
+      </IntroContext.Provider>
     </ThemeContext.Provider>
   );
 }

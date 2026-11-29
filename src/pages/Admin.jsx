@@ -1,11 +1,12 @@
 import React, { useEffect, useState, useCallback } from 'react';
 import { Link } from 'react-router-dom';
 import { api, todayStr, formatExperience } from '../api.js';
-import { useTheme } from '../App.jsx';
+import { useTheme, useIntro } from '../App.jsx';
 import Ring from '../Ring.jsx';
 import { GlassFold } from '@/components/ui/glass-fold';
 import { LiquidNavbar } from '@/components/ui/liquid-glass-navbar';
 import TeamLanyardRail from '@/components/ui/team-lanyard-rail';
+import { BrandLogoHeader } from '../components/BrandIntro.jsx';
 import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
 import * as XLSX from 'xlsx';
@@ -540,6 +541,7 @@ function downloadWorkersReport(fmt, sortedRows, period, year, filterLabel) {
 
 export default function Admin({ me, onSignOut }) {
   const { dark, toggleTheme } = useTheme();
+  const { replayIntro } = useIntro() || {};
   const now = new Date();
   const [year, setYear] = useState(String(now.getFullYear()));
   const [month, setMonth] = useState(String(now.getMonth() + 1).padStart(2, '0'));
@@ -722,6 +724,11 @@ export default function Admin({ me, onSignOut }) {
         <div className="ad-orb ad-orb-4" />
         <div className="ad-orb ad-orb-5" />
         <div className="ad-orb ad-orb-6" />
+      </div>
+
+      {/* Top Brand Logo - Left Anchor */}
+      <div className="top-left-bar">
+        <BrandLogoHeader onReplay={replayIntro} subtitle="Admin Console" />
       </div>
 
       {/* Top-Right Portal Actions: Theme Toggle & Sign Out */}

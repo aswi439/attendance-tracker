@@ -1,7 +1,8 @@
 import React, { useEffect, useState, useRef, useCallback } from 'react';
 import { api, todayStr, daysAgoStr } from '../api.js';
-import { useTheme } from '../App.jsx';
+import { useTheme, useIntro } from '../App.jsx';
 import { GlassFold } from '@/components/ui/glass-fold';
+import { BrandLogoHeader } from '../components/BrandIntro.jsx';
 
 const LEAVES = [
   ['ml', 'Medical Leave (ML)', '🏥'],
@@ -52,6 +53,7 @@ function SkeletonRows() {
 
 export default function Supervisor({ me, onSignOut }) {
   const { dark, toggleTheme } = useTheme();
+  const { replayIntro } = useIntro() || {};
   const [date, setDate] = useState(todayStr());
   const [workers, setWorkers] = useState([]);
   const [marks, setMarks] = useState({});
@@ -396,11 +398,7 @@ export default function Supervisor({ me, onSignOut }) {
       {/* Floating glass header */}
       <header className="sv-header">
         <div className="sv-header-left">
-          <div className="sv-logo">✓</div>
-          <div>
-            <div className="sv-header-title">Supervisor Portal</div>
-            <div className="sv-header-sub">Daily Attendance</div>
-          </div>
+          <BrandLogoHeader onReplay={replayIntro} subtitle="Daily Attendance Roster" />
         </div>
       </header>
 
