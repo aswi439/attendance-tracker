@@ -118,7 +118,7 @@ export default function GradualBlur({
             background: tint,
             maskImage: tintMask,
             WebkitMaskImage: tintMask,
-            opacity: 'calc(var(--gradual-blur-reveal, 1) * min(var(--gradual-blur-hover, 1), 1))',
+            opacity: `calc(${opacity} * var(--gradual-blur-reveal, 1) * min(var(--gradual-blur-hover, 1), 1))`,
             transition: `opacity ${fade}`
           }
         : null;

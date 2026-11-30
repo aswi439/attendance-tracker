@@ -737,18 +737,21 @@ export default function Admin({ me, onSignOut }) {
         <div className="ad-orb ad-orb-6" />
       </div>
 
-      {/* Progressive Gradual Blur Overlay at Top of Page (from React Bits - GPU Optimized) */}
+      {/* Progressive Gradual Blur Overlay at Top of Page (Extended with subtle light blue wash) */}
       <GradualBlur
         target="page"
         position="top"
-        height="96px"
-        strength={1.8}
-        divCount={2}
+        height="165px"
+        strength={2.2}
+        divCount={3}
         curve="bezier"
-        opacity={scrolled ? 0.85 : 0}
+        tint={dark
+          ? 'linear-gradient(180deg, rgba(0, 95, 235, 0.26) 0%, rgba(56, 189, 248, 0.14) 45%, rgba(0, 70, 200, 0.04) 85%, transparent 100%)'
+          : 'linear-gradient(180deg, rgba(14, 165, 233, 0.22) 0%, rgba(56, 189, 248, 0.12) 45%, rgba(186, 230, 253, 0.04) 85%, transparent 100%)'}
+        opacity={scrolled ? 0.92 : 0}
         zIndex={35}
         style={{
-          transition: 'opacity 0.3s cubic-bezier(0.16, 1, 0.3, 1), visibility 0.3s',
+          transition: 'opacity 0.35s cubic-bezier(0.16, 1, 0.3, 1), visibility 0.35s',
           visibility: scrolled ? 'visible' : 'hidden',
           pointerEvents: 'none',
         }}
