@@ -212,10 +212,10 @@
 }
 
 .bi-docked-logo-img {
-  height: 36px;
+  height: 42px;
   width: auto;
   object-fit: contain;
-  filter: drop-shadow(0 2px 8px rgba(0, 0, 0, 0.5));
+  filter: drop-shadow(0 2px 10px rgba(0, 0, 0, 0.65)) drop-shadow(0 0 16px rgba(56, 189, 248, 0.35));
   display: block;
   opacity: 1;
 }
@@ -227,37 +227,32 @@
   text-align: left;
 }
 
-.bi-docked-pill .bi-docked-name {
-  font-family: "Cormorant Garamond", var(--font-editorial, "Instrument Serif", Georgia, serif);
-  font-size: 1.25rem;
-  font-weight: 700;
-  letter-spacing: 0.09em;
-  color: #ffffff;
-  text-transform: uppercase;
-  text-shadow: 0 2px 10px rgba(0, 0, 0, 0.7);
-}
-
-.bi-docked-pill .bi-docked-sub {
-  font-family: 'Inter', system-ui, sans-serif;
-  font-size: 0.65rem;
-  font-weight: 600;
-  color: rgba(255, 255, 255, 0.75);
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  text-shadow: 0 1px 8px rgba(0, 0, 0, 0.6);
-}
-
-/* Light mode support for portals */
+.bi-docked-pill .bi-docked-name,
 html[data-theme="light"] .bi-docked-pill .bi-docked-name {
-  color: var(--navy-900, #0A1628);
-  text-shadow: none;
+  font-family: "Cormorant Garamond", var(--font-editorial, "Instrument Serif", Georgia, serif);
+  font-size: 1.35rem;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  color: #FFFFFF !important;
+  text-transform: uppercase;
+  text-shadow: 0 2px 14px rgba(0, 0, 0, 0.95), 0 0 24px rgba(56, 189, 248, 0.45);
+  -webkit-font-smoothing: antialiased;
 }
+
+.bi-docked-pill .bi-docked-sub,
 html[data-theme="light"] .bi-docked-pill .bi-docked-sub {
-  color: var(--blue-700, #0050C8);
-  text-shadow: none;
+  font-family: 'Inter', system-ui, -apple-system, sans-serif;
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: #38BDF8 !important;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  text-shadow: 0 1px 10px rgba(0, 0, 0, 0.9);
+  margin-top: 2px;
 }
+
 html[data-theme="light"] .bi-docked-pill:hover {
-  background: rgba(0, 80, 200, 0.08);
+  background: rgba(255, 255, 255, 0.12);
 }
 
 /* Replay trigger button in top navigation */
@@ -271,10 +266,10 @@ html[data-theme="light"] .bi-docked-pill:hover {
 }
 
 .top-left-bar {
-  position: fixed;
-  top: 18px;
-  left: 24px;
-  z-index: 9999;
+  position: absolute;
+  top: 24px;
+  left: 28px;
+  z-index: 50;
   display: inline-flex;
   align-items: center;
 }

@@ -5111,27 +5111,165 @@ html[data-theme="light"] .track-header .ad-header-sub {
   margin-bottom: 8px;
 }
 
-.ad-card .tbl {
+.ad-card .tbl,
+.tbl {
   width: 100%;
   border-collapse: separate;
   border-spacing: 0;
   color: #E2E8F0;
-  font-size: 13.5px;
+  font-size: 14px;
 }
 
-.ad-card .tbl th {
+.ad-card .tbl th,
+.tbl th {
   background: rgba(12, 22, 44, 0.92);
   color: #E2E8F0;
   font-weight: 800;
-  font-size: 12px;
+  font-size: 12.5px;
   text-transform: uppercase;
-  letter-spacing: 0.9px;
-  padding: 16px 16px;
+  letter-spacing: 0.05em;
+  padding: 14px 14px;
   border-bottom: 2px solid rgba(255, 255, 255, 0.14);
   backdrop-filter: blur(14px);
   -webkit-backdrop-filter: blur(14px);
   white-space: nowrap;
   transition: color 0.18s, filter 0.18s, background-color 0.18s;
+}
+
+/* Table Column Proportions, Spacing & Alignment */
+.ad-card .tbl th.th-col-id,
+.ad-card .tbl td.th-col-id,
+.ad-card .tbl th.num:first-child,
+.ad-card .tbl td.num:first-child,
+.tbl th.th-col-id,
+.tbl td.th-col-id,
+.tbl th.num:first-child,
+.tbl td.num:first-child {
+  width: 52px;
+  min-width: 48px;
+  max-width: 60px;
+  text-align: center;
+  padding: 13px 8px !important;
+}
+
+.ad-card .tbl th.th-col-worker,
+.ad-card .tbl th.th-col-name,
+.tbl th.th-col-worker,
+.tbl th.th-col-name {
+  min-width: 200px;
+  text-align: left;
+  padding-left: 16px;
+  padding-right: 16px;
+}
+
+.ad-card .tbl th.th-col-site,
+.ad-card .tbl td.th-col-site,
+.tbl th.th-col-site,
+.tbl td.th-col-site {
+  min-width: 145px;
+  text-align: left;
+}
+
+.ad-card .tbl th.th-col-type,
+.ad-card .tbl td.th-col-type,
+.tbl th.th-col-type,
+.tbl td.th-col-type {
+  min-width: 110px;
+  text-align: center;
+}
+
+.ad-card .tbl th.th-col-desig,
+.ad-card .tbl td.th-col-desig,
+.tbl th.th-col-desig,
+.tbl td.th-col-desig {
+  min-width: 140px;
+  text-align: left;
+}
+
+.ad-card .tbl th.th-col-doj,
+.ad-card .tbl td.th-col-doj,
+.tbl th.th-col-doj,
+.tbl td.th-col-doj {
+  min-width: 115px;
+  text-align: left;
+  white-space: nowrap;
+}
+
+.ad-card .tbl th.th-col-exp,
+.ad-card .tbl td.th-col-exp,
+.tbl th.th-col-exp,
+.tbl td.th-col-exp {
+  min-width: 115px;
+  text-align: center;
+  white-space: nowrap;
+}
+
+/* Numeric Attendance metric columns */
+.ad-card .tbl th.th-col-present,
+.ad-card .tbl th.th-col-late,
+.ad-card .tbl th.th-col-absent,
+.ad-card .tbl th.th-col-nowork,
+.ad-card .tbl th.th-col-avg,
+.ad-card .tbl th.th-col-ml,
+.ad-card .tbl th.th-col-annual,
+.ad-card .tbl th.th-col-emergency,
+.ad-card .tbl th.th-col-workRelated,
+.ad-card .tbl th.th-col-casual,
+.ad-card .tbl th.th-col-unpaid,
+.ad-card .tbl th.th-col-unspecified,
+.tbl th.th-col-present,
+.tbl th.th-col-late,
+.tbl th.th-col-absent,
+.tbl th.th-col-nowork,
+.tbl th.th-col-avg,
+.tbl th.th-col-ml,
+.tbl th.th-col-annual,
+.tbl th.th-col-emergency,
+.tbl th.th-col-workRelated,
+.tbl th.th-col-casual,
+.tbl th.th-col-unpaid,
+.tbl th.th-col-unspecified {
+  min-width: 68px;
+  text-align: right;
+  padding-left: 8px !important;
+  padding-right: 14px !important;
+}
+
+/* Wage, Hours & Financial Columns */
+.ad-card .tbl th.th-col-hours,
+.ad-card .tbl th.th-col-rate,
+.ad-card .tbl th.th-col-wage,
+.ad-card .tbl th.th-col-wage-total,
+.ad-card .tbl th.th-col-overhead,
+.ad-card .tbl th.th-col-cost-total,
+.tbl th.th-col-hours,
+.tbl th.th-col-rate,
+.tbl th.th-col-wage,
+.tbl th.th-col-wage-total,
+.tbl th.th-col-overhead,
+.tbl th.th-col-cost-total {
+  min-width: 105px;
+  text-align: right;
+  padding-left: 10px !important;
+  padding-right: 16px !important;
+}
+
+/* General Numeric Cells */
+.ad-card .tbl td.num,
+.tbl td.num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  font-size: 14px;
+  font-weight: 600;
+  padding-right: 14px;
+}
+
+/* Action column styling */
+.ad-card .tbl td:last-child,
+.tbl td:last-child {
+  text-align: right;
+  white-space: nowrap;
+  padding-right: 16px;
 }
 
 /* Specific column header color categories */
@@ -5241,10 +5379,12 @@ html[data-theme="light"] .track-header .ad-header-sub {
   margin-left: 4px;
 }
 
-.ad-card .tbl td {
-  padding: 15px 18px;
+.ad-card .tbl td,
+.tbl td {
+  padding: 13px 14px;
   border-bottom: 1px solid rgba(255, 255, 255, 0.06);
   vertical-align: middle;
+  font-size: 14px;
   transition: background 0.15s;
 }
 
@@ -6927,13 +7067,13 @@ html[data-theme="light"] .exp-pill {
 }
 
 /* ========================================================================
-   Permanent Top-Right Actions Bar (Theme Switch + Sign Out)
+   Top-Right Actions Bar (Theme Switch + Sign Out)
    ======================================================================== */
 .top-right-bar {
-  position: fixed;
-  top: 18px;
-  right: 24px;
-  z-index: 9999;
+  position: absolute;
+  top: 24px;
+  right: 28px;
+  z-index: 50;
   display: inline-flex;
   align-items: center;
   gap: 9px;
@@ -7662,7 +7802,6 @@ html[data-theme="light"] .tbl {
   border-collapse: separate !important;
   border-spacing: 0 !important;
   width: 100% !important;
-  min-width: 1100px !important;
 }
 
 html[data-theme="light"] .ad-card .tbl thead,
@@ -7681,9 +7820,10 @@ html[data-theme="light"] .tbl th {
   border-top: none !important;
   border-bottom: 2px solid #38BDF8 !important;
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18), 0 3px 10px rgba(0, 0, 0, 0.25) !important;
-  padding: 13px 12px !important;
-  font-size: 11.5px !important;
-  letter-spacing: 0.06em !important;
+  padding: 14px 14px !important;
+  font-size: 12.5px !important;
+  font-weight: 800 !important;
+  letter-spacing: 0.05em !important;
   text-transform: uppercase !important;
 }
 
@@ -8125,6 +8265,8 @@ html[data-theme="light"] .tbl tbody tr:hover td:nth-child(n + 3) {
 /* Table Text & Numbers (High-Contrast Black & Deep Slate) */
 html[data-theme="light"] .ad-card .tbl td,
 html[data-theme="light"] .tbl td {
+  padding: 13px 14px !important;
+  font-size: 14px !important;
   color: #0F172A !important;
 }
 
@@ -9629,6 +9771,8 @@ html[data-theme="light"] .ad-card .month-tbl thead tr:nth-child(2) th.th-col-ot-
 
 /* Tbody cells in Monthly Summary Table */
 html[data-theme="light"] .ad-card .month-tbl td {
+  padding: 13px 14px !important;
+  font-size: 14px !important;
   border-bottom: 1px solid #E2E8F0 !important;
   color: #334155 !important;
   background: transparent !important;
@@ -9636,10 +9780,13 @@ html[data-theme="light"] .ad-card .month-tbl td {
 html[data-theme="light"] .ad-card .month-tbl td.name {
   color: #0F172A !important;
   font-weight: 800 !important;
+  font-size: 15px !important;
 }
 html[data-theme="light"] .ad-card .month-tbl td.num {
   color: #334155 !important;
   font-weight: 600 !important;
+  font-size: 14px !important;
+  font-variant-numeric: tabular-nums !important;
 }
 html[data-theme="light"] .ad-card .month-tbl tbody tr.clickrow:hover td {
   background: #F0F9FF !important;
