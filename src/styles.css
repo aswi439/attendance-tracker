@@ -747,7 +747,7 @@ a:hover { color: var(--blue-100); }
 }
 .tbl tbody tr { transition: background 0.1s ease; }
 .tbl tbody tr:hover td { background: var(--blue-50); }
-.tbl .num { text-align: right; font-variant-numeric: tabular-nums; }
+.tbl .num { text-align: center; font-variant-numeric: tabular-nums; }
 .tbl .name { font-weight: 600; color: var(--navy-900); }
 .tbl .dep { color: var(--gray-500); font-size: 12.5px; }
 .tbl a.rowlink {
@@ -5154,7 +5154,7 @@ html[data-theme="light"] .sv-page .sv-greeting .gradient-text {
   transition: color 0.18s, filter 0.18s, background-color 0.18s;
 }
 
-/* Table Column Proportions, Spacing & Alignment */
+/* Table Column Proportions, Spacing & Centered Alignment */
 .ad-card .tbl th.th-col-id,
 .ad-card .tbl td.th-col-id,
 .ad-card .tbl th.num:first-child,
@@ -5189,7 +5189,7 @@ html[data-theme="light"] .sv-page .sv-greeting .gradient-text {
 .tbl th.th-col-site,
 .tbl td.th-col-site {
   min-width: 140px;
-  text-align: left !important;
+  text-align: center !important;
 }
 
 .ad-card .tbl th.th-col-type,
@@ -5205,7 +5205,7 @@ html[data-theme="light"] .sv-page .sv-greeting .gradient-text {
 .tbl th.th-col-desig,
 .tbl td.th-col-desig {
   min-width: 135px;
-  text-align: left !important;
+  text-align: center !important;
 }
 
 .ad-card .tbl th.th-col-doj,
@@ -5213,7 +5213,7 @@ html[data-theme="light"] .sv-page .sv-greeting .gradient-text {
 .tbl th.th-col-doj,
 .tbl td.th-col-doj {
   min-width: 115px;
-  text-align: left !important;
+  text-align: center !important;
   white-space: nowrap !important;
 }
 
@@ -5226,7 +5226,7 @@ html[data-theme="light"] .sv-page .sv-greeting .gradient-text {
   white-space: nowrap !important;
 }
 
-/* Numeric Attendance metric columns */
+/* Numeric Attendance metric columns - Centered */
 .ad-card .tbl th.th-col-present,
 .ad-card .tbl td.th-col-present,
 .ad-card .tbl th.th-col-late,
@@ -5276,12 +5276,11 @@ html[data-theme="light"] .sv-page .sv-greeting .gradient-text {
 .tbl th.th-col-unspecified,
 .tbl td.th-col-unspecified {
   min-width: 68px;
-  text-align: right !important;
-  padding-left: 8px !important;
-  padding-right: 18px !important;
+  text-align: center !important;
+  padding: 13px 8px !important;
 }
 
-/* Wage, Hours & Financial Columns */
+/* Wage, Hours & Financial Columns - Centered */
 .ad-card .tbl th.th-col-hours,
 .ad-card .tbl td.th-col-hours,
 .ad-card .tbl th.th-col-rate,
@@ -5299,12 +5298,11 @@ html[data-theme="light"] .sv-page .sv-greeting .gradient-text {
 .tbl th.th-col-overhead,
 .tbl td.th-col-overhead {
   min-width: 105px;
-  text-align: right !important;
-  padding-left: 10px !important;
-  padding-right: 18px !important;
+  text-align: center !important;
+  padding: 13px 10px !important;
 }
 
-/* Important Key Total Columns (Total Wages & Total Cost / Net Pay) */
+/* Important Key Total Columns (Total Wages & Total Cost / Net Pay) - Centered */
 .ad-card .tbl th.th-col-wage-total,
 .ad-card .tbl td.th-col-wage-total,
 .tbl th.th-col-wage-total,
@@ -5314,30 +5312,31 @@ html[data-theme="light"] .sv-page .sv-greeting .gradient-text {
 .tbl th.th-col-cost-total,
 .tbl td.th-col-cost-total {
   min-width: 145px;
-  text-align: right !important;
-  padding-left: 10px !important;
-  padding-right: 18px !important;
+  text-align: center !important;
+  padding: 13px 10px !important;
   white-space: nowrap !important;
 }
 
-/* General Numeric Cells - Strictly uniform 14px font size across all columns */
+/* General Numeric Cells - Strictly uniform 14px font size & Centered */
 .ad-card .tbl td.num,
 .tbl td.num,
 .ad-card .tbl td.num strong,
 .tbl td.num strong,
 .ad-card .tbl td.num span,
 .tbl td.num span {
-  text-align: right;
+  text-align: center !important;
   font-variant-numeric: tabular-nums;
   font-size: 14px !important;
   font-weight: 500;
-  padding-right: 18px !important;
+  padding-left: 8px !important;
+  padding-right: 8px !important;
 }
 
 /* Default regular numbers: standard weight 500 */
 .ad-card .tbl td.num,
 .tbl td.num {
   font-weight: 500;
+  text-align: center !important;
 }
 
 /* ONLY bold the important required column numbers */
@@ -5352,6 +5351,11 @@ html[data-theme="light"] .sv-page .sv-greeting .gradient-text {
 .ad-card .tbl tfoot td,
 .tbl tfoot td {
   font-weight: 800 !important;
+  text-align: center !important;
+}
+.ad-card .tbl tfoot td.th-col-worker,
+.tbl tfoot td.th-col-worker {
+  text-align: left !important;
 }
 
 /* Action column styling */
@@ -8416,12 +8420,14 @@ html[data-theme="light"] .tbl td.num span {
   font-variant-numeric: tabular-nums !important;
   letter-spacing: 0 !important;
   color: #0F172A !important;
+  text-align: center !important;
 }
 
 /* Default regular numbers in light mode: standard weight 500 */
 html[data-theme="light"] .ad-card .tbl td.num,
 html[data-theme="light"] .tbl td.num {
   font-weight: 500 !important;
+  text-align: center !important;
 }
 
 /* ONLY bold the important required column numbers in light mode */
@@ -8437,6 +8443,11 @@ html[data-theme="light"] .ad-card .tbl tfoot td,
 html[data-theme="light"] .tbl tfoot td {
   font-weight: 800 !important;
   color: #000000 !important;
+  text-align: center !important;
+}
+html[data-theme="light"] .ad-card .tbl tfoot td.th-col-worker,
+html[data-theme="light"] .tbl tfoot td.th-col-worker {
+  text-align: left !important;
 }
 
 /* Table Row Action Link */

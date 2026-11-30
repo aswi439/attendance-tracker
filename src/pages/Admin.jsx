@@ -663,8 +663,8 @@ export default function Admin({ me, onSignOut }) {
     return 0;
   });
 
-  const SortTh = ({ colKey, label, className }) => (
-    <th className={`sort-th ${className || ''}`} onClick={() => handleSort(colKey)}>
+  const SortTh = ({ colKey, label, className, style }) => (
+    <th className={`sort-th ${className || ''}`} style={style} onClick={() => handleSort(colKey)}>
       {label}
       {sortKey === colKey && <span className="sort-arrow">{sortDir === 'asc' ? ' ↑' : ' ↓'}</span>}
     </th>
