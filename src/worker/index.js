@@ -529,8 +529,6 @@ app.get('/api/workers', async (c) => {
       if (desig && String(desig).trim().toLowerCase() === 'oner') {
         desig = 'Owner';
         ex.designation = 'Owner';
-        sb.from('meta').upsert({ key: `worker_extra:${w.id}`, value: JSON.stringify(ex) }).catch(() => {});
-        sb.from('workers').update({ designation: 'Owner' }).eq('id', w.id).catch(() => {});
       }
       w.designation = desig;
       if (!w.basic_salary && ex.basic_salary) w.basic_salary = ex.basic_salary;
@@ -547,7 +545,6 @@ app.get('/api/workers', async (c) => {
       w.dob = DEFAULT_DOBS[w.id] || null;
       if (w.designation && String(w.designation).trim().toLowerCase() === 'oner') {
         w.designation = 'Owner';
-        sb.from('workers').update({ designation: 'Owner' }).eq('id', w.id).catch(() => {});
       }
     }
   }
@@ -1607,8 +1604,6 @@ app.get('/api/admin/overview', async (c) => {
       const parsed = JSON.parse(e.value);
       if (parsed.designation && String(parsed.designation).trim().toLowerCase() === 'oner') {
         parsed.designation = 'Owner';
-        sb.from('meta').upsert({ key: e.key, value: JSON.stringify(parsed) }).catch(() => {});
-        sb.from('workers').update({ designation: 'Owner' }).eq('id', wid).catch(() => {});
       }
       extraMap[wid] = parsed;
     } catch {}
