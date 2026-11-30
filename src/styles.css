@@ -3038,13 +3038,137 @@ html[data-theme="light"] .track-header .ad-header-sub {
   height: 0 !important;
 }
 
+/* Animated circulating blue shading & ambient halo moving around the menu bar */
+@property --liquid-angle {
+  syntax: '<angle>';
+  initial-value: 0deg;
+  inherits: false;
+}
+
+@keyframes spinLiquidAngle {
+  0% { --liquid-angle: 0deg; }
+  100% { --liquid-angle: 360deg; }
+}
+
+@keyframes liquidBlueMovingHalo {
+  0% {
+    box-shadow: 
+      0 16px 36px -10px rgba(0, 40, 90, 0.65),
+      -32px 0 26px -4px rgba(56, 189, 248, 0.55),
+      0 -8px 20px -2px rgba(0, 114, 255, 0.45),
+      32px 4px 18px -4px rgba(0, 80, 220, 0.3),
+      inset 0 1px 1.5px rgba(255, 255, 255, 0.55);
+  }
+  25% {
+    box-shadow: 
+      0 16px 36px -10px rgba(0, 40, 90, 0.65),
+      -6px -10px 28px -4px rgba(0, 198, 255, 0.6),
+      32px 0 24px -2px rgba(56, 189, 248, 0.5),
+      -20px 8px 16px -4px rgba(0, 114, 255, 0.3),
+      inset 0 1px 1.5px rgba(255, 255, 255, 0.55);
+  }
+  50% {
+    box-shadow: 
+      0 16px 36px -10px rgba(0, 40, 90, 0.65),
+      32px 0 28px -4px rgba(0, 114, 255, 0.65),
+      6px 10px 22px -2px rgba(56, 189, 248, 0.5),
+      -32px -4px 16px -4px rgba(0, 80, 220, 0.3),
+      inset 0 1px 1.5px rgba(255, 255, 255, 0.55);
+  }
+  75% {
+    box-shadow: 
+      0 16px 36px -10px rgba(0, 40, 90, 0.65),
+      0 10px 26px -4px rgba(0, 198, 255, 0.6),
+      -32px 0 22px -2px rgba(56, 189, 248, 0.5),
+      20px -8px 16px -4px rgba(0, 114, 255, 0.3),
+      inset 0 1px 1.5px rgba(255, 255, 255, 0.55);
+  }
+  100% {
+    box-shadow: 
+      0 16px 36px -10px rgba(0, 40, 90, 0.65),
+      -32px 0 26px -4px rgba(56, 189, 248, 0.55),
+      0 -8px 20px -2px rgba(0, 114, 255, 0.45),
+      32px 4px 18px -4px rgba(0, 80, 220, 0.3),
+      inset 0 1px 1.5px rgba(255, 255, 255, 0.55);
+  }
+}
+
 .admin-liquid-nav {
-  box-shadow: 
-    0 16px 36px -10px rgba(0, 40, 90, 0.55),
-    0 4px 14px rgba(0, 0, 0, 0.35),
-    inset 0 1px 1.5px rgba(255, 255, 255, 0.5) !important;
-  border: 1px solid rgba(255, 255, 255, 0.2) !important;
+  position: relative;
+  border-radius: 999px;
+  border: 1px solid rgba(56, 189, 248, 0.35) !important;
   background: transparent !important;
+  animation: liquidBlueMovingHalo 4.5s ease-in-out infinite;
+  transition: background 0.3s cubic-bezier(0.16, 1, 0.3, 1),
+              border-color 0.3s cubic-bezier(0.16, 1, 0.3, 1),
+              backdrop-filter 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+/* Moving blue shading beam circulating around the menu bar border */
+.admin-liquid-nav::before {
+  content: '';
+  position: absolute;
+  inset: -1.5px;
+  border-radius: 999px;
+  padding: 1.5px;
+  background: conic-gradient(
+    from var(--liquid-angle, 0deg),
+    transparent 0deg,
+    rgba(56, 189, 248, 0.85) 50deg,
+    rgba(0, 114, 255, 0.95) 100deg,
+    transparent 160deg,
+    rgba(0, 198, 255, 0.85) 230deg,
+    rgba(0, 80, 220, 0.95) 280deg,
+    transparent 340deg
+  );
+  -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+  mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  pointer-events: none;
+  z-index: 10;
+  animation: spinLiquidAngle 5s linear infinite;
+  opacity: 0.92;
+}
+
+/* Elevated contrast with midnight sapphire glass when scrolled over white tables */
+.ad-sticky-topbar.is-scrolled .admin-liquid-nav {
+  background: rgba(8, 18, 44, 0.88) !important;
+  backdrop-filter: blur(32px) saturate(210%) !important;
+  -webkit-backdrop-filter: blur(32px) saturate(210%) !important;
+  border-color: rgba(56, 189, 248, 0.55) !important;
+}
+
+.ad-sticky-topbar.is-scrolled .admin-liquid-nav .nimbus-item {
+  color: #FFFFFF !important;
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.8) !important;
+}
+
+.ad-sticky-topbar.is-scrolled .admin-liquid-nav .nimbus-item .nimbus-label {
+  color: #FFFFFF !important;
+  font-weight: 600 !important;
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.8) !important;
+}
+
+.ad-sticky-topbar.is-scrolled .admin-liquid-nav .nimbus-item:hover {
+  color: #FFFFFF !important;
+  text-shadow: 0 0 14px rgba(56, 189, 248, 0.95) !important;
+}
+
+.ad-sticky-topbar.is-scrolled .admin-liquid-nav .nimbus-item[aria-current="page"] {
+  color: #FFFFFF !important;
+  text-shadow: 0 0 16px rgba(56, 189, 248, 1), 0 0 30px rgba(0, 114, 255, 0.8) !important;
+}
+
+.ad-sticky-topbar.is-scrolled .admin-liquid-nav .nimbus-item[aria-current="page"] .nimbus-label {
+  color: #FFFFFF !important;
+  font-weight: 700 !important;
+  text-shadow: 0 0 16px rgba(56, 189, 248, 1), 0 0 30px rgba(0, 114, 255, 0.8) !important;
+}
+
+.ad-sticky-topbar.is-scrolled .admin-liquid-nav .nv-ico {
+  color: #38BDF8 !important;
+  filter: drop-shadow(0 0 10px rgba(56, 189, 248, 0.9)) !important;
 }
 
 .admin-liquid-nav .nimbus-item {

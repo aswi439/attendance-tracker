@@ -746,8 +746,8 @@ export default function Admin({ me, onSignOut }) {
         divCount={3}
         curve="bezier"
         tint={dark
-          ? 'linear-gradient(180deg, rgba(0, 95, 235, 0.26) 0%, rgba(56, 189, 248, 0.14) 45%, rgba(0, 70, 200, 0.04) 85%, transparent 100%)'
-          : 'linear-gradient(180deg, rgba(14, 165, 233, 0.22) 0%, rgba(56, 189, 248, 0.12) 45%, rgba(186, 230, 253, 0.04) 85%, transparent 100%)'}
+          ? 'linear-gradient(180deg, rgba(6, 16, 40, 0.82) 0%, rgba(8, 24, 60, 0.70) 45%, rgba(0, 85, 220, 0.22) 75%, transparent 100%)'
+          : 'linear-gradient(180deg, rgba(14, 165, 233, 0.28) 0%, rgba(56, 189, 248, 0.16) 45%, rgba(186, 230, 253, 0.05) 85%, transparent 100%)'}
         opacity={scrolled ? 0.92 : 0}
         zIndex={35}
         style={{
