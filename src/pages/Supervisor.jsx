@@ -67,6 +67,16 @@ export default function Supervisor({ me, onSignOut }) {
   }, []);
 
   const [date, setDate] = useState(todayStr());
+
+  // Continuously ensure attendance date is locked to the current date (no manual date picking for supervisor)
+  useEffect(() => {
+    const tick = () => {
+      const currentToday = todayStr();
+      setDate((prev) => (prev !== currentToday ? currentToday : prev));
+    };
+    const timer = setInterval(tick, 30000);
+    return () => clearInterval(timer);
+  }, []);
   const [workers, setWorkers] = useState([]);
   const [marks, setMarks] = useState({});
   const [companies, setCompanies] = useState([]);
@@ -195,11 +205,24 @@ export default function Supervisor({ me, onSignOut }) {
   async function save(worker, status, leaveType = null, notes = null, isLate = false, otType = null) {
     if (closed) return;
     const prevMark = marks[worker.id] || null;
-    const timeIn = status === 'present' ? getCurrentTime() : null;
+    const timeIn = status === 'present' ? '07:00' : null;
+    const timeOut = status === 'present' ? '16:00' : null;
     const workerSite = sites[worker.id] || null;
     addBusy(worker.id);
     try {
-      await api.mark({ workerId: worker.id, date, status, leaveType, notes, isLate, otType, timeIn, site: workerSite, today: todayStr() });
+      const res = await api.mark({
+        workerId: worker.id,
+        date,
+        status,
+        leaveType,
+        notes,
+        isLate,
+        otType,
+        timeIn,
+        timeOut,
+        site: workerSite,
+        today: todayStr()
+      });
       const now = new Date().toISOString();
       const newMark = {
         worker_id: worker.id,
@@ -211,7 +234,11 @@ export default function Supervisor({ me, onSignOut }) {
         site: workerSite,
         recorded_at: now,
         time_in: timeIn,
-        time_out: null,
+        time_out: timeOut,
+        duty_hours: res?.hours?.duty ?? (otType ? 0 : 8),
+        overtime_hours: res?.hours?.overtime ?? (otType ? 8 : 0),
+        daily_wage: res?.wages?.dailyWage ?? 0,
+        overtime_wage: res?.wages?.overtimeWage ?? 0,
       };
       setMarks((m) => ({ ...m, [worker.id]: newMark }));
       triggerAnimation(worker.id);
@@ -225,6 +252,8 @@ export default function Supervisor({ me, onSignOut }) {
               notes: prevMark.notes,
               isLate: prevMark.is_late,
               otType: prevMark.ot_type,
+              timeIn: prevMark.time_in,
+              timeOut: prevMark.time_out,
               site: prevMark.site || null,
               today: todayStr(),
             }).then(() => {
@@ -236,10 +265,10 @@ export default function Supervisor({ me, onSignOut }) {
 
       const label = status === 'present'
         ? (otType === 'sunday'
-            ? `☀️ ${worker.name} marked Sunday Overtime`
+            ? `☀️ ${worker.name} marked Sunday Overtime (07:00 – 16:00)`
             : otType === 'holiday'
-              ? `🎉 ${worker.name} marked Holiday Overtime`
-              : (isLate ? `⏰ ${worker.name} marked late present` : `✓ ${worker.name} marked present`))
+              ? `🎉 ${worker.name} marked Holiday Overtime (07:00 – 16:00)`
+              : (isLate ? `⏰ ${worker.name} marked late present (07:00 – 16:00)` : `✓ ${worker.name} marked present (07:00 – 16:00)`))
         : (status === 'no_work'
           ? `⚪ ${worker.name} marked No Work`
           : `✕ ${worker.name} marked absent — ${LEAVES.find((l) => l[0] === leaveType)?.[1] || ''}`);
@@ -298,7 +327,8 @@ export default function Supervisor({ me, onSignOut }) {
     if (unmarked.length === 0) return showToast('Everyone is already marked');
     for (const w of unmarked) addBusy(w.id);
     try {
-      const bulkTimeIn = getCurrentTime();
+      const bulkTimeIn = '07:00';
+      const bulkTimeOut = '16:00';
       const bulkOtType = isHoliday ? 'holiday' : (isSunday ? 'sunday' : null);
       const bulkNotes = isHoliday ? `${todayHoliday?.name || 'Public'} Holiday Overtime` : (isSunday ? 'Sunday Overtime' : null);
       await Promise.all(unmarked.map((w) => api.mark({
@@ -306,6 +336,7 @@ export default function Supervisor({ me, onSignOut }) {
         date,
         status: 'present',
         timeIn: bulkTimeIn,
+        timeOut: bulkTimeOut,
         otType: bulkOtType,
         notes: bulkNotes,
         site: sites[w.id] || null,
@@ -314,12 +345,25 @@ export default function Supervisor({ me, onSignOut }) {
       const now = new Date().toISOString();
       const m = {};
       for (const w of unmarked) {
-        m[w.id] = { worker_id: w.id, status: 'present', leave_type: null, notes: bulkNotes, ot_type: bulkOtType, site: sites[w.id] || null, is_late: 0, recorded_at: now, time_in: bulkTimeIn, time_out: null };
+        m[w.id] = {
+          worker_id: w.id,
+          status: 'present',
+          leave_type: null,
+          notes: bulkNotes,
+          ot_type: bulkOtType,
+          site: sites[w.id] || null,
+          is_late: 0,
+          recorded_at: now,
+          time_in: bulkTimeIn,
+          time_out: bulkTimeOut,
+          duty_hours: bulkOtType ? 0 : 8,
+          overtime_hours: bulkOtType ? 8 : 0,
+        };
         triggerAnimation(w.id);
       }
       setMarks((prev) => ({ ...prev, ...m }));
       const otLabel = isHoliday ? ' as Holiday Overtime' : (isSunday ? ' as Sunday Overtime' : ' present');
-      showToast(`✓ Marked ${unmarked.length} worker${unmarked.length > 1 ? 's' : ''}${otLabel}`);
+      showToast(`✓ Marked ${unmarked.length} worker${unmarked.length > 1 ? 's' : ''}${otLabel} (07:00 – 16:00)`);
     } catch (e) {
       showToast(e.message, true);
     } finally {
@@ -441,7 +485,13 @@ export default function Supervisor({ me, onSignOut }) {
           <h1 className="sv-greeting">{getGreeting()}, <span className="ad-user-highlight">Supervisor</span></h1>
           <p className="sv-date-label">{new Date(date + 'T00:00:00Z').toLocaleDateString('en-AE', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' })}</p>
         </div>
-        <input className="sv-date-pick" type="date" value={date} min={daysAgoStr(14)} max={todayStr()} onChange={(e) => e.target.value && setDate(e.target.value)} />
+        <div className="sv-date-badge" title="Attendance date is locked to current date">
+          <span className="live-dot" aria-hidden="true" />
+          <span className="sv-date-badge-text">
+            {new Date(date + 'T00:00:00Z').toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric', timeZone: 'UTC' })}
+          </span>
+          <span className="sv-date-badge-pill">TODAY</span>
+        </div>
       </div>
 
       {/* Holiday banner */}
@@ -580,7 +630,7 @@ export default function Supervisor({ me, onSignOut }) {
                         {w.designation && <span className="sv-desig-tag">{w.designation}</span>}
                       </div>
                       <div className="sv-site-assign">
-                        <span className="sv-site-label">Site:</span>
+                        <span className="sv-site-label">SITE:</span>
                         <select
                           className="sv-site-select"
                           value={sites[w.id] || ''}
@@ -612,30 +662,37 @@ export default function Supervisor({ me, onSignOut }) {
                       )}
                       {m && m.status === 'present' && (
                         <div className="sv-time-row">
-                          {m.time_out ? (
-                            <>
-                              {m.ot_type ? (
-                                <span className={`sv-time-badge ot ${m.ot_type === 'holiday' ? 'ot-badge-hol' : 'ot-badge-sun'}`}>
-                                  {m.overtime_hours || 0}h {m.ot_type === 'holiday' ? 'Holiday OT' : 'Sunday OT'}
-                                </span>
-                              ) : (
-                                <>
-                                  <span className="sv-time-badge hrs">{m.duty_hours || 0}h duty</span>
-                                  {Number(m.overtime_hours) > 0 && <span className="sv-time-badge ot">+{m.overtime_hours}h OT</span>}
-                                </>
-                              )}
-                              {(Number(m.daily_wage) > 0 || Number(m.overtime_wage) > 0) && (
-                                <span className="sv-time-badge wage">AED {((Number(m.daily_wage) || 0) + (Number(m.overtime_wage) || 0)).toFixed(2)}</span>
-                              )}
-                            </>
+                          {m.ot_type ? (
+                            <span className={`sv-time-badge ot ${m.ot_type === 'holiday' ? 'ot-badge-hol' : 'ot-badge-sun'}`}>
+                              {m.overtime_hours || 0}h {m.ot_type === 'holiday' ? 'Holiday OT' : 'Sunday OT'}
+                            </span>
                           ) : (
-                            !closed && <button className="sv-clockout-btn" onClick={() => setClockingOut({ worker: w, mark: m })}>Clock Out</button>
+                            <>
+                              <span className="sv-time-badge hrs">{m.duty_hours ?? 8}h duty</span>
+                              {Number(m.overtime_hours) > 0 && <span className="sv-time-badge ot">+{m.overtime_hours}h OT</span>}
+                            </>
+                          )}
+                          {(Number(m.daily_wage) > 0 || Number(m.overtime_wage) > 0) && (
+                            <span className="sv-time-badge wage">AED {((Number(m.daily_wage) || 0) + (Number(m.overtime_wage) || 0)).toFixed(2)}</span>
+                          )}
+                          {!closed && (
+                            <button
+                              className="sv-edit-time-btn"
+                              onClick={() => setClockingOut({ worker: w, mark: m })}
+                              title="Edit In/Out time and overtime hours"
+                            >
+                              ✎ Edit Time
+                            </button>
                           )}
                         </div>
                       )}
                     </div>
                   </div>
-                  <div className="sv-time-cols">
+                  <div
+                    className={`sv-time-cols ${m?.status === 'present' && !closed ? 'clickable' : ''}`}
+                    onClick={() => m?.status === 'present' && !closed && setClockingOut({ worker: w, mark: m })}
+                    title={m?.status === 'present' && !closed ? "Click to edit In/Out time and overtime" : undefined}
+                  >
                     <div className="sv-time-col">
                       <span className="sv-time-label">IN</span>
                       <span className={`sv-time-val${m?.time_in ? ' filled' : ''}`}>{m?.time_in || '—'}</span>
@@ -709,6 +766,7 @@ export default function Supervisor({ me, onSignOut }) {
             ...prev,
             [clockingOut.worker.id]: {
               ...prev[clockingOut.worker.id],
+              time_in: res.timeIn || prev[clockingOut.worker.id]?.time_in,
               time_out: res.timeOut,
               total_hours: res.hours.total,
               lunch_hours: res.hours.lunch,
@@ -722,8 +780,8 @@ export default function Supervisor({ me, onSignOut }) {
           setClockingOut(null);
           const otSuffix = res.otType
             ? `${res.hours.overtime}h ${res.otType === 'holiday' ? 'Holiday OT' : 'Sunday OT'}`
-            : `${res.hours.duty}h duty${res.hours.overtime > 0 ? `, ${res.hours.overtime}h OT` : ''}`;
-          showToast(`✓ ${clockingOut.worker.name} clocked out — ${otSuffix}`);
+            : `${res.hours.duty}h duty${res.hours.overtime > 0 ? `, +${res.hours.overtime}h OT` : ''}`;
+          showToast(`✓ ${clockingOut.worker.name} time updated — ${otSuffix}`);
         }}
       />}
 
@@ -1067,9 +1125,8 @@ function EditWorkerModal({ worker, onClose, onSaved }) {
 }
 
 function ClockOutModal({ worker, mark, date, shiftConfig, onClose, onSaved }) {
-  const hasTimeIn = !!mark.time_in;
-  const [timeIn, setTimeIn] = useState(mark.time_in || shiftConfig?.shift_start || '09:00');
-  const [timeOut, setTimeOut] = useState(getCurrentTime());
+  const [timeIn, setTimeIn] = useState(mark.time_in || '07:00');
+  const [timeOut, setTimeOut] = useState(mark.time_out || '16:00');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const isSundayOT = mark.ot_type === 'sunday';
@@ -1081,24 +1138,31 @@ function ClockOutModal({ worker, mark, date, shiftConfig, onClose, onSaved }) {
     setBusy(true);
     setError('');
     try {
-      const res = await api.clockOut(worker.id, date, timeOut, hasTimeIn ? undefined : timeIn, mark.ot_type);
-      onSaved({ ...res, timeOut, otType: mark.ot_type });
+      const res = await api.clockOut(worker.id, date, timeOut, timeIn, mark.ot_type);
+      onSaved({ ...res, timeIn, timeOut, otType: mark.ot_type });
     } catch (err) {
-      setError(err.message || 'Could not clock out');
+      setError(err.message || 'Could not update time');
       setBusy(false);
     }
   }
 
-  const inMins = (() => { const [h,m] = timeIn.split(':').map(Number); return h*60+(m||0); })();
-  const outMins = (() => { const [h,m] = timeOut.split(':').map(Number); return h*60+(m||0); })();
-  const previewTotal = outMins > inMins ? ((outMins - inMins) / 60).toFixed(1) : '—';
+  const inMins = (() => { const [h,m] = (timeIn || '07:00').split(':').map(Number); return h*60+(m||0); })();
+  const outMins = (() => { const [h,m] = (timeOut || '16:00').split(':').map(Number); return h*60+(m||0); })();
+  const totalHrs = outMins > inMins ? (outMins - inMins) / 60 : 0;
+  const lunchHrs = Number(shiftConfig?.lunch_hours) || 1;
+  const netHrs = Math.max(0, totalHrs - lunchHrs);
+  const dutyHrs = isSpecialOT ? 0 : Math.min(netHrs, 8);
+  const otHrs = isSpecialOT ? netHrs : Math.max(0, netHrs - 8);
 
   return (
     <div className="overlay" onClick={onClose}>
-      <div className="modal" onClick={(e) => e.stopPropagation()}>
-        <h3>Clock Out — {worker.name}</h3>
-        <div className="msub">{hasTimeIn ? <>Clocked in at <strong>{mark.time_in}</strong>.</> : 'No clock-in recorded — enter the in-time below.'} System will calculate duty hours, overtime, and wages automatically.</div>
+      <div className="modal sv-time-modal" onClick={(e) => e.stopPropagation()}>
+        <h3>Edit Work Hours & Overtime</h3>
+        <div className="msub">
+          Worker: <strong>{worker.name}</strong> ({worker.department}) · Default shift is 07:00 – 16:00. Extra hours will be logged as Overtime (OT).
+        </div>
         {error && <div className="error-msg">{error}</div>}
+
         {isSpecialOT && (
           <div className="sv-special-ot-banner" style={{
             background: isHolidayOT ? 'rgba(139, 92, 246, 0.15)' : 'rgba(249, 115, 22, 0.15)',
@@ -1118,25 +1182,104 @@ function ClockOutModal({ worker, mark, date, shiftConfig, onClose, onSaved }) {
             </span>
           </div>
         )}
+
         <form onSubmit={submit}>
-          {!hasTimeIn && (
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '14px' }}>
             <div className="field">
-              <label>In time *</label>
-              <input className="input" type="time" value={timeIn} onChange={(e) => setTimeIn(e.target.value)} required />
+              <label>IN Time</label>
+              <input
+                className="input"
+                type="time"
+                value={timeIn}
+                onChange={(e) => setTimeIn(e.target.value)}
+                required
+              />
             </div>
-          )}
-          <div className="field">
-            <label>Out time *</label>
-            <input className="input" type="time" value={timeOut} onChange={(e) => setTimeOut(e.target.value)} required />
+            <div className="field">
+              <label>OUT Time</label>
+              <input
+                className="input"
+                type="time"
+                value={timeOut}
+                onChange={(e) => setTimeOut(e.target.value)}
+                required
+              />
+            </div>
           </div>
-          {previewTotal !== '—' && (
-            <div className="sv-clockout-preview">
-              Total: {previewTotal}h (lunch deducted on save)
+
+          {/* Quick Overtime End Time Presets */}
+          <div className="sv-ot-presets-wrap">
+            <span className="sv-ot-presets-title">Quick End Time / Overtime Presets:</span>
+            <div className="sv-ot-presets-row">
+              <button
+                type="button"
+                className={`sv-ot-preset-btn ${timeOut === '16:00' ? 'active' : ''}`}
+                onClick={() => setTimeOut('16:00')}
+              >
+                16:00 (Standard 8h)
+              </button>
+              <button
+                type="button"
+                className={`sv-ot-preset-btn ${timeOut === '17:00' ? 'active' : ''}`}
+                onClick={() => setTimeOut('17:00')}
+              >
+                17:00 (+1h OT)
+              </button>
+              <button
+                type="button"
+                className={`sv-ot-preset-btn ${timeOut === '18:00' ? 'active' : ''}`}
+                onClick={() => setTimeOut('18:00')}
+              >
+                18:00 (+2h OT)
+              </button>
+              <button
+                type="button"
+                className={`sv-ot-preset-btn ${timeOut === '19:00' ? 'active' : ''}`}
+                onClick={() => setTimeOut('19:00')}
+              >
+                19:00 (+3h OT)
+              </button>
+              <button
+                type="button"
+                className={`sv-ot-preset-btn ${timeOut === '20:00' ? 'active' : ''}`}
+                onClick={() => setTimeOut('20:00')}
+              >
+                20:00 (+4h OT)
+              </button>
+            </div>
+          </div>
+
+          {/* Live Hours & OT Breakdown */}
+          {outMins > inMins ? (
+            <div className="sv-time-breakdown">
+              <div className="sv-breakdown-row">
+                <span className="sv-bd-label">Shift Duration:</span>
+                <span className="sv-bd-val">{totalHrs.toFixed(2)}h ({timeIn} → {timeOut})</span>
+              </div>
+              <div className="sv-breakdown-row">
+                <span className="sv-bd-label">Lunch Break Deduction:</span>
+                <span className="sv-bd-val">-{lunchHrs}h</span>
+              </div>
+              <div className="sv-breakdown-row highlight">
+                <span className="sv-bd-label">Regular Duty Hours:</span>
+                <span className="sv-bd-val duty">{dutyHrs.toFixed(2)}h</span>
+              </div>
+              <div className={`sv-breakdown-row highlight ${otHrs > 0 ? 'ot-active' : ''}`}>
+                <span className="sv-bd-label">Overtime Hours:</span>
+                <span className="sv-bd-val ot">{otHrs > 0 ? `+${otHrs.toFixed(2)}h OT` : '0h OT'}</span>
+              </div>
+            </div>
+          ) : (
+            <div className="sv-clockout-preview" style={{ color: '#EF4444', marginBottom: '14px' }}>
+              ⚠️ OUT time must be after IN time ({timeIn}).
             </div>
           )}
+
           <div className="modal-actions">
-            <button type="button" className="btn ghost" onClick={onClose}>Cancel</button>
-            <button type="submit" className="btn primary" disabled={busy}>{busy ? 'Saving…' : 'Clock Out'}</button>
+            <button type="button" className="btn ghost" onClick={onClose} disabled={busy}>Cancel</button>
+            <button type="submit" className="btn primary" disabled={busy || outMins <= inMins}>
+              {busy ? 'Saving…' : 'Save Changes'}
+            </button>
           </div>
         </form>
       </div>

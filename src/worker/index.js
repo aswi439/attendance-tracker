@@ -354,6 +354,69 @@ function calcWages(worker, dutyHrs, otHrs, dateStr, workHoursPerDay) {
   };
 }
 
+// --- shift config (stored in meta table — no migration needed) ----------------
+const SHIFT_DEFAULTS = { shift_start: '07:00', shift_end: '16:00', work_hours: 8, lunch_hours: 1 };
+
+async function getShiftConfig(sb) {
+  const { data } = await sb.from('meta').select('value').eq('key', 'shift_config').single();
+  if (data?.value) try { return { ...SHIFT_DEFAULTS, ...JSON.parse(data.value) }; } catch {}
+  return { ...SHIFT_DEFAULTS };
+}
+
+async function calculateAttendanceWages(sb, workerId, date, timeIn, timeOut, otType = null) {
+  const shiftCfg = await getShiftConfig(sb);
+  const workHrs = Number(shiftCfg.work_hours) || 8;
+  const lunchHrs = Number(shiftCfg.lunch_hours) || 1;
+
+  let { data: worker } = await sb.from('workers')
+    .select('basic_salary, allowance, ot_rate, daily_rate')
+    .eq('id', workerId).single();
+  if (!worker) {
+    ({ data: worker } = await sb.from('workers').select('daily_rate').eq('id', workerId).single());
+  }
+  const { data: wExtra } = await sb.from('meta').select('value').eq('key', `worker_extra:${workerId}`).single();
+  if (wExtra?.value) { try { Object.assign(worker, JSON.parse(wExtra.value)); } catch {} }
+  if (!worker) worker = {};
+  if (!worker.worker_type) worker.worker_type = 'company';
+
+  const inMins = parseTimeToMins(timeIn);
+  const outMins = parseTimeToMins(timeOut);
+  if (outMins <= inMins) {
+    return {
+      hours: { total: 0, lunch: lunchHrs, duty: 0, overtime: 0 },
+      wages: { dailyWage: 0, overtimeWage: 0 },
+      timeIn,
+      timeOut,
+    };
+  }
+
+  const totalHrs = (outMins - inMins) / 60;
+  const netHrs = Math.max(0, totalHrs - lunchHrs);
+
+  let dutyHrs, otHrs;
+  if (otType === 'sunday' || otType === 'holiday') {
+    dutyHrs = 0;
+    otHrs = netHrs;
+  } else {
+    dutyHrs = Math.min(netHrs, workHrs);
+    otHrs = Math.max(0, netHrs - workHrs);
+  }
+
+  const wages = calcWages(worker, dutyHrs, otHrs, date, workHrs);
+
+  return {
+    hours: {
+      total: Math.round(totalHrs * 100) / 100,
+      lunch: lunchHrs,
+      duty: Math.round(dutyHrs * 100) / 100,
+      overtime: Math.round(otHrs * 100) / 100,
+    },
+    wages,
+    timeIn,
+    timeOut,
+  };
+}
+
 // --- middleware: init supabase + seed check ---------------------------------
 app.use('/api/*', async (c, next) => {
   const sb = getSupabase(c);
@@ -702,7 +765,13 @@ app.post('/api/attendance', async (c) => {
     .single();
   const justMarkedAbsent = status === 'absent' && (!prior || prior.status === 'present');
 
-  const timeIn = status === 'present' && validTime(body.timeIn) ? body.timeIn : null;
+  const timeIn = status === 'present' ? (validTime(body.timeIn) ? body.timeIn : '07:00') : null;
+  const timeOut = status === 'present' ? (validTime(body.timeOut) ? body.timeOut : '16:00') : null;
+
+  let wageCalc = null;
+  if (status === 'present' && timeIn && timeOut) {
+    wageCalc = await calculateAttendanceWages(sb, workerId, date, timeIn, timeOut, otType);
+  }
 
   const now = new Date().toISOString();
   // If status is 'no_work', map to dbStatus: 'absent' and dbLeaveType: 'no_work'
@@ -717,6 +786,15 @@ app.post('/api/attendance', async (c) => {
     is_late: isLate,
   };
   if (timeIn) row.time_in = timeIn;
+  if (timeOut) row.time_out = timeOut;
+  if (wageCalc) {
+    row.total_hours = wageCalc.hours.total;
+    row.lunch_hours = wageCalc.hours.lunch;
+    row.duty_hours = wageCalc.hours.duty;
+    row.overtime_hours = wageCalc.hours.overtime;
+    row.daily_wage = wageCalc.wages.dailyWage;
+    row.overtime_wage = wageCalc.wages.overtimeWage;
+  }
   if (status === 'absent' || status === 'no_work') {
     row.time_in = null; row.time_out = null; row.total_hours = null;
     row.lunch_hours = 0; row.duty_hours = 0; row.overtime_hours = 0;
@@ -737,7 +815,16 @@ app.post('/api/attendance', async (c) => {
     if (curMeta?.value) try { curData = JSON.parse(curMeta.value); } catch {}
     const updatedMeta = {
       ...curData,
-      time_in: timeIn || curData.time_in || '09:00',
+      time_in: timeIn,
+      time_out: timeOut,
+      ...(wageCalc ? {
+        total_hours: wageCalc.hours.total,
+        lunch_hours: wageCalc.hours.lunch,
+        duty_hours: wageCalc.hours.duty,
+        overtime_hours: wageCalc.hours.overtime,
+        daily_wage: wageCalc.wages.dailyWage,
+        overtime_wage: wageCalc.wages.overtimeWage,
+      } : {}),
     };
     if (otType) {
       updatedMeta.ot_type = otType;
@@ -771,7 +858,14 @@ app.post('/api/attendance', async (c) => {
     } catch {}
   }
 
-  return c.json({ ok: true, emailSent });
+  return c.json({
+    ok: true,
+    emailSent,
+    hours: wageCalc?.hours || null,
+    wages: wageCalc?.wages || null,
+    timeIn,
+    timeOut,
+  });
 });
 
 app.post('/api/attendance/site', async (c) => {
@@ -951,16 +1045,7 @@ async function sendAbsenceEmail(env, worker, date, leaveType, notes) {
   });
 }
 
-// --- shift config (stored in meta table — no migration needed) ----------------
-const SHIFT_DEFAULTS = { shift_start: '09:00', shift_end: '18:00', work_hours: 8, lunch_hours: 1 };
-
-async function getShiftConfig(sb) {
-  const { data } = await sb.from('meta').select('value').eq('key', 'shift_config').single();
-  if (data?.value) try { return { ...SHIFT_DEFAULTS, ...JSON.parse(data.value) }; } catch {}
-  return { ...SHIFT_DEFAULTS };
-}
-
-// --- clock out (record out time + calculate wages) ---------------------------
+// --- clock out / edit work hours (record in/out time + calculate wages) ---------------------------
 app.post('/api/attendance/clock-out', async (c) => {
   const sb = c.get('sb');
   const body = await c.req.json();
@@ -988,53 +1073,27 @@ app.post('/api/attendance/clock-out', async (c) => {
   }
 
   const shiftCfg = await getShiftConfig(sb);
-  const workHrs = Number(shiftCfg.work_hours) || 8;
-  const lunchHrs = Number(shiftCfg.lunch_hours) || 1;
-
-  const timeIn = timeInOverride || timeData.time_in || shiftCfg.shift_start;
+  const timeIn = timeInOverride || timeData.time_in || shiftCfg.shift_start || '07:00';
   if (!validTime(timeIn)) return c.json({ error: 'No clock-in time available' }, 400);
-
-  let { data: worker } = await sb.from('workers')
-    .select('basic_salary, allowance, ot_rate, daily_rate')
-    .eq('id', workerId).single();
-  if (!worker) {
-    ({ data: worker } = await sb.from('workers').select('daily_rate').eq('id', workerId).single());
-  }
-  const { data: wExtra } = await sb.from('meta').select('value').eq('key', `worker_extra:${workerId}`).single();
-  if (wExtra?.value) { try { Object.assign(worker, JSON.parse(wExtra.value)); } catch {} }
-  if (!worker.worker_type) worker.worker_type = 'company';
 
   const inMins = parseTimeToMins(timeIn);
   const outMins = parseTimeToMins(timeOut);
   if (outMins <= inMins) return c.json({ error: 'Out time must be after in time' }, 400);
 
-  const totalHrs = (outMins - inMins) / 60;
-  const netHrs = Math.max(0, totalHrs - lunchHrs);
-
-  let dutyHrs, otHrs;
-  if (otType === 'sunday' || otType === 'holiday') {
-    // Feature 4: Sunday & Holiday Overtime — ALL net hours count as overtime, duty_hours = 0
-    dutyHrs = 0;
-    otHrs = netHrs;
-  } else {
-    // Normal present day: duty_hours = min(8, netHrs), overtime = max(0, netHrs - 8)
-    dutyHrs = Math.min(netHrs, workHrs);
-    otHrs = Math.max(0, netHrs - workHrs);
-  }
-
-  const wages = calcWages(worker, dutyHrs, otHrs, date, workHrs);
+  const wageCalc = await calculateAttendanceWages(sb, workerId, date, timeIn, timeOut, otType);
 
   await sb.from('meta').upsert({
     key: metaKey,
     value: JSON.stringify({
+      ...timeData,
       time_in: timeIn,
       time_out: timeOut,
-      total_hours: Math.round(totalHrs * 100) / 100,
-      lunch_hours: lunchHrs,
-      duty_hours: Math.round(dutyHrs * 100) / 100,
-      overtime_hours: Math.round(otHrs * 100) / 100,
-      daily_wage: wages.dailyWage,
-      overtime_wage: wages.overtimeWage,
+      total_hours: wageCalc.hours.total,
+      lunch_hours: wageCalc.hours.lunch,
+      duty_hours: wageCalc.hours.duty,
+      overtime_hours: wageCalc.hours.overtime,
+      daily_wage: wageCalc.wages.dailyWage,
+      overtime_wage: wageCalc.wages.overtimeWage,
       ot_type: otType || undefined,
     }),
   });
@@ -1043,19 +1102,21 @@ app.post('/api/attendance/clock-out', async (c) => {
     await sb.from('attendance').update({
       time_in: timeIn,
       time_out: timeOut,
-      total_hours: Math.round(totalHrs * 100) / 100,
-      lunch_hours: lunchHrs,
-      duty_hours: Math.round(dutyHrs * 100) / 100,
-      overtime_hours: Math.round(otHrs * 100) / 100,
-      daily_wage: wages.dailyWage,
-      overtime_wage: wages.overtimeWage,
+      total_hours: wageCalc.hours.total,
+      lunch_hours: wageCalc.hours.lunch,
+      duty_hours: wageCalc.hours.duty,
+      overtime_hours: wageCalc.hours.overtime,
+      daily_wage: wageCalc.wages.dailyWage,
+      overtime_wage: wageCalc.wages.overtimeWage,
     }).eq('worker_id', workerId).eq('date', date);
   } catch {}
 
   return c.json({
     ok: true,
-    hours: { total: totalHrs, lunch: lunchHrs, duty: dutyHrs, overtime: otHrs },
-    wages,
+    hours: wageCalc.hours,
+    wages: wageCalc.wages,
+    timeIn,
+    timeOut,
     otType: otType || null,
   });
 });
