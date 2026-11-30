@@ -660,7 +660,7 @@ export default function Supervisor({ me, onSignOut }) {
                               : `✕ ${LEAVES.find((l) => l[0] === (m.leave_type || 'unspecified'))?.[1] || 'Absent'}`)}
                         </span>
                       )}
-                      {m && m.status === 'present' && (m.ot_type || Number(m.overtime_hours) > 0 || (Number(m.daily_wage) > 0 || Number(m.overtime_wage) > 0)) && (
+                      {m && m.status === 'present' && (m.ot_type || Number(m.overtime_hours) > 0) && (
                         <div className="sv-time-row">
                           {m.ot_type ? (
                             <span className={`sv-time-badge ot ${m.ot_type === 'holiday' ? 'ot-badge-hol' : 'ot-badge-sun'}`}>
@@ -668,9 +668,6 @@ export default function Supervisor({ me, onSignOut }) {
                             </span>
                           ) : (
                             Number(m.overtime_hours) > 0 && <span className="sv-time-badge ot">+{m.overtime_hours}h OT</span>
-                          )}
-                          {(Number(m.daily_wage) > 0 || Number(m.overtime_wage) > 0) && (
-                            <span className="sv-time-badge wage">AED {((Number(m.daily_wage) || 0) + (Number(m.overtime_wage) || 0)).toFixed(2)}</span>
                           )}
                         </div>
                       )}
