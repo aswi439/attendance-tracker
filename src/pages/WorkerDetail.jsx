@@ -16,7 +16,7 @@ const LEAVE_META = {
   work_related: ['Work-related', '#8B7CF6'],
   casual: ['Casual', '#E8C56B'],
   unpaid: ['Unpaid', '#8E9BB3'],
-  unspecified: ['Unspecified', '#64C7A9'],
+  unspecified: ['Absent', '#EF4444'],
 };
 const LEAVE_KEYS = Object.keys(LEAVE_META);
 const LEAVE_COLORS = Object.fromEntries(LEAVE_KEYS.map((k) => [k, LEAVE_META[k][1]]));
@@ -1622,12 +1622,13 @@ export default function WorkerDetail({ me, onSignOut }) {
               )}
 
               <div className="cal-legend">
-                <span className="lgd"><span className="swc present-sw" />Present</span>
-                <span className="lgd"><span className="swc" style={{ background: '#F59E0B' }} />Late Present</span>
+                <span className="lgd"><span className="swc present-sw" style={{ background: 'linear-gradient(135deg, #059669 0%, #10B981 100%)', boxShadow: '0 0 8px rgba(16, 185, 129, 0.6)' }} />Present</span>
+                <span className="lgd"><span className="swc" style={{ background: 'linear-gradient(135deg, #EA580C 0%, #F97316 100%)', boxShadow: '0 0 8px rgba(249, 115, 22, 0.6)' }} />Late Present</span>
+                <span className="lgd"><span className="swc" style={{ background: 'linear-gradient(135deg, #DC2626 0%, #EF4444 100%)', boxShadow: '0 0 8px rgba(239, 68, 68, 0.6)' }} />Absent</span>
                 <span className="lgd"><span className="swc" style={{ background: '#F97316' }} />Sunday OT</span>
                 <span className="lgd"><span className="swc" style={{ background: '#8B5CF6' }} />Holiday OT</span>
                 <span className="lgd"><span className="swc" style={{ background: '#64748B' }} />No Work</span>
-                {LEAVE_KEYS.map((k) => (
+                {LEAVE_KEYS.filter((k) => k !== 'unspecified').map((k) => (
                   <span key={k} className="lgd">
                     <span className="swc" style={{ background: LEAVE_COLORS[k] }} />{LEAVE_LABELS[k]}
                   </span>
@@ -1812,15 +1813,29 @@ function CalendarCells(month, year, recordsMap, todayIso, holidayMap = {}) {
     if (r.status === 'absent') {
       const type = r.leave_type && LEAVE_META[r.leave_type] ? r.leave_type : 'unspecified';
       const [label, color] = LEAVE_META[type];
+      const isGeneralAbsent = type === 'unspecified' || label === 'Absent';
       const absentTime = r.recorded_at ? ` · ${new Date(r.recorded_at).toLocaleTimeString('en-AE', { hour: '2-digit', minute: '2-digit' })}` : '';
-      const tipText = `${iso} — Absent · ${label}${r.notes ? ` · ${r.notes}` : ''}${absentTime}${holLabel ? ` · ${holLabel}` : ''}`;
+      const tipText = isGeneralAbsent
+        ? `${iso} — Absent${r.notes ? ` · ${r.notes}` : ''}${absentTime}${holLabel ? ` · ${holLabel}` : ''}`
+        : `${iso} — Absent · ${label}${r.notes ? ` · ${r.notes}` : ''}${absentTime}${holLabel ? ` · ${holLabel}` : ''}`;
       cells.push(
         <Tip key={iso} text={tipText}>
           <div
             className="cell absent"
-            style={{ background: `${color}1E`, borderColor: `${color}55` }}
+            style={{
+              background: color === '#EF4444' ? 'rgba(239, 68, 68, 0.16)' : `${color}1E`,
+              borderColor: color === '#EF4444' ? 'rgba(239, 68, 68, 0.5)' : `${color}55`,
+            }}
           >
-            <span className="mark" style={{ background: color, color: '#FFFFFF', boxShadow: `0 0 10px ${color}88`, fontWeight: 700 }}>{d}</span>
+            <span
+              className="mark"
+              style={{
+                background: color === '#EF4444' ? 'linear-gradient(135deg, #DC2626 0%, #EF4444 100%)' : color,
+                color: '#FFFFFF',
+                boxShadow: color === '#EF4444' ? '0 0 10px rgba(239, 68, 68, 0.6)' : `0 0 10px ${color}88`,
+                fontWeight: 700,
+              }}
+            >{d}</span>
           </div>
         </Tip>,
       );
@@ -1868,10 +1883,20 @@ function CalendarCells(month, year, recordsMap, todayIso, holidayMap = {}) {
     const tipText = `${iso} — ${isLate ? 'Late Present' : 'Present'}${timeStr}${holLabel ? ` · ${holLabel}` : ''}`;
     cells.push(
       <Tip key={iso} text={tipText}>
-        <div className={`cell present${isLate ? ' late' : ''}`}
-          style={isLate ? { background: 'rgba(245, 158, 11, 0.18)', borderColor: 'rgba(245, 158, 11, 0.5)' } : undefined}
+        <div
+          className={`cell present${isLate ? ' late' : ''}`}
+          style={isLate
+            ? { background: 'rgba(249, 115, 22, 0.16)', borderColor: 'rgba(249, 115, 22, 0.5)' }
+            : { background: 'rgba(16, 185, 129, 0.15)', borderColor: 'rgba(16, 185, 129, 0.45)' }
+          }
         >
-          <span className="mark" style={isLate ? { background: 'linear-gradient(135deg, #D97706, #F59E0B)', color: '#FFFFFF', boxShadow: '0 0 10px rgba(245, 158, 11, 0.5)' } : undefined}>{d}</span>
+          <span
+            className="mark"
+            style={isLate
+              ? { background: 'linear-gradient(135deg, #EA580C 0%, #F97316 100%)', color: '#FFFFFF', boxShadow: '0 0 10px rgba(249, 115, 22, 0.55)', fontWeight: 700 }
+              : { background: 'linear-gradient(135deg, #059669 0%, #10B981 100%)', color: '#FFFFFF', boxShadow: '0 0 10px rgba(16, 185, 129, 0.55)', fontWeight: 700 }
+            }
+          >{d}</span>
         </div>
       </Tip>,
     );

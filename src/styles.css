@@ -972,11 +972,21 @@ a:hover { color: var(--blue-100); }
 .cal .cell.none .mark { background: transparent; font-size: 13px; width: 34px; height: 34px; font-weight: 500; }
 .cal .cell.future { opacity: 0.35; }
 .cal .cell.present {
-  background: var(--blue-50);
-  border-color: var(--blue-100);
+  background: rgba(16, 185, 129, 0.14);
+  border-color: rgba(16, 185, 129, 0.4);
 }
-.cal .cell.present .mark { background: var(--blue-700); color: #fff; }
-.cal .cell.absent { cursor: help; }
+.cal .cell.present .mark { background: linear-gradient(135deg, #059669 0%, #10B981 100%); color: #fff; box-shadow: 0 0 10px rgba(16, 185, 129, 0.5); }
+.cal .cell.present.late {
+  background: rgba(249, 115, 22, 0.14);
+  border-color: rgba(249, 115, 22, 0.45);
+}
+.cal .cell.present.late .mark { background: linear-gradient(135deg, #EA580C 0%, #F97316 100%); color: #fff; box-shadow: 0 0 10px rgba(249, 115, 22, 0.5); }
+.cal .cell.absent {
+  cursor: help;
+  background: rgba(239, 68, 68, 0.12);
+  border-color: rgba(239, 68, 68, 0.4);
+}
+.cal .cell.absent .mark { background: linear-gradient(135deg, #DC2626 0%, #EF4444 100%); color: #fff; box-shadow: 0 0 10px rgba(239, 68, 68, 0.5); }
 .cal .cell.absent:hover .mark { transform: scale(1.15); }
 .cal .cell.no-work { cursor: help; }
 .cal .cell.no-work:hover .mark { transform: scale(1.15); }
@@ -987,7 +997,7 @@ a:hover { color: var(--blue-100); }
 }
 .cal-legend .lgd { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; }
 .cal-legend .swc { width: 12px; height: 12px; border-radius: 50%; display: inline-block; flex: none; }
-.cal-legend .present-sw { background: var(--blue-700); }
+.cal-legend .present-sw { background: #10B981; }
 .cal-legend .none-sw { background: var(--gray-200); border: 1px solid var(--gray-300); }
 .cal-legend .swc[style] { border: none; }
 
@@ -2385,7 +2395,7 @@ html[data-theme="dark"] .month-tbl tfoot td { border-top-color: var(--gray-200);
 html[data-theme="dark"] .three-cal-month { background: var(--gray-100); border-color: var(--gray-200); }
 html[data-theme="dark"] .three-cal-label { color: #E8EDF7; }
 html[data-theme="dark"] .cal .cell.none { background: var(--gray-100); color: var(--gray-400); }
-html[data-theme="dark"] .cal .cell.present { background: rgba(0, 80, 200, 0.15); border-color: rgba(0, 80, 200, 0.3); }
+html[data-theme="dark"] .cal .cell.present { background: rgba(16, 185, 129, 0.15); border-color: rgba(16, 185, 129, 0.35); }
 html[data-theme="dark"] .cal .hd { color: var(--gray-400); }
 
 html[data-theme="dark"] .payroll-item { background: var(--gray-100); border-color: var(--gray-200); }
@@ -7382,24 +7392,34 @@ html[data-theme="light"] .exp-pill {
   color: #475569;
 }
 .ad-card .cal .cell.present {
-  background: rgba(0, 198, 255, 0.1);
-  border-color: rgba(56, 189, 248, 0.35);
-  box-shadow: 0 0 10px rgba(56, 189, 248, 0.15);
+  background: rgba(16, 185, 129, 0.12);
+  border-color: rgba(16, 185, 129, 0.45);
+  box-shadow: 0 0 10px rgba(16, 185, 129, 0.18);
 }
 .ad-card .cal .cell.present .mark {
-  background: linear-gradient(135deg, #0050C8 0%, #00C6FF 100%);
+  background: linear-gradient(135deg, #059669 0%, #10B981 100%);
   color: #FFFFFF;
-  box-shadow: 0 0 10px rgba(0, 198, 255, 0.45);
+  box-shadow: 0 0 10px rgba(16, 185, 129, 0.55);
 }
 .ad-card .cal .cell.present.late {
-  background: rgba(245, 158, 11, 0.12);
-  border-color: rgba(245, 158, 11, 0.35);
-  box-shadow: 0 0 10px rgba(245, 158, 11, 0.2);
+  background: rgba(249, 115, 22, 0.14);
+  border-color: rgba(249, 115, 22, 0.5);
+  box-shadow: 0 0 10px rgba(249, 115, 22, 0.2);
 }
 .ad-card .cal .cell.present.late .mark {
-  background: linear-gradient(135deg, #D97706 0%, #F59E0B 100%);
+  background: linear-gradient(135deg, #EA580C 0%, #F97316 100%);
   color: #FFFFFF;
-  box-shadow: 0 0 10px rgba(245, 158, 11, 0.45);
+  box-shadow: 0 0 10px rgba(249, 115, 22, 0.55);
+}
+.ad-card .cal .cell.absent {
+  background: rgba(239, 68, 68, 0.14);
+  border-color: rgba(239, 68, 68, 0.5);
+  box-shadow: 0 0 10px rgba(239, 68, 68, 0.2);
+}
+.ad-card .cal .cell.absent .mark {
+  background: linear-gradient(135deg, #DC2626 0%, #EF4444 100%);
+  color: #FFFFFF;
+  box-shadow: 0 0 10px rgba(239, 68, 68, 0.55);
 }
 .ad-card .cal .cell.holiday {
   background: rgba(249, 115, 22, 0.12);
@@ -7446,8 +7466,8 @@ html[data-theme="light"] .exp-pill {
   padding-top: 16px;
 }
 .ad-card .cal-legend .present-sw {
-  background: #00C6FF;
-  box-shadow: 0 0 8px rgba(0, 198, 255, 0.6);
+  background: #10B981;
+  box-shadow: 0 0 8px rgba(16, 185, 129, 0.6);
 }
 .ad-card .cal-legend .none-sw {
   background: rgba(255, 255, 255, 0.1);
@@ -10347,8 +10367,8 @@ html[data-theme="light"] .ad-card .cal-legend .lgd {
   font-weight: 700 !important;
 }
 html[data-theme="light"] .ad-card .cal-legend .present-sw {
-  background: linear-gradient(135deg, #00C6FF 0%, #0072FF 100%) !important;
-  box-shadow: 0 0 8px rgba(0, 114, 255, 0.4) !important;
+  background: linear-gradient(135deg, #059669 0%, #10B981 100%) !important;
+  box-shadow: 0 0 8px rgba(16, 185, 129, 0.4) !important;
 }
 html[data-theme="light"] .ad-card .cal-legend .none-sw {
   background: #E2E8F0 !important;
