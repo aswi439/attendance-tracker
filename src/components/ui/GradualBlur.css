@@ -1,0 +1,4 @@
+/* GradualBlur component styling from React Bits */
+.gradual-blur {
+  pointer-events: none;
+}

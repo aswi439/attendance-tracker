@@ -7,6 +7,7 @@ import { GlassFold } from '@/components/ui/glass-fold';
 import { LiquidNavbar } from '@/components/ui/liquid-glass-navbar';
 import TeamLanyardRail from '@/components/ui/team-lanyard-rail';
 import { BrandLogoHeader } from '../components/BrandIntro.jsx';
+import GradualBlur from '@/components/ui/GradualBlur';
 import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
 import * as XLSX from 'xlsx';
@@ -735,6 +736,19 @@ export default function Admin({ me, onSignOut }) {
         <div className="ad-orb ad-orb-5" />
         <div className="ad-orb ad-orb-6" />
       </div>
+
+      {/* Progressive Gradual Blur Overlay at Top of Page (from React Bits) */}
+      <GradualBlur
+        target="page"
+        position="top"
+        height="7.5rem"
+        strength={2}
+        divCount={5}
+        curve="bezier"
+        exponential={true}
+        opacity={1}
+        zIndex={35}
+      />
 
       {/* Fixed Sticky Topbar Strip: Company Logo + Center Menu + Theme & Sign Out */}
       <header className={`ad-sticky-topbar ${scrolled ? 'is-scrolled' : ''}`}>
