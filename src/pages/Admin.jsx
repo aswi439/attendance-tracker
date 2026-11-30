@@ -566,6 +566,16 @@ export default function Admin({ me, onSignOut }) {
   const [paySearch, setPaySearch] = useState('');
   const [payTypeFilter, setPayTypeFilter] = useState('all');
   const [downloadingAll, setDownloadingAll] = useState(false);
+  const [scrolled, setScrolled] = useState(false);
+
+  useEffect(() => {
+    const handleScroll = () => {
+      setScrolled(window.scrollY > 10);
+    };
+    handleScroll();
+    window.addEventListener('scroll', handleScroll, { passive: true });
+    return () => window.removeEventListener('scroll', handleScroll);
+  }, []);
 
   useEffect(() => {
     let alive = true;
@@ -726,61 +736,65 @@ export default function Admin({ me, onSignOut }) {
         <div className="ad-orb ad-orb-6" />
       </div>
 
-      {/* Top Brand Logo - Left Anchor (At true corner of screen) */}
-      <div className="top-left-bar">
-        <BrandLogoHeader onReplay={replayIntro} subtitle="Admin Console" />
-      </div>
+      {/* Fixed Sticky Topbar Strip: Company Logo + Center Menu + Theme & Sign Out */}
+      <header className={`ad-sticky-topbar ${scrolled ? 'is-scrolled' : ''}`}>
+        {/* Top Brand Logo - Left Anchor (At true corner of screen) */}
+        <div className="top-left-bar">
+          <BrandLogoHeader onReplay={replayIntro} subtitle="Admin Console" />
+        </div>
 
-      {/* Top-Right Portal Actions: Theme Toggle & Sign Out (At true corner of screen) */}
-      <div className="top-right-bar">
-        <button
-          className="top-theme-btn"
-          onClick={toggleTheme}
-          title={dark ? 'Switch to Light mode' : 'Switch to Dark mode'}
-          aria-label={dark ? 'Switch to Light mode' : 'Switch to Dark mode'}
-        >
-          {dark ? (
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-              <circle cx="12" cy="12" r="5" />
-              <line x1="12" y1="1" x2="12" y2="3" />
-              <line x1="12" y1="21" x2="12" y2="23" />
-              <line x1="4.22" y1="4.22" x2="5.64" y2="5.64" />
-              <line x1="18.36" y1="18.36" x2="19.78" y2="19.78" />
-              <line x1="1" y1="12" x2="3" y2="12" />
-              <line x1="21" y1="12" x2="23" y2="12" />
-              <line x1="4.22" y1="19.78" x2="5.64" y2="18.36" />
-              <line x1="18.36" y1="5.64" x2="19.78" y2="4.22" />
-            </svg>
-          ) : (
+        {/* Liquid Glass Navigation Bar (Waterline) - Top & Centered */}
+        <div className="admin-liquid-nav-container">
+          <LiquidNavbar
+            tone="dark"
+            active={Math.max(0, ADMIN_NAV_KEYS.indexOf(activeTab))}
+            onChange={(index) => setActiveTab(ADMIN_NAV_KEYS[index])}
+            items={ADMIN_NAV_ITEMS}
+            sound={true}
+            className="admin-liquid-nav"
+          />
+        </div>
+
+        {/* Top-Right Portal Actions: Theme Toggle & Sign Out (At true corner of screen) */}
+        <div className="top-right-bar">
+          <button
+            className="top-theme-btn"
+            onClick={toggleTheme}
+            title={dark ? 'Switch to Light mode' : 'Switch to Dark mode'}
+            aria-label={dark ? 'Switch to Light mode' : 'Switch to Dark mode'}
+          >
+            {dark ? (
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <circle cx="12" cy="12" r="5" />
+                <line x1="12" y1="1" x2="12" y2="3" />
+                <line x1="12" y1="21" x2="12" y2="23" />
+                <line x1="4.22" y1="4.22" x2="5.64" y2="5.64" />
+                <line x1="18.36" y1="18.36" x2="19.78" y2="19.78" />
+                <line x1="1" y1="12" x2="3" y2="12" />
+                <line x1="21" y1="12" x2="23" y2="12" />
+                <line x1="4.22" y1="19.78" x2="5.64" y2="18.36" />
+                <line x1="18.36" y1="5.64" x2="19.78" y2="4.22" />
+              </svg>
+            ) : (
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z" />
+              </svg>
+            )}
+          </button>
+
+          <button className="top-signout-btn" onClick={onSignOut} title="Sign out of portal">
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-              <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z" />
+              <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+              <polyline points="16 17 21 12 16 7" />
+              <line x1="21" y1="12" x2="9" y2="12" />
             </svg>
-          )}
-        </button>
-
-        <button className="top-signout-btn" onClick={onSignOut} title="Sign out of portal">
-          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-            <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
-            <polyline points="16 17 21 12 16 7" />
-            <line x1="21" y1="12" x2="9" y2="12" />
-          </svg>
-          <span>Sign out</span>
-        </button>
-      </div>
+            <span>Sign out</span>
+          </button>
+        </div>
+      </header>
 
       {/* Centered Main Content Container */}
       <div className="page dash-premium ad-page">
-        {/* Liquid Glass Navigation Bar (Waterline) - Top & Centered */}
-        <div className="admin-liquid-nav-container">
-        <LiquidNavbar
-          tone="dark"
-          active={Math.max(0, ADMIN_NAV_KEYS.indexOf(activeTab))}
-          onChange={(index) => setActiveTab(ADMIN_NAV_KEYS[index])}
-          items={ADMIN_NAV_ITEMS}
-          sound={true}
-          className="admin-liquid-nav"
-        />
-      </div>
 
       {activeTab === 'dashboard' && <>
       {/* Welcome section */}
