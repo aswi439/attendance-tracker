@@ -3,6 +3,7 @@ import { api, todayStr, daysAgoStr } from '../api.js';
 import { useTheme, useIntro } from '../App.jsx';
 import { GlassFold } from '@/components/ui/glass-fold';
 import { BrandLogoHeader } from '../components/BrandIntro.jsx';
+import GradualBlur from '@/components/ui/GradualBlur';
 
 const LEAVES = [
   ['ml', 'Medical Leave (ML)', '🏥'],
@@ -54,6 +55,17 @@ function SkeletonRows() {
 export default function Supervisor({ me, onSignOut }) {
   const { dark, toggleTheme } = useTheme();
   const { replayIntro } = useIntro() || {};
+  const [scrolled, setScrolled] = useState(false);
+
+  useEffect(() => {
+    const onScroll = () => {
+      setScrolled(window.scrollY > 20);
+    };
+    window.addEventListener('scroll', onScroll, { passive: true });
+    onScroll();
+    return () => window.removeEventListener('scroll', onScroll);
+  }, []);
+
   const [date, setDate] = useState(todayStr());
   const [workers, setWorkers] = useState([]);
   const [marks, setMarks] = useState({});
@@ -358,47 +370,68 @@ export default function Supervisor({ me, onSignOut }) {
         />
       </div>
 
-      {/* Top-Right Portal Actions: Theme Toggle & Sign Out */}
-      <div className="top-right-bar">
-        <button
-          className="top-theme-btn"
-          onClick={toggleTheme}
-          title={dark ? 'Switch to Light mode' : 'Switch to Dark mode'}
-          aria-label={dark ? 'Switch to Light mode' : 'Switch to Dark mode'}
-        >
-          {dark ? (
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-              <circle cx="12" cy="12" r="5" />
-              <line x1="12" y1="1" x2="12" y2="3" />
-              <line x1="12" y1="21" x2="12" y2="23" />
-              <line x1="4.22" y1="4.22" x2="5.64" y2="5.64" />
-              <line x1="18.36" y1="18.36" x2="19.78" y2="19.78" />
-              <line x1="1" y1="12" x2="3" y2="12" />
-              <line x1="21" y1="12" x2="23" y2="12" />
-              <line x1="4.22" y1="19.78" x2="5.64" y2="18.36" />
-              <line x1="18.36" y1="5.64" x2="19.78" y2="4.22" />
-            </svg>
-          ) : (
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-              <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z" />
-            </svg>
-          )}
-        </button>
+      {/* Progressive Gradual Blur Overlay at Website Top (GPU Optimized) */}
+      <GradualBlur
+        target="page"
+        position="top"
+        height="165px"
+        strength={2.2}
+        divCount={7}
+        curve="bezier"
+        backgroundWash={dark
+          ? 'linear-gradient(180deg, rgba(6, 12, 28, 0.58) 0%, rgba(14, 28, 64, 0.38) 45%, rgba(2, 6, 23, 0.12) 85%, transparent 100%)'
+          : 'linear-gradient(180deg, rgba(14, 165, 233, 0.28) 0%, rgba(56, 189, 248, 0.16) 45%, rgba(186, 230, 253, 0.05) 85%, transparent 100%)'}
+        opacity={scrolled ? 0.92 : 0}
+        zIndex={35}
+        style={{
+          transition: 'opacity 0.35s cubic-bezier(0.16, 1, 0.3, 1), visibility 0.35s',
+          visibility: scrolled ? 'visible' : 'hidden',
+          pointerEvents: 'none',
+        }}
+      />
 
-        <button className="top-signout-btn" onClick={onSignOut} title="Sign out of portal">
-          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-            <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
-            <polyline points="16 17 21 12 16 7" />
-            <line x1="21" y1="12" x2="9" y2="12" />
-          </svg>
-          <span>Sign out</span>
-        </button>
-      </div>
-
-      {/* Floating glass header */}
-      <header className="sv-header">
-        <div className="sv-header-left">
+      {/* Fixed Sticky Topbar Strip: Company Logo + Theme & Sign Out (Matching Admin Dashboard) */}
+      <header className={`ad-sticky-topbar ${scrolled ? 'is-scrolled' : ''}`}>
+        {/* Top Brand Logo - Left Anchor (At true corner of screen, exactly matching Admin) */}
+        <div className="top-left-bar">
           <BrandLogoHeader onReplay={replayIntro} subtitle="Daily Attendance Roster" />
+        </div>
+
+        {/* Top-Right Portal Actions: Theme Toggle & Sign Out (At true corner of screen, exactly matching Admin) */}
+        <div className="top-right-bar">
+          <button
+            className="top-theme-btn"
+            onClick={toggleTheme}
+            title={dark ? 'Switch to Light mode' : 'Switch to Dark mode'}
+            aria-label={dark ? 'Switch to Light mode' : 'Switch to Dark mode'}
+          >
+            {dark ? (
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <circle cx="12" cy="12" r="5" />
+                <line x1="12" y1="1" x2="12" y2="3" />
+                <line x1="12" y1="21" x2="12" y2="23" />
+                <line x1="4.22" y1="4.22" x2="5.64" y2="5.64" />
+                <line x1="18.36" y1="18.36" x2="19.78" y2="19.78" />
+                <line x1="1" y1="12" x2="3" y2="12" />
+                <line x1="21" y1="12" x2="23" y2="12" />
+                <line x1="4.22" y1="19.78" x2="5.64" y2="18.36" />
+                <line x1="18.36" y1="5.64" x2="19.78" y2="4.22" />
+              </svg>
+            ) : (
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z" />
+              </svg>
+            )}
+          </button>
+
+          <button className="top-signout-btn" onClick={onSignOut} title="Sign out of portal">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+              <polyline points="16 17 21 12 16 7" />
+              <line x1="21" y1="12" x2="9" y2="12" />
+            </svg>
+            <span>Sign out</span>
+          </button>
         </div>
       </header>
 

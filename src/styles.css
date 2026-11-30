@@ -3364,7 +3364,7 @@ html[data-theme="light"] .ad-greeting .gradient-text {
   min-height: 100vh;
   max-width: 1260px;
   margin: 0 auto;
-  padding: 24px 28px 80px;
+  padding: 154px 28px 80px;
   background: transparent;
   color: #FFFFFF;
 }
@@ -6441,7 +6441,8 @@ html[data-theme="light"] .exp-pill {
     height: 0 !important;
     width: 0 !important;
   }
-  .ad-page {
+  .ad-page,
+  .sv-page {
     padding-top: 170px;
   }
 }
@@ -6450,7 +6451,8 @@ html[data-theme="light"] .exp-pill {
   .ad-sticky-topbar {
     padding: 8px 12px;
   }
-  .ad-page {
+  .ad-page,
+  .sv-page {
     padding: 168px 14px 60px;
   }
   .admin-liquid-nav-container {
@@ -7671,7 +7673,6 @@ html[data-theme="light"] .top-signout-btn:hover {
 
 /* Floating Glass Headers */
 html[data-theme="light"] .ad-header,
-html[data-theme="light"] .sv-header,
 html[data-theme="light"] .track-header {
   background: rgba(255, 255, 255, 0.95) !important;
   backdrop-filter: blur(28px) saturate(180%) !important;
@@ -7683,20 +7684,17 @@ html[data-theme="light"] .track-header {
     inset 0 1px 1.5px rgba(255, 255, 255, 0.9) !important;
 }
 
-html[data-theme="light"] .ad-header-title,
-html[data-theme="light"] .sv-header-title {
+html[data-theme="light"] .ad-header-title {
   color: #000000 !important;
   font-weight: 800 !important;
   text-shadow: none !important;
 }
 
-html[data-theme="light"] .ad-header-sub,
-html[data-theme="light"] .sv-header-sub {
+html[data-theme="light"] .ad-header-sub {
   color: #475569 !important;
 }
 
-html[data-theme="light"] .ad-logo,
-html[data-theme="light"] .sv-logo {
+html[data-theme="light"] .ad-logo {
   background: linear-gradient(135deg, #0050C8, #0284C7) !important;
   border: 1px solid rgba(255, 255, 255, 0.3) !important;
   color: #FFFFFF !important;
@@ -8525,8 +8523,67 @@ html[data-theme="light"] .tbl tbody tr:nth-child(4n + 4) td:nth-child(n + 3) {
 }
 
 /* Support for tables where column 1 is # row index and column 2 is Worker / Item (Expense Breakdown, Manage Workers, Dashboard, Employee Track) */
-html[data-theme="light"] .ad-card .tbl tbody tr:nth-child(4n + 1):has(td.num:first-child) td:first-child,
-html[data-theme="light"] .tbl tbody tr:nth-child(4n + 1):has(td.num:first-child) td:first-child {
+/* ========================================================================
+   Daily Attendance & Site Records Table (.daily-records-tbl)
+   Clean, crisp, high-contrast rows without smudge artifacts
+   ======================================================================== */
+.daily-records-tbl tbody tr td {
+  background: #FFFFFF !important;
+  color: #0F172A !important;
+  font-size: 13.5px !important;
+}
+html[data-theme="light"] .daily-records-tbl tbody tr td {
+  background: #FFFFFF !important;
+  color: #0F172A !important;
+  border-bottom: 1px solid #E2E8F0 !important;
+}
+html[data-theme="light"] .daily-records-tbl tbody tr:hover td {
+  background: #F8FAFC !important;
+}
+html[data-theme="light"] .daily-records-tbl td.td-idx,
+html[data-theme="light"] .daily-records-tbl td:first-child {
+  background: #FFFFFF !important;
+  color: #64748B !important;
+  border-left: none !important;
+  box-shadow: none !important;
+  font-weight: 600 !important;
+  text-align: center !important;
+}
+html[data-theme="light"] .daily-records-tbl td.td-date,
+html[data-theme="light"] .daily-records-tbl td:nth-child(2) {
+  background: #FFFFFF !important;
+  color: #0F172A !important;
+}
+html[data-theme="light"] .daily-records-tbl td strong,
+html[data-theme="light"] .daily-records-tbl .date-val {
+  color: #0F172A !important;
+  font-weight: 800 !important;
+}
+html[data-theme="dark"] .daily-records-tbl tbody tr td {
+  background: rgba(15, 23, 42, 0.45) !important;
+  color: #E2E8F0 !important;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06) !important;
+}
+html[data-theme="dark"] .daily-records-tbl tbody tr:hover td {
+  background: rgba(30, 41, 59, 0.7) !important;
+}
+html[data-theme="dark"] .daily-records-tbl td.td-idx,
+html[data-theme="dark"] .daily-records-tbl td:first-child {
+  background: transparent !important;
+  color: #94A3B8 !important;
+  border-left: none !important;
+  box-shadow: none !important;
+  font-weight: 600 !important;
+}
+html[data-theme="dark"] .daily-records-tbl td.td-date,
+html[data-theme="dark"] .daily-records-tbl .date-val,
+html[data-theme="dark"] .daily-records-tbl td strong {
+  color: #F8FAFC !important;
+  font-weight: 800 !important;
+}
+
+html[data-theme="light"] .ad-card .tbl:not(.daily-records-tbl) tbody tr:nth-child(4n + 1):has(td.num:first-child) td:first-child,
+html[data-theme="light"] .tbl:not(.daily-records-tbl) tbody tr:nth-child(4n + 1):has(td.num:first-child) td:first-child {
   background: #38BDF8 !important;
   color: #FFFFFF !important;
   font-weight: 800 !important;
@@ -8537,26 +8594,26 @@ html[data-theme="light"] .tbl tbody tr:nth-child(4n + 1):has(td.num:first-child)
   border-right: none !important;
   box-shadow: none !important;
 }
-html[data-theme="light"] .ad-card .tbl tbody tr:nth-child(4n + 1):has(td.num:first-child) td:nth-child(2),
-html[data-theme="light"] .tbl tbody tr:nth-child(4n + 1):has(td.num:first-child) td:nth-child(2) {
+html[data-theme="light"] .ad-card .tbl:not(.daily-records-tbl) tbody tr:nth-child(4n + 1):has(td.num:first-child) td:nth-child(2),
+html[data-theme="light"] .tbl:not(.daily-records-tbl) tbody tr:nth-child(4n + 1):has(td.num:first-child) td:nth-child(2) {
   border-left: none !important;
   border-right: none !important;
   background: linear-gradient(90deg, #38BDF8 0%, #7DD3FC 14%, #BAE6FD 28%, #BAE6FD 50%, #CDE8FD 68%, #DFEFFE 82%, #EDF6FE 92%, #F6FAFE 100%) !important;
 }
-html[data-theme="light"] .ad-card .tbl tbody tr:nth-child(4n + 1):has(td.num:first-child) td:nth-child(3),
-html[data-theme="light"] .tbl tbody tr:nth-child(4n + 1):has(td.num:first-child) td:nth-child(3) {
+html[data-theme="light"] .ad-card .tbl:not(.daily-records-tbl) tbody tr:nth-child(4n + 1):has(td.num:first-child) td:nth-child(3),
+html[data-theme="light"] .tbl:not(.daily-records-tbl) tbody tr:nth-child(4n + 1):has(td.num:first-child) td:nth-child(3) {
   border-left: none !important;
   border-right: none !important;
   background: linear-gradient(90deg, #F6FAFE 0%, #FAFDFE 30%, #FFFFFF 65%, #FFFFFF 100%) !important;
 }
-html[data-theme="light"] .ad-card .tbl tbody tr:nth-child(4n + 1):has(td.num:first-child) td:nth-child(n + 4),
-html[data-theme="light"] .tbl tbody tr:nth-child(4n + 1):has(td.num:first-child) td:nth-child(n + 4) {
+html[data-theme="light"] .ad-card .tbl:not(.daily-records-tbl) tbody tr:nth-child(4n + 1):has(td.num:first-child) td:nth-child(n + 4),
+html[data-theme="light"] .tbl:not(.daily-records-tbl) tbody tr:nth-child(4n + 1):has(td.num:first-child) td:nth-child(n + 4) {
   background: #FFFFFF !important;
   border-left: none !important;
 }
 
-html[data-theme="light"] .ad-card .tbl tbody tr:nth-child(4n + 2):has(td.num:first-child) td:first-child,
-html[data-theme="light"] .tbl tbody tr:nth-child(4n + 2):has(td.num:first-child) td:first-child {
+html[data-theme="light"] .ad-card .tbl:not(.daily-records-tbl) tbody tr:nth-child(4n + 2):has(td.num:first-child) td:first-child,
+html[data-theme="light"] .tbl:not(.daily-records-tbl) tbody tr:nth-child(4n + 2):has(td.num:first-child) td:first-child {
   background: #C99B62 !important;
   color: #FFFFFF !important;
   font-weight: 800 !important;
@@ -8567,26 +8624,26 @@ html[data-theme="light"] .tbl tbody tr:nth-child(4n + 2):has(td.num:first-child)
   border-right: none !important;
   box-shadow: none !important;
 }
-html[data-theme="light"] .ad-card .tbl tbody tr:nth-child(4n + 2):has(td.num:first-child) td:nth-child(2),
-html[data-theme="light"] .tbl tbody tr:nth-child(4n + 2):has(td.num:first-child) td:nth-child(2) {
+html[data-theme="light"] .ad-card .tbl:not(.daily-records-tbl) tbody tr:nth-child(4n + 2):has(td.num:first-child) td:nth-child(2),
+html[data-theme="light"] .tbl:not(.daily-records-tbl) tbody tr:nth-child(4n + 2):has(td.num:first-child) td:nth-child(2) {
   border-left: none !important;
   border-right: none !important;
   background: linear-gradient(90deg, #C99B62 0%, #DEBE95 14%, #F3DFCA 28%, #F3DFCA 50%, #F6E6D5 68%, #F9EDE2 82%, #FCF5EE 92%, #FDF9F6 100%) !important;
 }
-html[data-theme="light"] .ad-card .tbl tbody tr:nth-child(4n + 2):has(td.num:first-child) td:nth-child(3),
-html[data-theme="light"] .tbl tbody tr:nth-child(4n + 2):has(td.num:first-child) td:nth-child(3) {
+html[data-theme="light"] .ad-card .tbl:not(.daily-records-tbl) tbody tr:nth-child(4n + 2):has(td.num:first-child) td:nth-child(3),
+html[data-theme="light"] .tbl:not(.daily-records-tbl) tbody tr:nth-child(4n + 2):has(td.num:first-child) td:nth-child(3) {
   border-left: none !important;
   border-right: none !important;
   background: linear-gradient(90deg, #FDF9F6 0%, #FEFBFA 30%, #FFFFFF 65%, #FFFFFF 100%) !important;
 }
-html[data-theme="light"] .ad-card .tbl tbody tr:nth-child(4n + 2):has(td.num:first-child) td:nth-child(n + 4),
-html[data-theme="light"] .tbl tbody tr:nth-child(4n + 2):has(td.num:first-child) td:nth-child(n + 4) {
+html[data-theme="light"] .ad-card .tbl:not(.daily-records-tbl) tbody tr:nth-child(4n + 2):has(td.num:first-child) td:nth-child(n + 4),
+html[data-theme="light"] .tbl:not(.daily-records-tbl) tbody tr:nth-child(4n + 2):has(td.num:first-child) td:nth-child(n + 4) {
   background: #FFFFFF !important;
   border-left: none !important;
 }
 
-html[data-theme="light"] .ad-card .tbl tbody tr:nth-child(4n + 3):has(td.num:first-child) td:first-child,
-html[data-theme="light"] .tbl tbody tr:nth-child(4n + 3):has(td.num:first-child) td:first-child {
+html[data-theme="light"] .ad-card .tbl:not(.daily-records-tbl) tbody tr:nth-child(4n + 3):has(td.num:first-child) td:first-child,
+html[data-theme="light"] .tbl:not(.daily-records-tbl) tbody tr:nth-child(4n + 3):has(td.num:first-child) td:first-child {
   background: #A89382 !important;
   color: #FFFFFF !important;
   font-weight: 800 !important;
@@ -8597,26 +8654,26 @@ html[data-theme="light"] .tbl tbody tr:nth-child(4n + 3):has(td.num:first-child)
   border-right: none !important;
   box-shadow: none !important;
 }
-html[data-theme="light"] .ad-card .tbl tbody tr:nth-child(4n + 3):has(td.num:first-child) td:nth-child(2),
-html[data-theme="light"] .tbl tbody tr:nth-child(4n + 3):has(td.num:first-child) td:nth-child(2) {
+html[data-theme="light"] .ad-card .tbl:not(.daily-records-tbl) tbody tr:nth-child(4n + 3):has(td.num:first-child) td:nth-child(2),
+html[data-theme="light"] .tbl:not(.daily-records-tbl) tbody tr:nth-child(4n + 3):has(td.num:first-child) td:nth-child(2) {
   border-left: none !important;
   border-right: none !important;
   background: linear-gradient(90deg, #A89382 0%, #C8B6A8 14%, #E8DAD0 28%, #E8DAD0 50%, #ECE1D8 68%, #F2EAE4 82%, #F7F3EF 92%, #FAFAF8 100%) !important;
 }
-html[data-theme="light"] .ad-card .tbl tbody tr:nth-child(4n + 3):has(td.num:first-child) td:nth-child(3),
-html[data-theme="light"] .tbl tbody tr:nth-child(4n + 3):has(td.num:first-child) td:nth-child(3) {
+html[data-theme="light"] .ad-card .tbl:not(.daily-records-tbl) tbody tr:nth-child(4n + 3):has(td.num:first-child) td:nth-child(3),
+html[data-theme="light"] .tbl:not(.daily-records-tbl) tbody tr:nth-child(4n + 3):has(td.num:first-child) td:nth-child(3) {
   border-left: none !important;
   border-right: none !important;
   background: linear-gradient(90deg, #FAFAF8 0%, #FCFCFB 30%, #FFFFFF 65%, #FFFFFF 100%) !important;
 }
-html[data-theme="light"] .ad-card .tbl tbody tr:nth-child(4n + 3):has(td.num:first-child) td:nth-child(n + 4),
-html[data-theme="light"] .tbl tbody tr:nth-child(4n + 3):has(td.num:first-child) td:nth-child(n + 4) {
+html[data-theme="light"] .ad-card .tbl:not(.daily-records-tbl) tbody tr:nth-child(4n + 3):has(td.num:first-child) td:nth-child(n + 4),
+html[data-theme="light"] .tbl:not(.daily-records-tbl) tbody tr:nth-child(4n + 3):has(td.num:first-child) td:nth-child(n + 4) {
   background: #FFFFFF !important;
   border-left: none !important;
 }
 
-html[data-theme="light"] .ad-card .tbl tbody tr:nth-child(4n + 4):has(td.num:first-child) td:first-child,
-html[data-theme="light"] .tbl tbody tr:nth-child(4n + 4):has(td.num:first-child) td:first-child {
+html[data-theme="light"] .ad-card .tbl:not(.daily-records-tbl) tbody tr:nth-child(4n + 4):has(td.num:first-child) td:first-child,
+html[data-theme="light"] .tbl:not(.daily-records-tbl) tbody tr:nth-child(4n + 4):has(td.num:first-child) td:first-child {
   background: #94A3B8 !important;
   color: #FFFFFF !important;
   font-weight: 800 !important;
@@ -8627,46 +8684,46 @@ html[data-theme="light"] .tbl tbody tr:nth-child(4n + 4):has(td.num:first-child)
   border-right: none !important;
   box-shadow: none !important;
 }
-html[data-theme="light"] .ad-card .tbl tbody tr:nth-child(4n + 4):has(td.num:first-child) td:nth-child(2),
-html[data-theme="light"] .tbl tbody tr:nth-child(4n + 4):has(td.num:first-child) td:nth-child(2) {
+html[data-theme="light"] .ad-card .tbl:not(.daily-records-tbl) tbody tr:nth-child(4n + 4):has(td.num:first-child) td:nth-child(2),
+html[data-theme="light"] .tbl:not(.daily-records-tbl) tbody tr:nth-child(4n + 4):has(td.num:first-child) td:nth-child(2) {
   border-left: none !important;
   border-right: none !important;
   background: linear-gradient(90deg, #94A3B8 0%, #B9C5D1 14%, #DCE2E8 28%, #DCE2E8 50%, #E3E8EC 68%, #EBEFF2 82%, #F3F5F7 92%, #F8F9FA 100%) !important;
 }
-html[data-theme="light"] .ad-card .tbl tbody tr:nth-child(4n + 4):has(td.num:first-child) td:nth-child(3),
-html[data-theme="light"] .tbl tbody tr:nth-child(4n + 4):has(td.num:first-child) td:nth-child(3) {
+html[data-theme="light"] .ad-card .tbl:not(.daily-records-tbl) tbody tr:nth-child(4n + 4):has(td.num:first-child) td:nth-child(3),
+html[data-theme="light"] .tbl:not(.daily-records-tbl) tbody tr:nth-child(4n + 4):has(td.num:first-child) td:nth-child(3) {
   border-left: none !important;
   border-right: none !important;
   background: linear-gradient(90deg, #F8F9FA 0%, #FBFCFC 30%, #FFFFFF 65%, #FFFFFF 100%) !important;
 }
-html[data-theme="light"] .ad-card .tbl tbody tr:nth-child(4n + 4):has(td.num:first-child) td:nth-child(n + 4),
-html[data-theme="light"] .tbl tbody tr:nth-child(4n + 4):has(td.num:first-child) td:nth-child(n + 4) {
+html[data-theme="light"] .ad-card .tbl:not(.daily-records-tbl) tbody tr:nth-child(4n + 4):has(td.num:first-child) td:nth-child(n + 4),
+html[data-theme="light"] .tbl:not(.daily-records-tbl) tbody tr:nth-child(4n + 4):has(td.num:first-child) td:nth-child(n + 4) {
   background: #FFFFFF !important;
   border-left: none !important;
 }
 
 /* Row Hover State for tables with leading # index */
-html[data-theme="light"] .ad-card .tbl tbody tr:hover:has(td.num:first-child) td:first-child,
-html[data-theme="light"] .tbl tbody tr:hover:has(td.num:first-child) td:first-child {
+html[data-theme="light"] .ad-card .tbl:not(.daily-records-tbl) tbody tr:hover:has(td.num:first-child) td:first-child,
+html[data-theme="light"] .tbl:not(.daily-records-tbl) tbody tr:hover:has(td.num:first-child) td:first-child {
   background: #38BDF8 !important;
   color: #FFFFFF !important;
   border-left-color: #0284C7 !important;
   border-right: none !important;
 }
-html[data-theme="light"] .ad-card .tbl tbody tr:hover:has(td.num:first-child) td:nth-child(2),
-html[data-theme="light"] .tbl tbody tr:hover:has(td.num:first-child) td:nth-child(2) {
+html[data-theme="light"] .ad-card .tbl:not(.daily-records-tbl) tbody tr:hover:has(td.num:first-child) td:nth-child(2),
+html[data-theme="light"] .tbl:not(.daily-records-tbl) tbody tr:hover:has(td.num:first-child) td:nth-child(2) {
   border-left: none !important;
   border-right: none !important;
   background: linear-gradient(90deg, #38BDF8 0%, #60A5FA 14%, #93C5FD 28%, #BFDBFE 50%, #D0E4FE 68%, #E1EFFE 82%, #EEF6FE 92%, #F4F8FE 100%) !important;
 }
-html[data-theme="light"] .ad-card .tbl tbody tr:hover:has(td.num:first-child) td:nth-child(3),
-html[data-theme="light"] .tbl tbody tr:hover:has(td.num:first-child) td:nth-child(3) {
+html[data-theme="light"] .ad-card .tbl:not(.daily-records-tbl) tbody tr:hover:has(td.num:first-child) td:nth-child(3),
+html[data-theme="light"] .tbl:not(.daily-records-tbl) tbody tr:hover:has(td.num:first-child) td:nth-child(3) {
   border-left: none !important;
   border-right: none !important;
   background: linear-gradient(90deg, #F4F8FE 0%, #F8FAFE 30%, #F0F7FF 65%, #F0F7FF 100%) !important;
 }
-html[data-theme="light"] .ad-card .tbl tbody tr:hover:has(td.num:first-child) td:nth-child(n + 4),
-html[data-theme="light"] .tbl tbody tr:hover:has(td.num:first-child) td:nth-child(n + 4) {
+html[data-theme="light"] .ad-card .tbl:not(.daily-records-tbl) tbody tr:hover:has(td.num:first-child) td:nth-child(n + 4),
+html[data-theme="light"] .tbl:not(.daily-records-tbl) tbody tr:hover:has(td.num:first-child) td:nth-child(n + 4) {
   background: #F0F7FF !important;
   border-left: none !important;
 }
@@ -8696,6 +8753,12 @@ html[data-theme="light"] .tbl td {
   padding: 13px 14px !important;
   font-size: 14px !important;
   color: #0F172A !important;
+}
+
+html[data-theme="light"] .ad-card .tbl td strong,
+html[data-theme="light"] .tbl td strong {
+  color: #0F172A !important;
+  font-weight: 700 !important;
 }
 
 html[data-theme="light"] .ad-card .tbl .name,

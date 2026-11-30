@@ -1681,8 +1681,8 @@ export default function WorkerDetail({ me, onSignOut }) {
                       const totalDayWage = (Number(r.daily_wage) || 0) + (Number(r.overtime_wage) || 0);
                       return (
                         <tr key={r.date}>
-                          <td className="num">{idx + 1}</td>
-                          <td><strong>{r.date}</strong></td>
+                          <td className="num td-idx">{idx + 1}</td>
+                          <td className="td-date"><strong className="date-val">{r.date}</strong></td>
                           <td style={{ color: isSun ? '#F59E0B' : isHol ? '#A855F7' : 'inherit', fontWeight: isSun || isHol ? 600 : 400 }}>{dow}</td>
                           <td>
                             {r.site ? (
