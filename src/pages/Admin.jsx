@@ -741,7 +741,7 @@ export default function Admin({ me, onSignOut }) {
       <GradualBlur
         target="page"
         position="top"
-        height="84px"
+        height="96px"
         strength={1.8}
         divCount={2}
         curve="bezier"
