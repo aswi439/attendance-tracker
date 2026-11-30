@@ -1616,11 +1616,15 @@ export default function Admin({ me, onSignOut }) {
                     {(data.rows || []).map((w, idx) => (
                       <tr key={w.id}>
                         <td className="num">{idx + 1}</td>
-                        <td><strong>{w.name}</strong></td>
-                        <td>{w.id}</td>
-                        <td>{w.department}</td>
-                        <td>{w.worker_type === 'contract' ? 'Contract' : 'Company'}</td>
-                        <td>{w.designation || '–'}</td>
+                        <td><strong className="ad-worker-name">{w.name}</strong></td>
+                        <td><span className="ad-worker-id">{w.id}</span></td>
+                        <td><span className="ad-worker-dept">{w.department}</span></td>
+                        <td>
+                          <span className={`worker-type-badge ${w.worker_type === 'contract' ? 'contract' : 'company'}`}>
+                            {w.worker_type === 'contract' ? 'Contract' : 'Company'}
+                          </span>
+                        </td>
+                        <td><span className="ad-worker-desig">{w.designation || '–'}</span></td>
                         <td>{w.doj ? new Date(w.doj + 'T00:00:00').toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) : '–'}</td>
                         <td className="th-col-exp" style={{ whiteSpace: 'nowrap' }}>
                           {w.worker_type === 'contract' || w.department === 'Ext. Manpower' || !w.doj ? (

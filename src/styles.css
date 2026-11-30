@@ -2739,6 +2739,31 @@ html[data-theme="dark"] .dash-premium .topbar::after {
   border-radius: 6px;
   margin-top: 3px;
 }
+.track-header .ad-header-title {
+  font-size: 26px;
+  font-weight: 900;
+  letter-spacing: -0.02em;
+}
+.track-header .ad-header-sub {
+  font-size: 13.5px;
+  font-weight: 700;
+  text-transform: none;
+  letter-spacing: 0.2px;
+  padding: 4px 12px;
+  border-radius: 7px;
+}
+html[data-theme="light"] .track-header .ad-header-title {
+  color: #090D16 !important;
+  font-size: 26px !important;
+  font-weight: 900 !important;
+}
+html[data-theme="light"] .track-header .ad-header-sub {
+  color: #0369A1 !important;
+  background: #E0F2FE !important;
+  border-color: #BAE6FD !important;
+  font-size: 13.5px !important;
+  font-weight: 700 !important;
+}
 .ad-header-actions {
   display: flex;
   align-items: center;
@@ -4060,33 +4085,34 @@ html[data-theme="dark"] .dash-premium .topbar::after {
   flex: 1;
 }
 .sv-page .sv-avatar {
-  width: 44px;
-  height: 44px;
-  border-radius: 13px;
-  background: linear-gradient(135deg, rgba(0, 80, 200, 0.6) 0%, rgba(56, 189, 248, 0.4) 100%);
+  width: 50px;
+  height: 50px;
+  border-radius: 14px;
+  background: linear-gradient(135deg, rgba(0, 80, 200, 0.7) 0%, rgba(56, 189, 248, 0.5) 100%);
   color: #FFFFFF;
   display: grid;
   place-items: center;
-  font-weight: 700;
-  font-size: 16px;
-  border: 1px solid rgba(56, 189, 248, 0.35);
+  font-weight: 800;
+  font-size: 18px;
+  border: 1.5px solid rgba(56, 189, 248, 0.45);
   flex-shrink: 0;
-  box-shadow: 0 0 16px rgba(56, 189, 248, 0.25);
+  box-shadow: 0 0 18px rgba(56, 189, 248, 0.3);
 }
 .sv-page .sv-row-info {
   min-width: 0;
 }
 .sv-page .sv-row-name {
-  font-size: 16px;
-  font-weight: 700;
+  font-size: 19px;
+  font-weight: 800;
   color: #FFFFFF;
   display: flex;
   align-items: center;
   gap: 8px;
-  line-height: 1.25;
+  line-height: 1.3;
+  letter-spacing: -0.015em;
 }
 .sv-page .sv-name-text {
-  font-weight: 700;
+  font-weight: 800;
 }
 .sv-page .sv-edit-btn {
   appearance: none;
@@ -4107,60 +4133,62 @@ html[data-theme="dark"] .dash-premium .topbar::after {
 .sv-page .sv-row-meta {
   display: flex;
   align-items: center;
-  gap: 6px;
-  margin-top: 5px;
+  gap: 7px;
+  margin-top: 6px;
   flex-wrap: wrap;
 }
 .sv-page .sv-dept-tag {
-  background: rgba(56, 189, 248, 0.12);
-  color: #38BDF8;
-  padding: 2px 8px;
+  background: rgba(16, 185, 129, 0.14);
+  color: #34D399;
+  padding: 3px 10px;
   border-radius: 6px;
-  font-size: 11.5px;
-  font-weight: 600;
-  border: 1px solid rgba(56, 189, 248, 0.25);
+  font-size: 13px;
+  font-weight: 700;
+  border: 1px solid rgba(16, 185, 129, 0.35);
+  letter-spacing: 0.01em;
 }
 .sv-page .sv-id-tag {
-  background: rgba(255, 255, 255, 0.06);
-  color: #94A3B8;
-  padding: 2px 8px;
+  background: rgba(56, 189, 248, 0.12);
+  color: #7DD3FC;
+  padding: 3px 10px;
   border-radius: 6px;
-  font-size: 11.5px;
-  font-weight: 600;
-  border: 1px solid rgba(255, 255, 255, 0.08);
+  font-size: 13px;
+  font-weight: 700;
+  border: 1px solid rgba(56, 189, 248, 0.32);
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
 }
 .sv-page .sv-desig-tag {
-  background: rgba(255, 255, 255, 0.04);
-  color: #CBD5E1;
-  padding: 2px 8px;
+  background: rgba(255, 255, 255, 0.08);
+  color: #F1F5F9;
+  padding: 3px 10px;
   border-radius: 6px;
-  font-size: 11.5px;
-  font-weight: 500;
-  border: 1px solid rgba(255, 255, 255, 0.06);
+  font-size: 13px;
+  font-weight: 700;
+  border: 1px solid rgba(255, 255, 255, 0.15);
 }
 
 /* Site assignment selector in supervisor worker card */
 .sv-page .sv-site-assign {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  margin-top: 6px;
+  gap: 7px;
+  margin-top: 7px;
 }
 .sv-page .sv-site-label {
-  font-size: 11px;
-  font-weight: 700;
+  font-size: 12.5px;
+  font-weight: 800;
   text-transform: uppercase;
-  letter-spacing: 0.05em;
+  letter-spacing: 0.06em;
   color: #94A3B8;
 }
 .sv-page .sv-site-select {
-  padding: 3px 26px 3px 10px;
-  border-radius: 6px;
-  font-size: 12px;
-  font-weight: 600;
+  padding: 4px 28px 4px 12px;
+  border-radius: 7px;
+  font-size: 13.5px;
+  font-weight: 700;
   color: #38BDF8;
-  background: rgba(15, 23, 42, 0.7);
-  border: 1px solid rgba(56, 189, 248, 0.3);
+  background: rgba(15, 23, 42, 0.85);
+  border: 1.5px solid rgba(56, 189, 248, 0.38);
   outline: none;
   cursor: pointer;
   appearance: none;
@@ -4168,12 +4196,12 @@ html[data-theme="dark"] .dash-premium .topbar::after {
   background-repeat: no-repeat;
   background-position: right 8px center;
   transition: all 0.2s ease;
-  max-width: 240px;
+  max-width: 250px;
 }
 .sv-page .sv-site-select:hover:not(:disabled) {
-  border-color: rgba(56, 189, 248, 0.6);
-  background-color: rgba(15, 23, 42, 0.9);
-  box-shadow: 0 0 10px rgba(56, 189, 248, 0.15);
+  border-color: rgba(56, 189, 248, 0.7);
+  background-color: rgba(15, 23, 42, 0.95);
+  box-shadow: 0 0 12px rgba(56, 189, 248, 0.25);
 }
 .sv-page .sv-site-select:disabled {
   opacity: 0.45;
@@ -4187,7 +4215,9 @@ html[data-theme="dark"] .dash-premium .topbar::after {
 [data-theme='light'] .sv-page .sv-site-select {
   color: #0284C7;
   background: #FFFFFF;
-  border: 1px solid #BAE6FD;
+  border: 1.5px solid #7DD3FC;
+  font-weight: 700;
+  font-size: 13.5px;
 }
 [data-theme='light'] .sv-page .sv-site-select:disabled {
   background: #F1F5F9;
@@ -4200,19 +4230,20 @@ html[data-theme="dark"] .dash-premium .topbar::after {
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  background: rgba(14, 165, 233, 0.12);
+  background: rgba(14, 165, 233, 0.14);
   color: #38BDF8;
-  padding: 3px 9px;
+  padding: 3px 10px;
   border-radius: 6px;
-  font-size: 11.5px;
-  font-weight: 600;
-  border: 1px solid rgba(56, 189, 248, 0.28);
+  font-size: 12.5px;
+  font-weight: 700;
+  border: 1px solid rgba(56, 189, 248, 0.32);
   white-space: nowrap;
 }
 [data-theme='light'] .site-pill {
   background: #E0F2FE;
   color: #0369A1;
   border-color: #BAE6FD;
+  font-weight: 800;
 }
 
 /* Site Status Pill for Company Manager */
@@ -4250,48 +4281,48 @@ html[data-theme="dark"] .dash-premium .topbar::after {
 .sv-page .sv-mark {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
-  font-size: 11.5px;
-  font-weight: 700;
-  margin-top: 6px;
-  padding: 3px 10px;
+  gap: 5px;
+  font-size: 13.5px;
+  font-weight: 800;
+  margin-top: 7px;
+  padding: 4px 12px;
   border-radius: 999px;
   backdrop-filter: blur(8px);
 }
 .sv-page .sv-mark.present {
-  background: rgba(16, 185, 129, 0.15);
+  background: rgba(16, 185, 129, 0.16);
   color: #34D399;
-  border: 1px solid rgba(16, 185, 129, 0.3);
-  box-shadow: 0 0 12px rgba(16, 185, 129, 0.2);
+  border: 1px solid rgba(16, 185, 129, 0.35);
+  box-shadow: 0 0 12px rgba(16, 185, 129, 0.22);
 }
 .sv-page .sv-mark.present.late {
-  background: rgba(245, 158, 11, 0.15);
+  background: rgba(245, 158, 11, 0.16);
   color: #FBBF24;
-  border: 1px solid rgba(245, 158, 11, 0.3);
-  box-shadow: 0 0 12px rgba(245, 158, 11, 0.2);
+  border: 1px solid rgba(245, 158, 11, 0.35);
+  box-shadow: 0 0 12px rgba(245, 158, 11, 0.22);
 }
 .sv-page .sv-mark.absent {
-  background: rgba(239, 68, 68, 0.15);
+  background: rgba(239, 68, 68, 0.16);
   color: #F87171;
-  border: 1px solid rgba(239, 68, 68, 0.3);
-  box-shadow: 0 0 12px rgba(239, 68, 68, 0.2);
+  border: 1px solid rgba(239, 68, 68, 0.35);
+  box-shadow: 0 0 12px rgba(239, 68, 68, 0.22);
 }
 .sv-page .sv-mark.no_work {
-  background: rgba(100, 116, 139, 0.2);
+  background: rgba(100, 116, 139, 0.22);
   color: #94A3B8;
-  border: 1px solid rgba(100, 116, 139, 0.4);
+  border: 1px solid rgba(100, 116, 139, 0.45);
   box-shadow: 0 0 12px rgba(100, 116, 139, 0.25);
 }
 .sv-page .sv-mark.ot-sunday {
-  background: rgba(249, 115, 22, 0.18);
+  background: rgba(249, 115, 22, 0.2);
   color: #FB923C;
-  border: 1px solid rgba(249, 115, 22, 0.35);
+  border: 1px solid rgba(249, 115, 22, 0.4);
   box-shadow: 0 0 12px rgba(249, 115, 22, 0.25);
 }
 .sv-page .sv-mark.ot-holiday {
-  background: rgba(139, 92, 246, 0.18);
+  background: rgba(139, 92, 246, 0.2);
   color: #C4B5FD;
-  border: 1px solid rgba(139, 92, 246, 0.35);
+  border: 1px solid rgba(139, 92, 246, 0.4);
   box-shadow: 0 0 12px rgba(139, 92, 246, 0.25);
 }
 
@@ -4299,14 +4330,14 @@ html[data-theme="dark"] .dash-premium .topbar::after {
 .sv-page .sv-time-row {
   display: flex;
   align-items: center;
-  gap: 6px;
-  margin-top: 6px;
+  gap: 7px;
+  margin-top: 7px;
   flex-wrap: wrap;
 }
 .sv-page .sv-time-badge {
-  font-size: 11px;
+  font-size: 12.5px;
   font-weight: 700;
-  padding: 2px 8px;
+  padding: 3px 10px;
   border-radius: 6px;
 }
 .sv-page .sv-time-badge.hrs {
@@ -5211,7 +5242,7 @@ html[data-theme="dark"] .dash-premium .topbar::after {
 }
 
 .ad-card .tbl td {
-  padding: 14px 16px;
+  padding: 15px 18px;
   border-bottom: 1px solid rgba(255, 255, 255, 0.06);
   vertical-align: middle;
   transition: background 0.15s;
@@ -5222,15 +5253,53 @@ html[data-theme="dark"] .dash-premium .topbar::after {
 }
 
 .ad-card .tbl .name {
-  font-weight: 700;
+  font-weight: 800;
   color: #FFFFFF;
-  font-size: 14px;
+  font-size: 16.5px;
+  line-height: 1.25;
+  letter-spacing: -0.01em;
 }
 
 .ad-card .tbl .dep {
-  font-size: 12px;
-  color: #94A3B8;
-  margin-top: 2px;
+  font-size: 13.5px;
+  font-weight: 600;
+  color: #CBD5E1;
+  margin-top: 3px;
+}
+
+.ad-card .tbl td strong {
+  font-weight: 800;
+  color: #FFFFFF;
+  font-size: 16px;
+}
+
+/* Dedicated styles for Employee Directory Table */
+.ad-worker-name {
+  font-size: 16.5px;
+  font-weight: 800;
+  color: #FFFFFF;
+  letter-spacing: -0.01em;
+}
+.ad-worker-id {
+  font-size: 13.5px;
+  font-weight: 700;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  color: #7DD3FC;
+  background: rgba(56, 189, 248, 0.12);
+  padding: 3px 8px;
+  border-radius: 6px;
+  border: 1px solid rgba(56, 189, 248, 0.28);
+  display: inline-block;
+}
+.ad-worker-dept {
+  font-size: 13.5px;
+  font-weight: 600;
+  color: #E2E8F0;
+}
+.ad-worker-desig {
+  font-size: 13px;
+  font-weight: 600;
+  color: #CBD5E1;
 }
 
 .ad-card .tbl .rowlink {
@@ -5469,9 +5538,9 @@ html[data-theme="dark"] .dash-premium .topbar::after {
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  font-size: 11px;
-  font-weight: 700;
-  padding: 3px 10px;
+  font-size: 12px;
+  font-weight: 800;
+  padding: 4px 11px;
   border-radius: 999px;
   text-transform: uppercase;
   letter-spacing: 0.5px;
@@ -5495,6 +5564,7 @@ html[data-theme="light"] .worker-type-badge.company {
   color: #0369A1 !important;
   border: 1.5px solid #BAE6FD !important;
   font-weight: 800 !important;
+  font-size: 12px !important;
 }
 
 html[data-theme="light"] .worker-type-badge.contract {
@@ -5502,18 +5572,19 @@ html[data-theme="light"] .worker-type-badge.contract {
   color: #7E22CE !important;
   border: 1.5px solid #E9D5FF !important;
   font-weight: 800 !important;
+  font-size: 12px !important;
 }
 
 /* Experience Pill and Dash */
 .exp-pill {
   display: inline-flex;
   align-items: center;
-  font-size: 11.5px;
+  font-size: 12.5px;
   font-weight: 700;
   color: #38BDF8;
-  background: rgba(56, 189, 248, 0.12);
-  border: 1px solid rgba(56, 189, 248, 0.28);
-  padding: 2px 8px;
+  background: rgba(56, 189, 248, 0.14);
+  border: 1px solid rgba(56, 189, 248, 0.32);
+  padding: 3px 9px;
   border-radius: 6px;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
@@ -5523,8 +5594,9 @@ html[data-theme="light"] .worker-type-badge.contract {
 html[data-theme="light"] .exp-pill {
   color: #0369A1 !important;
   background: #E0F2FE !important;
-  border: 1px solid #BAE6FD !important;
+  border: 1.5px solid #BAE6FD !important;
   font-weight: 800 !important;
+  font-size: 12.5px !important;
 }
 
 .exp-dash {
@@ -8061,16 +8133,42 @@ html[data-theme="light"] .tbl .name,
 html[data-theme="light"] .ad-card .tbl td.name,
 html[data-theme="light"] .tbl td.name,
 html[data-theme="light"] .ad-card .tbl td.td-worker-name,
-html[data-theme="light"] .tbl td.td-worker-name {
-  color: #000000 !important;
+html[data-theme="light"] .tbl td.td-worker-name,
+html[data-theme="light"] .ad-card .tbl td strong,
+html[data-theme="light"] .tbl td strong,
+html[data-theme="light"] .ad-worker-name {
+  color: #090D16 !important;
   font-weight: 800 !important;
-  font-size: 14.5px !important;
+  font-size: 16.5px !important;
+  letter-spacing: -0.01em !important;
 }
 
 html[data-theme="light"] .ad-card .tbl .dep,
 html[data-theme="light"] .tbl .dep {
-  color: #0F172A !important;
+  color: #334155 !important;
+  font-weight: 700 !important;
+  font-size: 13.5px !important;
+  margin-top: 3px !important;
+}
+
+html[data-theme="light"] .ad-worker-id {
+  color: #1D4ED8 !important;
+  background: #EFF6FF !important;
+  border: 1.5px solid #BFDBFE !important;
+  font-weight: 700 !important;
+  font-size: 13.5px !important;
+}
+
+html[data-theme="light"] .ad-worker-dept {
+  color: #1E293B !important;
+  font-weight: 700 !important;
+  font-size: 13.5px !important;
+}
+
+html[data-theme="light"] .ad-worker-desig {
+  color: #334155 !important;
   font-weight: 600 !important;
+  font-size: 13px !important;
 }
 
 html[data-theme="light"] .ad-card .tbl td.num,
@@ -8425,77 +8523,99 @@ html[data-theme="light"] .sv-row-name,
 html[data-theme="light"] .sv-page .sv-row-name,
 html[data-theme="light"] .sv-name-text,
 html[data-theme="light"] .sv-page .sv-name-text {
-  color: #000000 !important;
+  color: #090D16 !important;
   font-weight: 800 !important;
-  font-size: 16px !important;
+  font-size: 19px !important;
+  letter-spacing: -0.015em !important;
 }
 
 /* Metadata Tags in Daily Roster */
 html[data-theme="light"] .sv-dept-tag,
 html[data-theme="light"] .sv-page .sv-dept-tag {
-  background: #EFF6FF !important;
-  color: #1D4ED8 !important;
-  border: 1px solid #BFDBFE !important;
-  font-weight: 600 !important;
-  padding: 3px 8px !important;
+  background: #ECFDF5 !important;
+  color: #047857 !important;
+  border: 1.5px solid #A7F3D0 !important;
+  font-weight: 700 !important;
+  font-size: 13px !important;
+  padding: 3px 10px !important;
   border-radius: 6px !important;
 }
 html[data-theme="light"] .sv-id-tag,
 html[data-theme="light"] .sv-page .sv-id-tag {
-  color: #475569 !important;
-  font-weight: 600 !important;
+  background: #EFF6FF !important;
+  color: #1D4ED8 !important;
+  border: 1.5px solid #BFDBFE !important;
+  font-weight: 700 !important;
+  font-size: 13px !important;
+  padding: 3px 10px !important;
+  border-radius: 6px !important;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace !important;
 }
 html[data-theme="light"] .sv-desig-tag,
 html[data-theme="light"] .sv-page .sv-desig-tag {
   background: #F1F5F9 !important;
-  color: #475569 !important;
-  border: 1px solid #E2E8F0 !important;
-  padding: 3px 8px !important;
+  color: #1E293B !important;
+  border: 1.5px solid #CBD5E1 !important;
+  font-weight: 700 !important;
+  font-size: 13px !important;
+  padding: 3px 10px !important;
   border-radius: 6px !important;
 }
 
 /* Status Mark Pills in Roster */
+html[data-theme="light"] .sv-mark,
+html[data-theme="light"] .sv-page .sv-mark {
+  font-size: 13.5px !important;
+  font-weight: 800 !important;
+  padding: 4px 12px !important;
+}
 html[data-theme="light"] .sv-mark.present,
 html[data-theme="light"] .sv-page .sv-mark.present {
   background: #ECFDF5 !important;
   color: #059669 !important;
   border: 1px solid #A7F3D0 !important;
-  font-weight: 700 !important;
+  font-weight: 800 !important;
 }
 html[data-theme="light"] .sv-mark.late,
 html[data-theme="light"] .sv-page .sv-mark.late {
   background: #FFFBEB !important;
   color: #D97706 !important;
   border: 1px solid #FDE68A !important;
-  font-weight: 700 !important;
+  font-weight: 800 !important;
 }
 html[data-theme="light"] .sv-mark.absent,
 html[data-theme="light"] .sv-page .sv-mark.absent {
   background: #FEF2F2 !important;
   color: #DC2626 !important;
   border: 1px solid #FECACA !important;
-  font-weight: 700 !important;
+  font-weight: 800 !important;
 }
 html[data-theme="light"] .sv-mark.no_work,
 html[data-theme="light"] .sv-page .sv-mark.no_work {
   background: #F1F5F9 !important;
   color: #475569 !important;
   border: 1px solid #CBD5E1 !important;
-  font-weight: 700 !important;
+  font-weight: 800 !important;
 }
 html[data-theme="light"] .sv-mark.ot-sunday,
 html[data-theme="light"] .sv-page .sv-mark.ot-sunday {
   background: #FFF7ED !important;
   color: #C2410C !important;
   border: 1px solid #FED7AA !important;
-  font-weight: 700 !important;
+  font-weight: 800 !important;
 }
 html[data-theme="light"] .sv-mark.ot-holiday,
 html[data-theme="light"] .sv-page .sv-mark.ot-holiday {
   background: #F5F3FF !important;
   color: #6D28D9 !important;
   border: 1px solid #DDD6FE !important;
+  font-weight: 800 !important;
+}
+
+html[data-theme="light"] .sv-page .sv-time-badge {
+  font-size: 12.5px !important;
   font-weight: 700 !important;
+  padding: 3px 10px !important;
 }
 
 /* Time IN / OUT Boxes in Supervisor Portal */
@@ -9871,18 +9991,18 @@ html[data-theme="light"] .ad-card .cal-legend .none-sw {
 
 .verify-worker-name {
   font-family: var(--font-display);
-  font-size: 24px;
+  font-size: 28px;
   font-weight: 900;
   color: #FFFFFF;
-  margin: 0 0 4px;
-  letter-spacing: -0.3px;
+  margin: 0 0 6px;
+  letter-spacing: -0.4px;
 }
 
 .verify-worker-role {
-  font-size: 14px;
-  font-weight: 600;
+  font-size: 15.5px;
+  font-weight: 700;
   color: #38BDF8;
-  margin: 0 0 12px;
+  margin: 0 0 14px;
 }
 
 .verify-chips-row {
@@ -9890,13 +10010,13 @@ html[data-theme="light"] .ad-card .cal-legend .none-sw {
   align-items: center;
   justify-content: center;
   flex-wrap: wrap;
-  gap: 6px;
+  gap: 7px;
 }
 
 .verify-chip {
-  font-size: 11px;
+  font-size: 12.5px;
   font-weight: 700;
-  padding: 3px 10px;
+  padding: 4px 12px;
   border-radius: 6px;
   letter-spacing: 0.3px;
 }

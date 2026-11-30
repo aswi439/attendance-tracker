@@ -432,34 +432,34 @@ const BadgeFaces = React.memo(function BadgeFaces({ item, tone }: { item: Lanyar
           </div>
 
           {/* Primary Identity: Name & Designation */}
-          <span className="mt-[0.3em] block w-full truncate text-center text-[1.02em] font-extrabold leading-tight tracking-tight text-white drop-shadow-[0_1px_2px_rgba(0,0,0,0.5)]">
+          <span className="mt-[0.25em] block w-full truncate text-center text-[1.16em] font-black leading-tight tracking-tight text-white drop-shadow-[0_2px_4px_rgba(0,0,0,0.8)]">
             {item.name}
           </span>
-          <span className="mt-[0.08em] block w-full truncate text-center text-[0.74em] font-semibold text-sky-300">
+          <span className="mt-[0.1em] block w-full truncate text-center text-[0.84em] font-bold text-sky-300 drop-shadow-[0_1px_2px_rgba(0,0,0,0.6)]">
             {item.designation || item.role || '—'}
           </span>
 
           {/* Badge Chips: ID & Classification */}
-          <div className="mt-[0.3em] flex items-center justify-center gap-[0.35em]">
-            <span className="rounded bg-sky-500/20 px-[0.45em] py-[0.1em] font-mono text-[0.56em] font-bold text-sky-200 border border-sky-400/30">
+          <div className="mt-[0.35em] flex items-center justify-center gap-[0.35em]">
+            <span className="rounded bg-sky-500/25 px-[0.55em] py-[0.14em] font-mono text-[0.66em] font-extrabold text-sky-100 border border-sky-400/40 shadow-sm">
               {item.workerId || item.id}
             </span>
-            <span className={`rounded px-[0.45em] py-[0.1em] text-[0.56em] font-bold border ${item.workerType === 'contract' ? 'bg-amber-500/20 text-amber-200 border-amber-400/30' : 'bg-emerald-500/20 text-emerald-200 border-emerald-400/30'}`}>
+            <span className={`rounded px-[0.55em] py-[0.14em] text-[0.66em] font-extrabold border shadow-sm ${item.workerType === 'contract' ? 'bg-amber-500/25 text-amber-100 border-amber-400/40' : 'bg-emerald-500/25 text-emerald-100 border-emerald-400/40'}`}>
               {item.workerType === 'contract' ? 'Contractor' : 'Company Staff'}
             </span>
           </div>
 
           {/* Credentials Info Grid: DOJ & Years of Experience */}
-          <div className="mt-[0.35em] w-full grid grid-cols-2 gap-[0.3em] rounded bg-white/[0.05] p-[0.3em] border border-white/10 text-center">
+          <div className="mt-[0.35em] w-full grid grid-cols-2 gap-[0.3em] rounded bg-white/[0.07] p-[0.35em] border border-white/15 text-center">
             <div>
-              <span className="block text-[0.46em] uppercase tracking-wider text-slate-400 font-bold">DOJ</span>
-              <span className="block text-[0.62em] font-semibold text-slate-100 truncate">
+              <span className="block text-[0.52em] uppercase tracking-wider text-slate-300 font-bold">DOJ</span>
+              <span className="block text-[0.72em] font-bold text-slate-100 truncate">
                 {item.doj ? new Date(item.doj + 'T00:00:00').toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) : '—'}
               </span>
             </div>
             <div>
-              <span className="block text-[0.46em] uppercase tracking-wider text-slate-400 font-bold">Experience</span>
-              <span className="block text-[0.62em] font-bold text-sky-300 truncate">
+              <span className="block text-[0.52em] uppercase tracking-wider text-slate-300 font-bold">Experience</span>
+              <span className="block text-[0.72em] font-black text-sky-300 truncate">
                 {item.experience || '—'}
               </span>
             </div>
@@ -491,30 +491,30 @@ const BadgeFaces = React.memo(function BadgeFaces({ item, tone }: { item: Lanyar
           {/* Header */}
           <div className="mt-[1.65em] flex items-center justify-between border-b border-white/10 pb-[0.3em]">
             <div className="truncate pr-1">
-              <span className="block text-[0.86em] font-bold leading-tight truncate text-white">{item.name}</span>
-              <span className="block text-[0.6em] text-sky-300 font-semibold truncate">{item.department || 'Operations'} · <span className="font-mono">{item.workerId || item.id}</span></span>
+              <span className="block text-[1.02em] font-black leading-tight truncate text-white">{item.name}</span>
+              <span className="block text-[0.72em] text-sky-300 font-bold truncate">{item.department || 'Operations'} · <span className="font-mono">{item.workerId || item.id}</span></span>
             </div>
-            <span className="inline-flex items-center gap-[0.25em] text-[0.5em] font-bold text-emerald-400 bg-emerald-500/10 px-[0.4em] py-[0.1em] rounded border border-emerald-400/20 shrink-0">
+            <span className="inline-flex items-center gap-[0.25em] text-[0.54em] font-extrabold text-emerald-300 bg-emerald-500/20 px-[0.45em] py-[0.12em] rounded border border-emerald-400/30 shrink-0">
               <span className="size-1 rounded-full bg-emerald-400 animate-pulse" /> Active
             </span>
           </div>
 
           {/* One line about past month work */}
-          <div className="mt-[0.4em]">
-            <span className="block text-[0.5em] font-bold uppercase tracking-wider text-sky-400 mb-[0.12em]">
+          <div className="mt-[0.35em]">
+            <span className="block text-[0.52em] font-extrabold uppercase tracking-wider text-sky-300 mb-[0.12em]">
               Past Month Work
             </span>
-            <div className="rounded bg-white/[0.04] p-[0.35em] border border-white/10 text-[0.6em] leading-[1.3] text-slate-200">
+            <div className="rounded bg-white/[0.05] p-[0.35em] border border-white/12 text-[0.68em] leading-[1.35] text-slate-100 font-medium">
               {item.pastMonthWork || 'Regular attendance shifts verified and in good standing.'}
             </div>
           </div>
 
           {/* Compensation / Salary Information */}
-          <div className="mt-[0.4em]">
-            <span className="block text-[0.5em] font-bold uppercase tracking-wider text-emerald-400 mb-[0.12em]">
+          <div className="mt-[0.35em]">
+            <span className="block text-[0.52em] font-extrabold uppercase tracking-wider text-emerald-300 mb-[0.12em]">
               Salary & Compensation
             </span>
-            <div className="rounded bg-white/[0.04] p-[0.35em] border border-white/10 text-[0.6em] space-y-[0.18em]">
+            <div className="rounded bg-white/[0.05] p-[0.35em] border border-white/12 text-[0.68em] space-y-[0.2em] font-medium">
               {item.workerType === 'contract' ? (
                 <>
                   <div className="flex justify-between">
