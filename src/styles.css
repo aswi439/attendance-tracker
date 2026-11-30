@@ -6287,7 +6287,25 @@ html[data-theme="dark"] .sv-tmodal-cancel-btn:hover,
 .ad-card .tbl td.th-col-doj,
 .tbl th.th-col-doj,
 .tbl td.th-col-doj {
+  min-width: 120px;
+  text-align: center !important;
+  white-space: nowrap !important;
+}
+
+.ad-card .tbl th.th-col-dob,
+.ad-card .tbl td.th-col-dob,
+.tbl th.th-col-dob,
+.tbl td.th-col-dob {
   min-width: 115px;
+  text-align: center !important;
+  white-space: nowrap !important;
+}
+
+.ad-card .tbl th.th-col-age,
+.ad-card .tbl td.th-col-age,
+.tbl th.th-col-age,
+.tbl td.th-col-age {
+  min-width: 80px;
   text-align: center !important;
   white-space: nowrap !important;
 }
@@ -6448,6 +6466,8 @@ html[data-theme="dark"] .sv-tmodal-cancel-btn:hover,
 .ad-card .tbl th.th-col-desig,
 .ad-card .tbl th.th-col-id,
 .ad-card .tbl th.th-col-doj,
+.ad-card .tbl th.th-col-dob,
+.ad-card .tbl th.th-col-age,
 .ad-card .tbl th.th-col-exp,
 .ad-card .tbl th.th-col-name {
   color: #FFFFFF;
@@ -6884,7 +6904,7 @@ html[data-theme="light"] .worker-type-badge.contract {
   font-size: 12px !important;
 }
 
-/* Experience Pill and Dash */
+/* Experience / Service Pill and Dash */
 .exp-pill {
   display: inline-flex;
   align-items: center;
@@ -6904,6 +6924,30 @@ html[data-theme="light"] .exp-pill {
   color: #0369A1 !important;
   background: #E0F2FE !important;
   border: 1.5px solid #BAE6FD !important;
+  font-weight: 800 !important;
+  font-size: 12.5px !important;
+}
+
+.age-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: #818CF8;
+  background: rgba(129, 140, 248, 0.14);
+  border: 1px solid rgba(129, 140, 248, 0.32);
+  padding: 3px 9px;
+  border-radius: 6px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  letter-spacing: 0.2px;
+}
+
+html[data-theme="light"] .age-pill {
+  color: #4F46E5 !important;
+  background: #EEF2FF !important;
+  border: 1.5px solid #C7D2FE !important;
   font-weight: 800 !important;
   font-size: 12.5px !important;
 }
@@ -9099,6 +9143,8 @@ html[data-theme="light"] .ad-card .tbl th.th-col-type,
 html[data-theme="light"] .ad-card .tbl th.th-col-desig,
 html[data-theme="light"] .ad-card .tbl th.th-col-id,
 html[data-theme="light"] .ad-card .tbl th.th-col-doj,
+html[data-theme="light"] .ad-card .tbl th.th-col-dob,
+html[data-theme="light"] .ad-card .tbl th.th-col-age,
 html[data-theme="light"] .ad-card .tbl th.th-col-exp,
 html[data-theme="light"] .ad-card .tbl th.th-col-name,
 html[data-theme="light"] .tbl th.th-col-worker,
@@ -9106,6 +9152,8 @@ html[data-theme="light"] .tbl th.th-col-type,
 html[data-theme="light"] .tbl th.th-col-desig,
 html[data-theme="light"] .tbl th.th-col-id,
 html[data-theme="light"] .tbl th.th-col-doj,
+html[data-theme="light"] .tbl th.th-col-dob,
+html[data-theme="light"] .tbl th.th-col-age,
 html[data-theme="light"] .tbl th.th-col-exp,
 html[data-theme="light"] .tbl th.th-col-name,
 html[data-theme="light"] .th-info {

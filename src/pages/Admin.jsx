@@ -1,6 +1,6 @@
 import React, { useEffect, useState, useCallback } from 'react';
 import { Link } from 'react-router-dom';
-import { api, todayStr, formatExperience } from '../api.js';
+import { api, todayStr, formatExperience, calcAge } from '../api.js';
 import { useTheme, useIntro } from '../App.jsx';
 import Ring from '../Ring.jsx';
 import { GlassFold } from '@/components/ui/glass-fold';
@@ -13,22 +13,22 @@ import autoTable from 'jspdf-autotable';
 import * as XLSX from 'xlsx';
 
 const DEFAULT_16_WORKERS = [
-  { id: 'W001', name: 'Shahed Ahmed Siraj', department: 'Ext. Manpower', worker_type: 'contract', designation: 'External Contractor', doj: null, presentDays: 24, totalDutyHours: 192, totalOvertimeHours: 28, totalWage: 1870, duty_rate_hr: 8.5 },
-  { id: 'W002', name: 'Ahmad Habib', department: 'Ext. Manpower', worker_type: 'contract', designation: 'External Contractor', doj: null, presentDays: 25, totalDutyHours: 200, totalOvertimeHours: 32, totalWage: 1972, duty_rate_hr: 8.5 },
-  { id: 'W003', name: 'Nascon Buse', department: 'Ext. Manpower', worker_type: 'contract', designation: 'External Contractor', doj: null, presentDays: 22, totalDutyHours: 176, totalOvertimeHours: 18, totalWage: 2910, duty_rate_hr: 15 },
-  { id: 'W004', name: 'Usaman Transport', department: 'Ext. Manpower', worker_type: 'contract', designation: 'Transport Contractor', doj: null, presentDays: 26, totalDutyHours: 208, totalOvertimeHours: 40, totalWage: 2480, duty_rate_hr: 10 },
-  { id: 'W005', name: 'Sulthan Abdul Kadar', department: 'Electrical', worker_type: 'company', designation: 'Electrical Engineer', doj: '2023-05-01', presentDays: 26, totalDutyHours: 208, totalOvertimeHours: 14, totalWage: 3500, duty_rate_hr: 0 },
-  { id: 'W006', name: 'Alli Radha', department: 'General', worker_type: 'company', designation: 'Operations Lead', doj: '2022-01-27', presentDays: 25, totalDutyHours: 200, totalOvertimeHours: 10, totalWage: 2000, duty_rate_hr: 0 },
-  { id: 'W007', name: 'Prabakaran Selvarasu', department: 'Electrical', worker_type: 'company', designation: 'Electrician Assistant', doj: '2023-06-16', presentDays: 24, totalDutyHours: 192, totalOvertimeHours: 20, totalWage: 900, duty_rate_hr: 0 },
-  { id: 'W008', name: 'Ganagasabai Subramanian', department: 'Plumbing', worker_type: 'company', designation: 'Plumber', doj: '2023-06-16', presentDays: 25, totalDutyHours: 200, totalOvertimeHours: 16, totalWage: 1200, duty_rate_hr: 0 },
-  { id: 'W009', name: 'Aravindran Rajendran', department: 'Electrical', worker_type: 'company', designation: 'Electrician Assistant', doj: '2023-03-28', presentDays: 23, totalDutyHours: 184, totalOvertimeHours: 22, totalWage: 1500, duty_rate_hr: 0 },
-  { id: 'W010', name: 'Arulazhagan Goplakrishnan', department: 'Masonry', worker_type: 'company', designation: 'Brick Layer', doj: '2022-05-14', presentDays: 26, totalDutyHours: 208, totalOvertimeHours: 30, totalWage: 1600, duty_rate_hr: 0 },
-  { id: 'W011', name: 'Rajiv Nallathampi', department: 'Admin', worker_type: 'company', designation: 'Data Entry Clerk', doj: '2022-05-14', presentDays: 26, totalDutyHours: 208, totalOvertimeHours: 8, totalWage: 900, duty_rate_hr: 0 },
-  { id: 'W012', name: 'Krishna Samy', department: 'HVAC', worker_type: 'company', designation: 'A/C Mechanic', doj: '2022-05-14', presentDays: 24, totalDutyHours: 192, totalOvertimeHours: 25, totalWage: 1800, duty_rate_hr: 0 },
-  { id: 'W013', name: 'Krishnarasu Kaliyaperumal', department: 'Mechanical', worker_type: 'company', designation: 'Mechanic Assistant', doj: '2023-04-17', presentDays: 25, totalDutyHours: 200, totalOvertimeHours: 18, totalWage: 1200, duty_rate_hr: 0 },
-  { id: 'W014', name: 'Moorthy Krishnamoorthy', department: 'General', worker_type: 'company', designation: 'Field Specialist', doj: '2023-08-10', presentDays: 24, totalDutyHours: 192, totalOvertimeHours: 15, totalWage: 900, duty_rate_hr: 0 },
-  { id: 'W015', name: 'Muppudathi Periyasamy', department: 'Tiling', worker_type: 'company', designation: 'Tile Layer Assistant', doj: '2023-12-03', presentDays: 25, totalDutyHours: 200, totalOvertimeHours: 22, totalWage: 1300, duty_rate_hr: 0 },
-  { id: 'W016', name: 'Michael Kumarimannan', department: 'Masonry', worker_type: 'company', designation: 'Brick Layer', doj: '2022-05-21', presentDays: 26, totalDutyHours: 208, totalOvertimeHours: 20, totalWage: 1200, duty_rate_hr: 0 },
+  { id: 'W001', name: 'Shahed Ahmed Siraj', department: 'Ext. Manpower', worker_type: 'contract', designation: 'External Contractor', doj: null, dob: '1992-04-10', presentDays: 24, totalDutyHours: 192, totalOvertimeHours: 28, totalWage: 1870, duty_rate_hr: 8.5 },
+  { id: 'W002', name: 'Ahmad Habib', department: 'Ext. Manpower', worker_type: 'contract', designation: 'External Contractor', doj: null, dob: '1994-07-15', presentDays: 25, totalDutyHours: 200, totalOvertimeHours: 32, totalWage: 1972, duty_rate_hr: 8.5 },
+  { id: 'W003', name: 'Nascon Buse', department: 'Ext. Manpower', worker_type: 'contract', designation: 'External Contractor', doj: null, dob: '1988-12-05', presentDays: 22, totalDutyHours: 176, totalOvertimeHours: 18, totalWage: 2910, duty_rate_hr: 15 },
+  { id: 'W004', name: 'Usaman Transport', department: 'Ext. Manpower', worker_type: 'contract', designation: 'Transport Contractor', doj: null, dob: '1985-09-22', presentDays: 26, totalDutyHours: 208, totalOvertimeHours: 40, totalWage: 2480, duty_rate_hr: 10 },
+  { id: 'W005', name: 'Sulthan Abdul Kadar', department: 'Electrical', worker_type: 'company', designation: 'Electrical Engineer', doj: '2023-05-01', dob: '1990-03-14', presentDays: 26, totalDutyHours: 208, totalOvertimeHours: 14, totalWage: 3500, duty_rate_hr: 0 },
+  { id: 'W006', name: 'Alli Radha', department: 'General', worker_type: 'company', designation: 'Operations Lead', doj: '2022-01-27', dob: '1987-11-08', presentDays: 25, totalDutyHours: 200, totalOvertimeHours: 10, totalWage: 2000, duty_rate_hr: 0 },
+  { id: 'W007', name: 'Prabakaran Selvarasu', department: 'Electrical', worker_type: 'company', designation: 'Electrician Assistant', doj: '2023-06-16', dob: '1996-02-20', presentDays: 24, totalDutyHours: 192, totalOvertimeHours: 20, totalWage: 900, duty_rate_hr: 0 },
+  { id: 'W008', name: 'Ganagasabai Subramanian', department: 'Plumbing', worker_type: 'company', designation: 'Plumber', doj: '2023-06-16', dob: '1993-08-12', presentDays: 25, totalDutyHours: 200, totalOvertimeHours: 16, totalWage: 1200, duty_rate_hr: 0 },
+  { id: 'W009', name: 'Aravindran Rajendran', department: 'Electrical', worker_type: 'company', designation: 'Electrician Assistant', doj: '2023-03-28', dob: '1995-10-25', presentDays: 23, totalDutyHours: 184, totalOvertimeHours: 22, totalWage: 1500, duty_rate_hr: 0 },
+  { id: 'W010', name: 'Arulazhagan Goplakrishnan', department: 'Masonry', worker_type: 'company', designation: 'Brick Layer', doj: '2022-05-14', dob: '1989-06-18', presentDays: 26, totalDutyHours: 208, totalOvertimeHours: 30, totalWage: 1600, duty_rate_hr: 0 },
+  { id: 'W011', name: 'Rajiv Nallathampi', department: 'Admin', worker_type: 'company', designation: 'Data Entry Clerk', doj: '2022-05-14', dob: '1997-01-30', presentDays: 26, totalDutyHours: 208, totalOvertimeHours: 8, totalWage: 900, duty_rate_hr: 0 },
+  { id: 'W012', name: 'Krishna Samy', department: 'HVAC', worker_type: 'company', designation: 'A/C Mechanic', doj: '2022-05-14', dob: '1991-09-04', presentDays: 24, totalDutyHours: 192, totalOvertimeHours: 25, totalWage: 1800, duty_rate_hr: 0 },
+  { id: 'W013', name: 'Krishnarasu Kaliyaperumal', department: 'Mechanical', worker_type: 'company', designation: 'Mechanic Assistant', doj: '2023-04-17', dob: '1994-12-19', presentDays: 25, totalDutyHours: 200, totalOvertimeHours: 18, totalWage: 1200, duty_rate_hr: 0 },
+  { id: 'W014', name: 'Moorthy Krishnamoorthy', department: 'General', worker_type: 'company', designation: 'Field Specialist', doj: '2023-08-10', dob: '1998-05-07', presentDays: 24, totalDutyHours: 192, totalOvertimeHours: 15, totalWage: 900, duty_rate_hr: 0 },
+  { id: 'W015', name: 'Muppudathi Periyasamy', department: 'Tiling', worker_type: 'company', designation: 'Tile Layer Assistant', doj: '2023-12-03', dob: '1996-09-14', presentDays: 25, totalDutyHours: 200, totalOvertimeHours: 22, totalWage: 1300, duty_rate_hr: 0 },
+  { id: 'W016', name: 'Michael Kumarimannan', department: 'Masonry', worker_type: 'company', designation: 'Brick Layer', doj: '2022-05-21', dob: '1990-11-23', presentDays: 26, totalDutyHours: 208, totalOvertimeHours: 20, totalWage: 1200, duty_rate_hr: 0 },
 ];
 
 const ADMIN_NAV_KEYS = ['dashboard', 'employees', 'payroll', 'manage', 'holidays', 'supervisors'];
@@ -457,7 +457,7 @@ async function downloadSinglePayslip(w, monthNum, year, mp) {
   doc.save(`Payslip_${w.name.replace(/\s+/g, '_')}_${mName}_${year}.pdf`);
 }
 
-const WORKER_REPORT_COLS = ['#', 'Worker', 'ID', 'Department', 'Type', 'Site (most freq.)', 'Experience', 'Present', 'Late', 'Absent', 'No Work', 'ML', 'Annual', 'Emer.', 'Work', 'Casual', 'Unpaid', 'Unspec.', 'Avg %'];
+const WORKER_REPORT_COLS = ['#', 'Worker', 'ID', 'Department', 'Type', 'Site (most freq.)', 'Service', 'Present', 'Late', 'Absent', 'No Work', 'ML', 'Annual', 'Emer.', 'Work', 'Casual', 'Unpaid', 'Unspec.', 'Avg %'];
 
 function downloadWorkersReport(fmt, sortedRows, period, year, filterLabel) {
   const tag = filterLabel === 'All' ? 'All' : filterLabel === 'Workers' ? 'Workers' : 'ExtWorkers';
@@ -650,6 +650,7 @@ export default function Admin({ me, onSignOut }) {
     let va, vb;
     switch (sortKey) {
       case 'name': va = a.name.toLowerCase(); vb = b.name.toLowerCase(); break;
+      case 'service':
       case 'experience':
       case 'doj': {
         const getExpVal = (w) => {
@@ -932,7 +933,7 @@ export default function Admin({ me, onSignOut }) {
                     <th className="num th-col-id" style={{ width: 44, textAlign: 'center' }}>#</th>
                     <SortTh colKey="name" label="Worker" className="th-col-worker" />
                     <th className="th-col-site">Site (most freq.)</th>
-                    <SortTh colKey="experience" label="Experience" className="th-col-exp" style={{ textAlign: 'center' }} />
+                    <SortTh colKey="service" label="Service" className="th-col-exp" style={{ textAlign: 'center' }} />
                     <SortTh colKey="presentDays" label="Present" className="num th-col-present" />
                     <SortTh colKey="lateDays" label="Late" className="num th-col-late" />
                     <SortTh colKey="absentDays" label="Absent" className="num th-col-absent" />
@@ -1091,7 +1092,7 @@ export default function Admin({ me, onSignOut }) {
                       <th className="th-col-type">Type</th>
                       <th className="th-col-site">Site (most freq.)</th>
                       <th className="th-col-desig">Designation</th>
-                      <th className="th-col-exp">Experience</th>
+                      <th className="th-col-exp">Service</th>
                       <th className="num th-col-present">Present</th>
                       <th className="num th-col-hours">Duty Hrs</th>
                       <th className="num th-col-hours">OT Hrs</th>
@@ -1641,8 +1642,10 @@ export default function Admin({ me, onSignOut }) {
                       <th className="th-col-worker">Department</th>
                       <th className="th-col-type">Type</th>
                       <th className="th-col-desig">Designation</th>
-                      <th className="th-col-doj">DOJ</th>
-                      <th className="th-col-exp">Experience</th>
+                      <th className="th-col-doj">Date of Joining</th>
+                      <th className="th-col-dob">DOB</th>
+                      <th className="th-col-age">Age</th>
+                      <th className="th-col-exp">Service</th>
                       <th className="num th-col-wage">Basic</th>
                       <th className="num th-col-wage">Allowance</th>
                       <th className="num th-col-hours">Duty Rate/hr</th>
@@ -1667,7 +1670,15 @@ export default function Admin({ me, onSignOut }) {
                           </span>
                         </td>
                         <td className="th-col-desig"><span className="ad-worker-desig">{w.designation || '–'}</span></td>
-                        <td className="th-col-doj">{w.doj ? new Date(w.doj + 'T00:00:00').toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) : '–'}</td>
+                        <td className="th-col-doj" style={{ whiteSpace: 'nowrap' }}>
+                          {w.doj ? new Date(w.doj + 'T00:00:00').toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) : '–'}
+                        </td>
+                        <td className="th-col-dob" style={{ whiteSpace: 'nowrap' }}>
+                          {w.dob ? new Date(w.dob + 'T00:00:00').toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) : '–'}
+                        </td>
+                        <td className="th-col-age" style={{ textAlign: 'center', whiteSpace: 'nowrap' }}>
+                          {w.dob ? <span className="age-pill">{calcAge(w.dob)}</span> : <span className="exp-dash">—</span>}
+                        </td>
                         <td className="th-col-exp" style={{ whiteSpace: 'nowrap' }}>
                           {w.worker_type === 'contract' || w.department === 'Ext. Manpower' || !w.doj ? (
                             <span className="exp-dash">—</span>
@@ -2123,6 +2134,7 @@ function EditWorkerModal({ worker, onClose, onSaved }) {
     otRate: worker.ot_rate || 0,
     dutyRateHr: worker.duty_rate_hr || 0,
     doj: worker.doj || '',
+    dob: worker.dob || '',
     rovMonthly: worker.rov_monthly || 0,
     transportMonthly: worker.transport_monthly || 0,
     otherExpenseHr: worker.other_expense_hr || 0,
@@ -2179,6 +2191,10 @@ function EditWorkerModal({ worker, onClose, onSaved }) {
               <label>Date of Joining</label>
               <input className="input" type="date" value={form.doj} onChange={e => set('doj', e.target.value)} />
             </div>
+            <div className="field">
+              <label>Date of Birth (DOB)</label>
+              <input className="input" type="date" value={form.dob} onChange={e => set('dob', e.target.value)} />
+            </div>
             {!isContract && (
               <>
                 <div className="field">
@@ -2234,7 +2250,7 @@ function AddWorkerModal({ onClose, onSaved }) {
   const [form, setForm] = useState({
     name: '', department: '', designation: '',
     workerType: 'company', basicSalary: '', allowance: '',
-    otRate: '', dutyRateHr: '', doj: '',
+    otRate: '', dutyRateHr: '', doj: '', dob: '',
     rovMonthly: '', transportMonthly: '', otherExpenseHr: '', additionalAllowance: '',
   });
   const [error, setError] = useState('');
@@ -2256,6 +2272,7 @@ function AddWorkerModal({ onClose, onSaved }) {
         otRate: Number(form.otRate) || 0,
         dutyRateHr: Number(form.dutyRateHr) || 0,
         doj: form.doj || null,
+        dob: form.dob || null,
         rovMonthly: Number(form.rovMonthly) || 0,
         transportMonthly: Number(form.transportMonthly) || 0,
         otherExpenseHr: Number(form.otherExpenseHr) || 0,
@@ -2298,6 +2315,10 @@ function AddWorkerModal({ onClose, onSaved }) {
             <div className="field">
               <label>Date of Joining</label>
               <input className="input" type="date" value={form.doj} onChange={e => set('doj', e.target.value)} />
+            </div>
+            <div className="field">
+              <label>Date of Birth (DOB)</label>
+              <input className="input" type="date" value={form.dob} onChange={e => set('dob', e.target.value)} />
             </div>
             {!isContract && (
               <>

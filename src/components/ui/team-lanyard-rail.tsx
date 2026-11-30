@@ -449,7 +449,7 @@ const BadgeFaces = React.memo(function BadgeFaces({ item, tone }: { item: Lanyar
             </span>
           </div>
 
-          {/* Credentials Info Grid: DOJ & Years of Experience */}
+          {/* Credentials Info Grid: DOJ & Service */}
           <div className="mt-[0.35em] w-full grid grid-cols-2 gap-[0.3em] rounded bg-white/[0.07] p-[0.35em] border border-white/15 text-center">
             <div>
               <span className="block text-[0.52em] uppercase tracking-wider text-slate-300 font-bold">DOJ</span>
@@ -458,7 +458,7 @@ const BadgeFaces = React.memo(function BadgeFaces({ item, tone }: { item: Lanyar
               </span>
             </div>
             <div>
-              <span className="block text-[0.52em] uppercase tracking-wider text-slate-300 font-bold">Experience</span>
+              <span className="block text-[0.52em] uppercase tracking-wider text-slate-300 font-bold">Service</span>
               <span className="block text-[0.72em] font-black text-sky-300 truncate">
                 {item.experience || '—'}
               </span>

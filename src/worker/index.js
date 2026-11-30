@@ -132,25 +132,44 @@ async function checkAndSeed(sb) {
   }
 }
 
+const DEFAULT_DOBS = {
+  W001: '1992-04-10',
+  W002: '1994-07-15',
+  W003: '1988-12-05',
+  W004: '1985-09-22',
+  W005: '1990-03-14',
+  W006: '1987-11-08',
+  W007: '1996-02-20',
+  W008: '1993-08-12',
+  W009: '1995-10-25',
+  W010: '1989-06-18',
+  W011: '1997-01-30',
+  W012: '1991-09-04',
+  W013: '1994-12-19',
+  W014: '1998-05-07',
+  W015: '1996-09-14',
+  W016: '1990-11-23',
+};
+
 async function seed(sb) {
   const now = new Date().toISOString();
   const WORKERS = [
-    { id: 'W001', name: 'Shahed Ahmed Siraj',          department: 'Ext. Manpower', type: 'contract', basic: 0, allowance: 0, otRate: 8.5,  dutyRateHr: 8.5,  designation: null, rovMonth: 550, transportMonth: 300, otherExpHr: 3.66 },
-    { id: 'W002', name: 'Ahmad Habib',                  department: 'Ext. Manpower', type: 'contract', basic: 0, allowance: 0, otRate: 8.5,  dutyRateHr: 8.5,  designation: null, rovMonth: 550, transportMonth: 300, otherExpHr: 3.66 },
-    { id: 'W003', name: 'Nascon Buse',                  department: 'Ext. Manpower', type: 'contract', basic: 0, allowance: 0, otRate: 15,   dutyRateHr: 15,   designation: null, rovMonth: 550, transportMonth: 300, otherExpHr: 3.66 },
-    { id: 'W004', name: 'Usaman Transport',             department: 'Ext. Manpower', type: 'contract', basic: 0, allowance: 0, otRate: 10,   dutyRateHr: 10,   designation: null, rovMonth: 550, transportMonth: 300, otherExpHr: 3.66 },
-    { id: 'W005', name: 'Sulthan Abdul Kadar',          department: 'Electrical',    type: 'company',  basic: 1500, allowance: 2000, otRate: 0, dutyRateHr: 0, designation: 'Electrical Engineer', doj: '2023-05-01', rovMonth: 1050, transportMonth: 300, otherExpHr: 5.82 },
-    { id: 'W006', name: 'Alli Radha',                   department: 'General',       type: 'company',  basic: 1300, allowance: 700,  otRate: 0, dutyRateHr: 0, designation: 'Oner', doj: '2022-01-27', rovMonth: 1050, transportMonth: 300, otherExpHr: 5.82 },
-    { id: 'W007', name: 'Prabakaran Selvarasu',         department: 'Electrical',    type: 'company',  basic: 600,  allowance: 300,  otRate: 0, dutyRateHr: 0, designation: 'Electrician Assistant', doj: '2023-06-16', rovMonth: 1050, transportMonth: 300, otherExpHr: 5.82 },
-    { id: 'W008', name: 'Ganagasabai Subramanian',      department: 'Plumbing',      type: 'company',  basic: 800,  allowance: 400,  otRate: 0, dutyRateHr: 0, designation: 'Plumber', doj: '2023-06-16', rovMonth: 1050, transportMonth: 300, otherExpHr: 5.82 },
-    { id: 'W009', name: 'Aravindran Rajendran',         department: 'Electrical',    type: 'company',  basic: 1000, allowance: 500,  otRate: 0, dutyRateHr: 0, designation: 'Electrician Assistant', doj: '2023-03-28', rovMonth: 1050, transportMonth: 300, otherExpHr: 5.82 },
-    { id: 'W010', name: 'Arulazhagan Goplakrishnan',    department: 'Masonry',       type: 'company',  basic: 1000, allowance: 600,  otRate: 0, dutyRateHr: 0, designation: 'Brick Layer', doj: '2022-05-14', rovMonth: 1050, transportMonth: 300, otherExpHr: 5.82 },
-    { id: 'W011', name: 'Rajiv Nallathampi',            department: 'Admin',         type: 'company',  basic: 600,  allowance: 300,  otRate: 0, dutyRateHr: 0, designation: 'Data Entry Clerk', doj: '2022-05-14', rovMonth: 1050, transportMonth: 300, otherExpHr: 5.82 },
-    { id: 'W012', name: 'Krishna Samy',                 department: 'HVAC',          type: 'company',  basic: 1300, allowance: 500,  otRate: 0, dutyRateHr: 0, designation: 'A/C Mechanic', doj: '2022-05-14', rovMonth: 1050, transportMonth: 300, otherExpHr: 5.82 },
-    { id: 'W013', name: 'Krishnarasu Kaliyaperumal',    department: 'Mechanical',    type: 'company',  basic: 900,  allowance: 300,  otRate: 0, dutyRateHr: 0, designation: 'Mechanic Assistant', doj: '2023-04-17', rovMonth: 1050, transportMonth: 300, otherExpHr: 5.82 },
-    { id: 'W014', name: 'Moorthy Krishnamoorthy',       department: 'General',       type: 'company',  basic: 600,  allowance: 300,  otRate: 0, dutyRateHr: 0, designation: null, rovMonth: 1050, transportMonth: 300, otherExpHr: 5.82 },
-    { id: 'W015', name: 'Muppudathi Periyasamy',        department: 'Tiling',        type: 'company',  basic: 800,  allowance: 500,  otRate: 0, dutyRateHr: 0, designation: 'Tile Layer Assistant', doj: '2023-12-03', rovMonth: 1050, transportMonth: 300, otherExpHr: 5.82 },
-    { id: 'W016', name: 'Michael Kumarimannan',         department: 'Masonry',       type: 'company',  basic: 900,  allowance: 300,  otRate: 0, dutyRateHr: 0, designation: 'Brick Layer', doj: '2022-05-21', rovMonth: 1050, transportMonth: 300, otherExpHr: 5.82 },
+    { id: 'W001', name: 'Shahed Ahmed Siraj',          department: 'Ext. Manpower', type: 'contract', basic: 0, allowance: 0, otRate: 8.5,  dutyRateHr: 8.5,  designation: null, dob: '1992-04-10', rovMonth: 550, transportMonth: 300, otherExpHr: 3.66 },
+    { id: 'W002', name: 'Ahmad Habib',                  department: 'Ext. Manpower', type: 'contract', basic: 0, allowance: 0, otRate: 8.5,  dutyRateHr: 8.5,  designation: null, dob: '1994-07-15', rovMonth: 550, transportMonth: 300, otherExpHr: 3.66 },
+    { id: 'W003', name: 'Nascon Buse',                  department: 'Ext. Manpower', type: 'contract', basic: 0, allowance: 0, otRate: 15,   dutyRateHr: 15,   designation: null, dob: '1988-12-05', rovMonth: 550, transportMonth: 300, otherExpHr: 3.66 },
+    { id: 'W004', name: 'Usaman Transport',             department: 'Ext. Manpower', type: 'contract', basic: 0, allowance: 0, otRate: 10,   dutyRateHr: 10,   designation: null, dob: '1985-09-22', rovMonth: 550, transportMonth: 300, otherExpHr: 3.66 },
+    { id: 'W005', name: 'Sulthan Abdul Kadar',          department: 'Electrical',    type: 'company',  basic: 1500, allowance: 2000, otRate: 0, dutyRateHr: 0, designation: 'Electrical Engineer', doj: '2023-05-01', dob: '1990-03-14', rovMonth: 1050, transportMonth: 300, otherExpHr: 5.82 },
+    { id: 'W006', name: 'Alli Radha',                   department: 'General',       type: 'company',  basic: 1300, allowance: 700,  otRate: 0, dutyRateHr: 0, designation: 'Oner', doj: '2022-01-27', dob: '1987-11-08', rovMonth: 1050, transportMonth: 300, otherExpHr: 5.82 },
+    { id: 'W007', name: 'Prabakaran Selvarasu',         department: 'Electrical',    type: 'company',  basic: 600,  allowance: 300,  otRate: 0, dutyRateHr: 0, designation: 'Electrician Assistant', doj: '2023-06-16', dob: '1996-02-20', rovMonth: 1050, transportMonth: 300, otherExpHr: 5.82 },
+    { id: 'W008', name: 'Ganagasabai Subramanian',      department: 'Plumbing',      type: 'company',  basic: 800,  allowance: 400,  otRate: 0, dutyRateHr: 0, designation: 'Plumber', doj: '2023-06-16', dob: '1993-08-12', rovMonth: 1050, transportMonth: 300, otherExpHr: 5.82 },
+    { id: 'W009', name: 'Aravindran Rajendran',         department: 'Electrical',    type: 'company',  basic: 1000, allowance: 500,  otRate: 0, dutyRateHr: 0, designation: 'Electrician Assistant', doj: '2023-03-28', dob: '1995-10-25', rovMonth: 1050, transportMonth: 300, otherExpHr: 5.82 },
+    { id: 'W010', name: 'Arulazhagan Goplakrishnan',    department: 'Masonry',       type: 'company',  basic: 1000, allowance: 600,  otRate: 0, dutyRateHr: 0, designation: 'Brick Layer', doj: '2022-05-14', dob: '1989-06-18', rovMonth: 1050, transportMonth: 300, otherExpHr: 5.82 },
+    { id: 'W011', name: 'Rajiv Nallathampi',            department: 'Admin',         type: 'company',  basic: 600,  allowance: 300,  otRate: 0, dutyRateHr: 0, designation: 'Data Entry Clerk', doj: '2022-05-14', dob: '1997-01-30', rovMonth: 1050, transportMonth: 300, otherExpHr: 5.82 },
+    { id: 'W012', name: 'Krishna Samy',                 department: 'HVAC',          type: 'company',  basic: 1300, allowance: 500,  otRate: 0, dutyRateHr: 0, designation: 'A/C Mechanic', doj: '2022-05-14', dob: '1991-09-04', rovMonth: 1050, transportMonth: 300, otherExpHr: 5.82 },
+    { id: 'W013', name: 'Krishnarasu Kaliyaperumal',    department: 'Mechanical',    type: 'company',  basic: 900,  allowance: 300,  otRate: 0, dutyRateHr: 0, designation: 'Mechanic Assistant', doj: '2023-04-17', dob: '1994-12-19', rovMonth: 1050, transportMonth: 300, otherExpHr: 5.82 },
+    { id: 'W014', name: 'Moorthy Krishnamoorthy',       department: 'General',       type: 'company',  basic: 600,  allowance: 300,  otRate: 0, dutyRateHr: 0, designation: null, dob: '1998-05-07', rovMonth: 1050, transportMonth: 300, otherExpHr: 5.82 },
+    { id: 'W015', name: 'Muppudathi Periyasamy',        department: 'Tiling',        type: 'company',  basic: 800,  allowance: 500,  otRate: 0, dutyRateHr: 0, designation: 'Tile Layer Assistant', doj: '2023-12-03', dob: '1996-09-14', rovMonth: 1050, transportMonth: 300, otherExpHr: 5.82 },
+    { id: 'W016', name: 'Michael Kumarimannan',         department: 'Masonry',       type: 'company',  basic: 900,  allowance: 300,  otRate: 0, dutyRateHr: 0, designation: 'Brick Layer', doj: '2022-05-21', dob: '1990-11-23', rovMonth: 1050, transportMonth: 300, otherExpHr: 5.82 },
   ];
 
   await sb.from('attendance').delete().neq('worker_id', '');
@@ -180,6 +199,7 @@ async function seed(sb) {
         ot_rate: w.otRate,
         designation: w.designation || null,
         doj: w.doj || null,
+        dob: w.dob || null,
         rov_monthly: w.rovMonth || 0,
         transport_monthly: w.transportMonth || 0,
         other_expense_hr: w.otherExpHr || 0,
@@ -504,6 +524,7 @@ app.get('/api/workers', async (c) => {
       w.worker_type = ex.worker_type || 'company';
       w.duty_rate_hr = ex.duty_rate_hr || 0;
       if (!w.doj && ex.doj) w.doj = ex.doj;
+      w.dob = ex.dob || DEFAULT_DOBS[w.id] || null;
       if (!w.designation && ex.designation) w.designation = ex.designation;
       if (!w.basic_salary && ex.basic_salary) w.basic_salary = ex.basic_salary;
       if (!w.allowance && ex.allowance) w.allowance = ex.allowance;
@@ -513,7 +534,11 @@ app.get('/api/workers', async (c) => {
       if (ex.other_expense_hr) w.other_expense_hr = ex.other_expense_hr;
       if (ex.additional_allowance) w.additional_allowance = ex.additional_allowance;
     }
-    else { w.worker_type = 'company'; w.duty_rate_hr = 0; }
+    else {
+      w.worker_type = 'company';
+      w.duty_rate_hr = 0;
+      w.dob = DEFAULT_DOBS[w.id] || null;
+    }
   }
 
   return c.json({ workers: data });
@@ -580,13 +605,14 @@ app.post('/api/workers', async (c) => {
     worker_type: workerType, duty_rate_hr: dutyRateHr,
     basic_salary: basicSalary, allowance: allowanceAmt, ot_rate: otRateVal, designation,
     doj: body.doj || null,
+    dob: body.dob || null,
     rov_monthly: Math.max(0, Number(body.rovMonthly) || 0),
     transport_monthly: Math.max(0, Number(body.transportMonthly) || 0),
     other_expense_hr: Math.max(0, Number(body.otherExpenseHr) || 0),
     additional_allowance: Math.max(0, Number(body.additionalAllowance) || 0),
   }) });
 
-  return c.json({ ok: true, worker: { id: workerId, name, department, email: email || null, phone: phone || null, daily_rate: dailyRate, basic_salary: basicSalary, allowance: allowanceAmt, ot_rate: otRateVal, designation, worker_type: workerType, duty_rate_hr: dutyRateHr } });
+  return c.json({ ok: true, worker: { id: workerId, name, department, email: email || null, phone: phone || null, daily_rate: dailyRate, basic_salary: basicSalary, allowance: allowanceAmt, ot_rate: otRateVal, designation, worker_type: workerType, duty_rate_hr: dutyRateHr, doj: body.doj || null, dob: body.dob || null } });
 });
 
 app.patch('/api/workers/:id', async (c) => {
@@ -613,7 +639,7 @@ app.patch('/api/workers/:id', async (c) => {
   if ('otRate' in body) updates.ot_rate = Math.max(0, Number(body.otRate) || 0);
   if ('designation' in body) updates.designation = (body.designation || '').trim() || null;
 
-  const hasExtraFields = ['photo', 'workerType', 'dutyRateHr', 'basicSalary', 'allowance', 'otRate', 'designation', 'doj', 'rovMonthly', 'transportMonthly', 'otherExpenseHr', 'additionalAllowance'].some(k => k in body);
+  const hasExtraFields = ['photo', 'workerType', 'dutyRateHr', 'basicSalary', 'allowance', 'otRate', 'designation', 'doj', 'dob', 'rovMonthly', 'transportMonthly', 'otherExpenseHr', 'additionalAllowance'].some(k => k in body);
   if (Object.keys(updates).length === 0 && !hasExtraFields) return c.json({ error: 'No valid fields to update' }, 400);
 
   let data = null;
@@ -651,6 +677,7 @@ app.patch('/api/workers/:id', async (c) => {
     if ('otRate' in body) extra.ot_rate = Math.max(0, Number(body.otRate) || 0);
     if ('designation' in body) extra.designation = (body.designation || '').trim() || null;
     if ('doj' in body) extra.doj = body.doj || null;
+    if ('dob' in body) extra.dob = body.dob || null;
     if ('rovMonthly' in body) extra.rov_monthly = Math.max(0, Number(body.rovMonthly) || 0);
     if ('transportMonthly' in body) extra.transport_monthly = Math.max(0, Number(body.transportMonthly) || 0);
     if ('otherExpenseHr' in body) extra.other_expense_hr = Math.max(0, Number(body.otherExpenseHr) || 0);
@@ -1327,6 +1354,7 @@ app.get('/api/public/worker/:id', async (c) => {
       worker_type: worker.worker_type,
       doj: worker.doj || null,
       experience,
+      service: experience,
       photo: worker.photo || null,
       active: worker.active !== false,
       // Contact communication channels
@@ -1603,9 +1631,11 @@ app.get('/api/admin/overview', async (c) => {
         primarySite = `${sName} (${sDays}d)`;
       }
     }
+    const dob = extra.dob || DEFAULT_DOBS[r.id] || null;
     return {
       ...r,
       ...extra,
+      dob,
       primarySite,
       totalDutyHours: Math.round((wages.totalDutyHours || 0) * 100) / 100,
       totalOvertimeHours: Math.round((wages.totalOvertimeHours || 0) * 100) / 100,

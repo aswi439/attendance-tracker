@@ -293,7 +293,7 @@ export default function WorkerPublicVerify() {
               </div>
 
               <div className="v-detail-card">
-                <span className="vd-label">Years of Experience</span>
+                <span className="vd-label">Service</span>
                 <span className="vd-val highlight-val">{worker.experience || '—'}</span>
               </div>
 

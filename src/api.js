@@ -66,6 +66,19 @@ export function fmtDate(iso) {
   });
 }
 
+export function calcAge(dob) {
+  if (!dob) return '—';
+  const birth = new Date(dob.includes('T') ? dob : dob + 'T00:00:00');
+  if (isNaN(birth.getTime())) return '—';
+  const today = new Date();
+  let age = today.getFullYear() - birth.getFullYear();
+  const m = today.getMonth() - birth.getMonth();
+  if (m < 0 || (m === 0 && today.getDate() < birth.getDate())) {
+    age--;
+  }
+  return age >= 0 ? `${age} yrs` : '—';
+}
+
 export function formatExperience(doj, workerType, dept) {
   if (!doj) return '—';
   const type = workerType || '';
@@ -92,3 +105,5 @@ export function formatExperience(doj, workerType, dept) {
   if (months === 0) return `${years} yr${years === 1 ? '' : 's'}`;
   return `${years} yr${years === 1 ? '' : 's'} ${months} mo${months === 1 ? '' : 's'}`;
 }
+
+export const formatService = formatExperience;
