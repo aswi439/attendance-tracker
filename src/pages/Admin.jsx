@@ -783,7 +783,7 @@ export default function Admin({ me, onSignOut }) {
       {activeTab === 'dashboard' && <>
       {/* Welcome section */}
       <div className="ad-welcome">
-        <h1 className="ad-greeting">{greeting}, <span className="gradient-text">Admin</span></h1>
+        <h1 className="ad-greeting">{greeting}, <span className="ad-user-highlight">Admin</span></h1>
         <p className="ad-period">Viewing {monthName(month) || 'Full year'} {year}</p>
       </div>
 
@@ -908,8 +908,8 @@ export default function Admin({ me, onSignOut }) {
                 <tbody>
                   {sorted.map((r, idx) => (
                     <tr key={r.id}>
-                      <td className="num">{idx + 1}</td>
-                      <td><div className="name">{r.name}</div><div className="dep">{r.department} · {r.id}</div></td>
+                      <td className="num th-col-id">{idx + 1}</td>
+                      <td className="th-col-worker"><div className="name">{r.name}</div><div className="dep">{r.department} · {r.id}</div></td>
                       <td className="th-col-site">{r.primarySite ? <span className="site-pill">{r.primarySite}</span> : <span className="exp-dash">—</span>}</td>
                       <td className="th-col-exp" style={{ textAlign: 'center', whiteSpace: 'nowrap' }}>
                         {r.worker_type === 'contract' || r.department === 'Ext. Manpower' || !r.doj ? (
@@ -918,12 +918,12 @@ export default function Admin({ me, onSignOut }) {
                           <span className="exp-pill">{formatExperience(r.doj, r.worker_type, r.department)}</span>
                         )}
                       </td>
-                      <td className="num">{r.presentDays}</td>
-                      <td className="num" style={{ color: r.lateDays ? '#F59E0B' : 'inherit' }}>{r.lateDays || '–'}</td>
-                      <td className="num">{r.absentDays}</td>
-                      <td className="num" style={{ color: r.noWorkDays ? '#64748B' : 'inherit' }}>{r.noWorkDays || '–'}</td>
-                      {LEAVE_COLS.map(([k]) => <td key={k} className="num" style={{ color: r[k] ? '#f0a54c' : 'inherit' }}>{r[k] || '–'}</td>)}
-                      <td className="num">{r.pct != null && <span className={`pct ${r.pct < 80 ? 'low' : ''}`}>{r.pct}%</span>}</td>
+                      <td className="num th-col-present">{r.presentDays}</td>
+                      <td className="num th-col-late" style={{ color: r.lateDays ? '#F59E0B' : 'inherit' }}>{r.lateDays || '–'}</td>
+                      <td className="num th-col-absent">{r.absentDays}</td>
+                      <td className="num th-col-nowork" style={{ color: r.noWorkDays ? '#64748B' : 'inherit' }}>{r.noWorkDays || '–'}</td>
+                      {LEAVE_COLS.map(([k]) => <td key={k} className={`num th-col-${k}`} style={{ color: r[k] ? '#f0a54c' : 'inherit' }}>{r[k] || '–'}</td>)}
+                      <td className="num th-col-avg">{r.pct != null && <span className={`pct ${r.pct < 80 ? 'low' : ''}`}>{r.pct}%</span>}</td>
                       <td><Link className="rowlink" to={`/admin/worker/${r.id}`}>Track record →</Link></td>
                     </tr>
                   ))}
@@ -1082,11 +1082,15 @@ export default function Admin({ me, onSignOut }) {
                       const otPayHr = r.totalOvertimeHours > 0 ? ((r.totalOvertimeWage || 0) / r.totalOvertimeHours) : Number(r.ot_rate || 0);
                       return (
                         <tr key={r.id}>
-                          <td className="num">{idx + 1}</td>
-                          <td><div className="name">{r.name}</div><div className="dep">{r.department} · {r.id}</div></td>
-                          <td>{r.worker_type === 'contract' ? 'Contract' : 'Company'}</td>
+                          <td className="num th-col-id">{idx + 1}</td>
+                          <td className="th-col-worker"><div className="name">{r.name}</div><div className="dep">{r.department} · {r.id}</div></td>
+                          <td className="th-col-type">
+                            <span className={`worker-type-badge ${r.worker_type === 'contract' ? 'contract' : 'company'}`}>
+                              {r.worker_type === 'contract' ? 'Contract' : 'Company'}
+                            </span>
+                          </td>
                           <td className="th-col-site">{r.primarySite ? <span className="site-pill">{r.primarySite}</span> : <span className="exp-dash">—</span>}</td>
-                          <td>{r.designation || '–'}</td>
+                          <td className="th-col-desig">{r.designation || '–'}</td>
                           <td className="th-col-exp" style={{ whiteSpace: 'nowrap' }}>
                             {r.worker_type === 'contract' || r.department === 'Ext. Manpower' || !r.doj ? (
                               <span className="exp-dash">—</span>
@@ -1094,19 +1098,19 @@ export default function Admin({ me, onSignOut }) {
                               <span className="exp-pill">{formatExperience(r.doj, r.worker_type, r.department)}</span>
                             )}
                           </td>
-                          <td className="num">{r.presentDays}</td>
-                          <td className="num">{r.totalDutyHours ? r.totalDutyHours.toFixed(1) : '–'}</td>
-                          <td className="num">{r.totalOvertimeHours ? r.totalOvertimeHours.toFixed(1) : '–'}</td>
-                          <td className="num">{dutyPayHr ? dutyPayHr.toFixed(2) : '–'}</td>
-                          <td className="num">{otPayHr ? otPayHr.toFixed(2) : '–'}</td>
-                          <td className="num">{r.totalDailyWage ? r.totalDailyWage.toLocaleString() : '–'}</td>
-                          <td className="num">{r.totalOvertimeWage ? r.totalOvertimeWage.toLocaleString() : '–'}</td>
-                          <td className="num"><strong>{r.totalWage ? r.totalWage.toLocaleString() : '–'}</strong></td>
-                          <td className="num">{rov ? rov.toLocaleString() : '–'}</td>
-                          <td className="num">{trans ? trans.toLocaleString() : '–'}</td>
-                          <td className="num">{otherExp ? otherExp.toLocaleString() : '–'}</td>
-                          <td className="num">{addlAllow ? addlAllow.toLocaleString() : '–'}</td>
-                          <td className="num"><strong>{totalCost ? totalCost.toLocaleString() : '–'}</strong></td>
+                          <td className="num th-col-present">{r.presentDays}</td>
+                          <td className="num th-col-hours">{r.totalDutyHours ? r.totalDutyHours.toFixed(1) : '–'}</td>
+                          <td className="num th-col-hours">{r.totalOvertimeHours ? r.totalOvertimeHours.toFixed(1) : '–'}</td>
+                          <td className="num th-col-rate">{dutyPayHr ? dutyPayHr.toFixed(2) : '–'}</td>
+                          <td className="num th-col-rate">{otPayHr ? otPayHr.toFixed(2) : '–'}</td>
+                          <td className="num th-col-wage">{r.totalDailyWage ? r.totalDailyWage.toLocaleString() : '–'}</td>
+                          <td className="num th-col-wage">{r.totalOvertimeWage ? r.totalOvertimeWage.toLocaleString() : '–'}</td>
+                          <td className="num th-col-wage-total"><strong>{r.totalWage ? r.totalWage.toLocaleString() : '–'}</strong></td>
+                          <td className="num th-col-overhead">{rov ? rov.toLocaleString() : '–'}</td>
+                          <td className="num th-col-overhead">{trans ? trans.toLocaleString() : '–'}</td>
+                          <td className="num th-col-overhead">{otherExp ? otherExp.toLocaleString() : '–'}</td>
+                          <td className="num th-col-overhead">{addlAllow ? addlAllow.toLocaleString() : '–'}</td>
+                          <td className="num th-col-cost-total"><strong>{totalCost ? totalCost.toLocaleString() : '–'}</strong></td>
                         </tr>
                       );
                     })}
@@ -1117,6 +1121,7 @@ export default function Admin({ me, onSignOut }) {
                         <td className="th-col-id"></td>
                         <td className="th-col-worker">Total ({eRows.length} workers)</td>
                         <td className="th-col-type"></td>
+                        <td className="th-col-site"></td>
                         <td className="th-col-desig"></td>
                         <td className="th-col-exp"></td>
                         <td className="num th-col-present">{eRows.reduce((s, r) => s + (r.presentDays || 0), 0)}</td>
@@ -1454,35 +1459,35 @@ export default function Admin({ me, onSignOut }) {
 
                           return (
                             <tr key={w.id || idx}>
-                              <td className="num">{idx + 1}</td>
-                              <td>
+                              <td className="num th-col-id">{idx + 1}</td>
+                              <td className="th-col-worker">
                                 <div className="name">{w.name}</div>
                                 <div className="dep">{w.department || '–'} · {w.id}</div>
                               </td>
-                              <td>{w.designation || '–'}</td>
-                              <td>
+                              <td className="th-col-desig">{w.designation || '–'}</td>
+                              <td className="th-col-type">
                                 <span className={`worker-type-badge ${isContract ? 'contract' : 'company'}`}>
                                   {isContract ? 'Contract' : 'Company'}
                                 </span>
                               </td>
-                              <td className="num">{(w.totalDutyHours || 0).toFixed(1)}</td>
-                              <td className="num">
+                              <td className="num th-col-hours">{(w.totalDutyHours || 0).toFixed(1)}</td>
+                              <td className="num th-col-hours">
                                 {(w.totalOvertimeHours || 0) > 0 ? (
-                                  <span style={{ color: '#F59E0B', fontWeight: 600 }}>{(w.totalOvertimeHours).toFixed(1)}</span>
+                                  <span style={{ color: '#F59E0B' }}>{(w.totalOvertimeHours).toFixed(1)}</span>
                                 ) : (
                                   '–'
                                 )}
                               </td>
-                              <td className="num">{Math.round(basePay).toLocaleString()}</td>
-                              <td className="num">
+                              <td className="num th-col-wage">{Math.round(basePay).toLocaleString()}</td>
+                              <td className="num th-col-wage">
                                 {Math.round(otPay) > 0 ? (
                                   <span style={{ color: '#F59E0B' }}>{Math.round(otPay).toLocaleString()}</span>
                                 ) : (
                                   '–'
                                 )}
                               </td>
-                              <td className="num">
-                                <strong>AED {totalPay.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</strong>
+                              <td className="num th-col-wage-total">
+                                <strong style={{ whiteSpace: 'nowrap' }}>AED {totalPay.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</strong>
                               </td>
                               <td style={{ textAlign: 'center' }}>
                                 <button
@@ -1615,17 +1620,17 @@ export default function Admin({ me, onSignOut }) {
                   <tbody>
                     {(data.rows || []).map((w, idx) => (
                       <tr key={w.id}>
-                        <td className="num">{idx + 1}</td>
-                        <td><strong className="ad-worker-name">{w.name}</strong></td>
-                        <td><span className="ad-worker-id">{w.id}</span></td>
-                        <td><span className="ad-worker-dept">{w.department}</span></td>
-                        <td>
+                        <td className="num th-col-id">{idx + 1}</td>
+                        <td className="th-col-name"><strong className="ad-worker-name">{w.name}</strong></td>
+                        <td className="th-col-id"><span className="ad-worker-id">{w.id}</span></td>
+                        <td className="th-col-worker"><span className="ad-worker-dept">{w.department}</span></td>
+                        <td className="th-col-type">
                           <span className={`worker-type-badge ${w.worker_type === 'contract' ? 'contract' : 'company'}`}>
                             {w.worker_type === 'contract' ? 'Contract' : 'Company'}
                           </span>
                         </td>
-                        <td><span className="ad-worker-desig">{w.designation || '–'}</span></td>
-                        <td>{w.doj ? new Date(w.doj + 'T00:00:00').toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) : '–'}</td>
+                        <td className="th-col-desig"><span className="ad-worker-desig">{w.designation || '–'}</span></td>
+                        <td className="th-col-doj">{w.doj ? new Date(w.doj + 'T00:00:00').toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) : '–'}</td>
                         <td className="th-col-exp" style={{ whiteSpace: 'nowrap' }}>
                           {w.worker_type === 'contract' || w.department === 'Ext. Manpower' || !w.doj ? (
                             <span className="exp-dash">—</span>
@@ -1633,15 +1638,15 @@ export default function Admin({ me, onSignOut }) {
                             <span className="exp-pill">{formatExperience(w.doj, w.worker_type, w.department)}</span>
                           )}
                         </td>
-                        <td className="num">{w.basic_salary || '–'}</td>
-                        <td className="num">{w.allowance || '–'}</td>
-                        <td className="num">{w.duty_rate_hr || '–'}</td>
-                        <td className="num">{w.ot_rate || '–'}</td>
-                        <td className="num">{w.rov_monthly || '–'}</td>
-                        <td className="num">{w.transport_monthly || '–'}</td>
-                        <td className="num">{w.other_expense_hr || '–'}</td>
-                        <td className="num">{w.additional_allowance || '–'}</td>
-                        <td><button className="rowlink" onClick={() => setEditingWorker(w)}>Edit</button></td>
+                        <td className="num th-col-wage">{w.basic_salary || '–'}</td>
+                        <td className="num th-col-wage">{w.allowance || '–'}</td>
+                        <td className="num th-col-hours">{w.duty_rate_hr || '–'}</td>
+                        <td className="num th-col-hours">{w.ot_rate || '–'}</td>
+                        <td className="num th-col-overhead">{w.rov_monthly || '–'}</td>
+                        <td className="num th-col-overhead">{w.transport_monthly || '–'}</td>
+                        <td className="num th-col-overhead">{w.other_expense_hr || '–'}</td>
+                        <td className="num th-col-overhead">{w.additional_allowance || '–'}</td>
+                        <td style={{ textAlign: 'right' }}><button className="rowlink" onClick={() => setEditingWorker(w)}>Edit</button></td>
                       </tr>
                     ))}
                   </tbody>

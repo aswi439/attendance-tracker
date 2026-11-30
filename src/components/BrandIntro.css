@@ -195,27 +195,32 @@
 .bi-docked-pill {
   display: inline-flex;
   align-items: center;
-  gap: 12px;
-  padding: 6px 10px;
-  border-radius: 12px;
-  background: transparent;
-  border: none;
-  box-shadow: none;
+  gap: 10px;
+  height: 42px;
+  padding: 0 16px 0 10px;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.7);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  box-shadow: 0 8px 24px -6px rgba(0, 0, 0, 0.5), inset 0 1px 1px rgba(255, 255, 255, 0.25);
   cursor: pointer;
   transition: all 0.22s cubic-bezier(0.16, 1, 0.3, 1);
   text-decoration: none;
 }
 
 .bi-docked-pill:hover {
-  background: rgba(255, 255, 255, 0.08);
+  background: rgba(22, 36, 68, 0.85);
+  border-color: rgba(56, 189, 248, 0.5);
+  box-shadow: 0 10px 28px -4px rgba(0, 80, 200, 0.4), inset 0 1px 1.5px rgba(255, 255, 255, 0.35);
   transform: translateY(-1px);
 }
 
 .bi-docked-logo-img {
-  height: 42px;
+  height: 28px;
   width: auto;
   object-fit: contain;
-  filter: drop-shadow(0 2px 10px rgba(0, 0, 0, 0.65)) drop-shadow(0 0 16px rgba(56, 189, 248, 0.35));
+  filter: drop-shadow(0 2px 8px rgba(0, 0, 0, 0.65)) drop-shadow(0 0 12px rgba(56, 189, 248, 0.45));
   display: block;
   opacity: 1;
 }
@@ -223,36 +228,37 @@
 .bi-docked-pill .bi-docked-text {
   display: flex;
   flex-direction: column;
-  line-height: 1.15;
+  line-height: 1.1;
   text-align: left;
 }
 
 .bi-docked-pill .bi-docked-name,
 html[data-theme="light"] .bi-docked-pill .bi-docked-name {
-  font-family: "Cormorant Garamond", var(--font-editorial, "Instrument Serif", Georgia, serif);
-  font-size: 1.35rem;
-  font-weight: 800;
-  letter-spacing: 0.1em;
+  font-family: var(--font-display, 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif) !important;
+  font-size: 1.05rem !important;
+  font-weight: 900 !important;
+  letter-spacing: 0.08em !important;
   color: #FFFFFF !important;
-  text-transform: uppercase;
-  text-shadow: 0 2px 14px rgba(0, 0, 0, 0.95), 0 0 24px rgba(56, 189, 248, 0.45);
+  text-transform: uppercase !important;
+  text-shadow: 0 2px 10px rgba(0, 0, 0, 0.95), 0 0 18px rgba(56, 189, 248, 0.5) !important;
   -webkit-font-smoothing: antialiased;
 }
 
 .bi-docked-pill .bi-docked-sub,
 html[data-theme="light"] .bi-docked-pill .bi-docked-sub {
-  font-family: 'Inter', system-ui, -apple-system, sans-serif;
-  font-size: 0.72rem;
-  font-weight: 700;
+  font-family: var(--font-display, 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif) !important;
+  font-size: 0.62rem !important;
+  font-weight: 750 !important;
   color: #38BDF8 !important;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-  text-shadow: 0 1px 10px rgba(0, 0, 0, 0.9);
-  margin-top: 2px;
+  letter-spacing: 0.12em !important;
+  text-transform: uppercase !important;
+  text-shadow: 0 1px 8px rgba(0, 0, 0, 0.9) !important;
+  margin-top: 1px;
 }
 
 html[data-theme="light"] .bi-docked-pill:hover {
-  background: rgba(255, 255, 255, 0.12);
+  background: rgba(22, 36, 68, 0.88);
+  border-color: #38BDF8;
 }
 
 /* Replay trigger button in top navigation */
@@ -267,8 +273,8 @@ html[data-theme="light"] .bi-docked-pill:hover {
 
 .top-left-bar {
   position: absolute;
-  top: 24px;
-  left: 28px;
+  top: 22px;
+  left: 24px;
   z-index: 50;
   display: inline-flex;
   align-items: center;

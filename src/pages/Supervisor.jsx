@@ -405,7 +405,7 @@ export default function Supervisor({ me, onSignOut }) {
       {/* Welcome + date section */}
       <div className="sv-welcome">
         <div>
-          <h1 className="sv-greeting">{getGreeting()}, <span className="gradient-text">Supervisor</span></h1>
+          <h1 className="sv-greeting">{getGreeting()}, <span className="ad-user-highlight">Supervisor</span></h1>
           <p className="sv-date-label">{new Date(date + 'T00:00:00Z').toLocaleDateString('en-AE', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' })}</p>
         </div>
         <input className="sv-date-pick" type="date" value={date} min={daysAgoStr(14)} max={todayStr()} onChange={(e) => e.target.value && setDate(e.target.value)} />
