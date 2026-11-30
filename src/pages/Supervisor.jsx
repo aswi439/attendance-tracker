@@ -1154,131 +1154,198 @@ function ClockOutModal({ worker, mark, date, shiftConfig, onClose, onSaved }) {
   const dutyHrs = isSpecialOT ? 0 : Math.min(netHrs, 8);
   const otHrs = isSpecialOT ? netHrs : Math.max(0, netHrs - 8);
 
+  const workerInitial = worker.name ? worker.name.trim().charAt(0).toUpperCase() : 'W';
+
   return (
-    <div className="overlay" onClick={onClose}>
+    <div className="overlay sv-modal-overlay" onClick={onClose}>
       <div className="modal sv-time-modal" onClick={(e) => e.stopPropagation()}>
-        <h3>Edit Work Hours & Overtime</h3>
-        <div className="msub">
-          Worker: <strong>{worker.name}</strong> ({worker.department}) · Default shift is 07:00 – 16:00. Extra hours will be logged as Overtime (OT).
+        {/* Shiny top glow line & ambient corner blob */}
+        <div className="sv-modal-shine-top" aria-hidden="true" />
+        <div className="sv-modal-glow-blob" aria-hidden="true" />
+
+        {/* Modal Header */}
+        <div className="sv-tmodal-header">
+          <div className="sv-tmodal-header-left">
+            <div className="sv-tmodal-icon-badge" aria-hidden="true">
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                <circle cx="12" cy="12" r="10" />
+                <polyline points="12 6 12 12 16 14" />
+              </svg>
+            </div>
+            <div>
+              <h3 className="sv-tmodal-title">Edit Work Hours & Overtime</h3>
+              <p className="sv-tmodal-sub">Hours beyond 07:00 – 16:00 automatically count as Overtime.</p>
+            </div>
+          </div>
+          <button className="sv-tmodal-close" onClick={onClose} title="Close (Esc)">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+              <line x1="18" y1="6" x2="6" y2="18" />
+              <line x1="6" y1="6" x2="18" y2="18" />
+            </svg>
+          </button>
         </div>
+
+        {/* Worker Info Card */}
+        <div className="sv-tmodal-worker-card">
+          <div className="sv-tmodal-avatar" aria-hidden="true">{workerInitial}</div>
+          <div className="sv-tmodal-worker-info">
+            <div className="sv-tmodal-worker-name">
+              <span>{worker.name}</span>
+              <span className="sv-tmodal-id-pill">ID: {worker.id}</span>
+            </div>
+            <div className="sv-tmodal-worker-tags">
+              <span className="sv-tmodal-tag dept">{worker.department || 'General'}</span>
+              {worker.designation && <span className="sv-tmodal-tag desig">{worker.designation}</span>}
+              <span className="sv-tmodal-tag shift">Shift: 07:00 – 16:00 (8h)</span>
+            </div>
+          </div>
+        </div>
+
         {error && <div className="error-msg">{error}</div>}
 
         {isSpecialOT && (
-          <div className="sv-special-ot-banner" style={{
-            background: isHolidayOT ? 'rgba(139, 92, 246, 0.15)' : 'rgba(249, 115, 22, 0.15)',
-            border: `1px solid ${isHolidayOT ? 'rgba(139, 92, 246, 0.4)' : 'rgba(249, 115, 22, 0.4)'}`,
-            color: isHolidayOT ? '#C4B5FD' : '#FDBA74',
-            padding: '9px 12px',
-            borderRadius: '10px',
-            fontSize: '0.82rem',
-            marginBottom: '14px',
-            display: 'flex',
-            alignItems: 'center',
-            gap: '8px'
-          }}>
-            <span style={{ fontSize: '1.25rem' }}>{isHolidayOT ? '🎉' : '☀️'}</span>
+          <div className="sv-special-ot-banner">
+            <span className="sv-special-ot-icon">{isHolidayOT ? '🎉' : '☀️'}</span>
             <span>
-              <strong>{isHolidayOT ? 'Holiday Overtime' : 'Sunday Overtime'} Shift:</strong> All net hours count as Overtime (Duty hours = 0).
+              <strong>{isHolidayOT ? 'Holiday Overtime' : 'Sunday Overtime'} Shift:</strong> All net worked hours count as Overtime (Duty = 0h).
             </span>
           </div>
         )}
 
-        <form onSubmit={submit}>
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '14px' }}>
-            <div className="field">
-              <label>IN Time</label>
-              <input
-                className="input"
-                type="time"
-                value={timeIn}
-                onChange={(e) => setTimeIn(e.target.value)}
-                required
-              />
+        <form onSubmit={submit} className="sv-tmodal-form">
+          {/* Dual Time Inputs Grid */}
+          <div className="sv-tmodal-time-grid">
+            <div className="sv-tmodal-time-card in-card">
+              <div className="sv-tmodal-tc-head">
+                <span className="sv-tmodal-tc-dot green" aria-hidden="true" />
+                <label className="sv-tmodal-tc-label">CLOCK-IN TIME</label>
+              </div>
+              <div className="sv-tmodal-tc-input-wrap">
+                <input
+                  className="sv-tmodal-input"
+                  type="time"
+                  value={timeIn}
+                  onChange={(e) => setTimeIn(e.target.value)}
+                  required
+                />
+              </div>
+              <span className="sv-tmodal-tc-hint">Default: 07:00 AM</span>
             </div>
-            <div className="field">
-              <label>OUT Time</label>
-              <input
-                className="input"
-                type="time"
-                value={timeOut}
-                onChange={(e) => setTimeOut(e.target.value)}
-                required
-              />
+
+            <div className="sv-tmodal-time-card out-card">
+              <div className="sv-tmodal-tc-head">
+                <span className="sv-tmodal-tc-dot blue" aria-hidden="true" />
+                <label className="sv-tmodal-tc-label">CLOCK-OUT TIME</label>
+              </div>
+              <div className="sv-tmodal-tc-input-wrap">
+                <input
+                  className="sv-tmodal-input"
+                  type="time"
+                  value={timeOut}
+                  onChange={(e) => setTimeOut(e.target.value)}
+                  required
+                />
+              </div>
+              <span className="sv-tmodal-tc-hint">Default: 16:00 (4:00 PM)</span>
             </div>
           </div>
 
           {/* Quick Overtime End Time Presets */}
           <div className="sv-ot-presets-wrap">
-            <span className="sv-ot-presets-title">Quick End Time / Overtime Presets:</span>
+            <div className="sv-ot-presets-header">
+              <span className="sv-ot-icon">⚡</span>
+              <span className="sv-ot-presets-title">Quick End Time / Overtime Presets:</span>
+            </div>
             <div className="sv-ot-presets-row">
               <button
                 type="button"
                 className={`sv-ot-preset-btn ${timeOut === '16:00' ? 'active' : ''}`}
                 onClick={() => setTimeOut('16:00')}
               >
-                16:00 (Standard 8h)
+                <span className="sv-ot-btn-time">16:00</span>
+                <span className="sv-ot-btn-desc">Standard 8h</span>
               </button>
               <button
                 type="button"
                 className={`sv-ot-preset-btn ${timeOut === '17:00' ? 'active' : ''}`}
                 onClick={() => setTimeOut('17:00')}
               >
-                17:00 (+1h OT)
+                <span className="sv-ot-btn-time">17:00</span>
+                <span className="sv-ot-btn-badge">+1h OT</span>
               </button>
               <button
                 type="button"
                 className={`sv-ot-preset-btn ${timeOut === '18:00' ? 'active' : ''}`}
                 onClick={() => setTimeOut('18:00')}
               >
-                18:00 (+2h OT)
+                <span className="sv-ot-btn-time">18:00</span>
+                <span className="sv-ot-btn-badge">+2h OT</span>
               </button>
               <button
                 type="button"
                 className={`sv-ot-preset-btn ${timeOut === '19:00' ? 'active' : ''}`}
                 onClick={() => setTimeOut('19:00')}
               >
-                19:00 (+3h OT)
+                <span className="sv-ot-btn-time">19:00</span>
+                <span className="sv-ot-btn-badge">+3h OT</span>
               </button>
               <button
                 type="button"
                 className={`sv-ot-preset-btn ${timeOut === '20:00' ? 'active' : ''}`}
                 onClick={() => setTimeOut('20:00')}
               >
-                20:00 (+4h OT)
+                <span className="sv-ot-btn-time">20:00</span>
+                <span className="sv-ot-btn-badge">+4h OT</span>
               </button>
             </div>
           </div>
 
-          {/* Live Hours & OT Breakdown */}
+          {/* Live Hours & OT Breakdown Widget */}
           {outMins > inMins ? (
-            <div className="sv-time-breakdown">
-              <div className="sv-breakdown-row">
-                <span className="sv-bd-label">Shift Duration:</span>
-                <span className="sv-bd-val">{totalHrs.toFixed(2)}h ({timeIn} → {timeOut})</span>
+            <div className="sv-tmodal-summary">
+              <div className="sv-tmodal-tiles-grid">
+                <div className="sv-tmodal-tile">
+                  <span className="sv-tile-label">TOTAL SHIFT</span>
+                  <span className="sv-tile-val">{totalHrs.toFixed(2)}h</span>
+                  <span className="sv-tile-sub">{timeIn} → {timeOut}</span>
+                </div>
+                <div className="sv-tmodal-tile">
+                  <span className="sv-tile-label">LUNCH BREAK</span>
+                  <span className="sv-tile-val minus">-{lunchHrs}h</span>
+                  <span className="sv-tile-sub">Automatic</span>
+                </div>
+                <div className="sv-tmodal-tile">
+                  <span className="sv-tile-label">REGULAR DUTY</span>
+                  <span className="sv-tile-val duty">{dutyHrs.toFixed(2)}h</span>
+                  <span className="sv-tile-sub">Standard</span>
+                </div>
+                <div className={`sv-tmodal-tile ${otHrs > 0 ? 'ot-glow' : ''}`}>
+                  <span className="sv-tile-label">OVERTIME</span>
+                  <span className="sv-tile-val ot">{otHrs > 0 ? `+${otHrs.toFixed(2)}h` : '0h'}</span>
+                  <span className="sv-tile-sub">{otHrs > 0 ? 'Extra OT Pay' : 'No OT'}</span>
+                </div>
               </div>
-              <div className="sv-breakdown-row">
-                <span className="sv-bd-label">Lunch Break Deduction:</span>
-                <span className="sv-bd-val">-{lunchHrs}h</span>
-              </div>
-              <div className="sv-breakdown-row highlight">
-                <span className="sv-bd-label">Regular Duty Hours:</span>
-                <span className="sv-bd-val duty">{dutyHrs.toFixed(2)}h</span>
-              </div>
-              <div className={`sv-breakdown-row highlight ${otHrs > 0 ? 'ot-active' : ''}`}>
-                <span className="sv-bd-label">Overtime Hours:</span>
-                <span className="sv-bd-val ot">{otHrs > 0 ? `+${otHrs.toFixed(2)}h OT` : '0h OT'}</span>
-              </div>
+              {otHrs > 0 && (
+                <div className="sv-tmodal-ot-banner">
+                  <span className="sv-fire-icon">🔥</span>
+                  <span><strong>{otHrs.toFixed(2)} Hours Overtime</strong> will be credited to payroll.</span>
+                </div>
+              )}
             </div>
           ) : (
-            <div className="sv-clockout-preview" style={{ color: '#EF4444', marginBottom: '14px' }}>
+            <div className="sv-clockout-preview error-box">
               ⚠️ OUT time must be after IN time ({timeIn}).
             </div>
           )}
 
-          <div className="modal-actions">
-            <button type="button" className="btn ghost" onClick={onClose} disabled={busy}>Cancel</button>
-            <button type="submit" className="btn primary" disabled={busy || outMins <= inMins}>
-              {busy ? 'Saving…' : 'Save Changes'}
+          {/* Action Buttons */}
+          <div className="sv-tmodal-actions">
+            <button type="button" className="sv-tmodal-cancel-btn" onClick={onClose} disabled={busy}>
+              Cancel
+            </button>
+            <button type="submit" className="sv-tmodal-save-btn" disabled={busy || outMins <= inMins}>
+              <span className="sv-btn-shine" aria-hidden="true" />
+              <span>{busy ? 'Saving…' : 'Save Changes'}</span>
             </button>
           </div>
         </form>
