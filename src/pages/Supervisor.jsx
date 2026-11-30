@@ -647,42 +647,30 @@ export default function Supervisor({ me, onSignOut }) {
                           )}
                         </select>
                       </div>
-                      {m && (
+                      {m && !(m.status === 'present' && !m.is_late && !m.ot_type) && (
                         <span className={`sv-mark ${m.status}${m.is_late ? ' late' : ''}${m.ot_type ? ` ot-${m.ot_type}` : ''}`}>
                           {m.status === 'present'
                             ? (m.ot_type === 'sunday'
                                 ? '☀️ OT (Sun)'
                                 : m.ot_type === 'holiday'
                                   ? '🎉 OT (Hol)'
-                                  : (m.is_late ? '⏰ Late Present' : '✓ Present'))
+                                  : '⏰ Late Present')
                             : (m.status === 'no_work'
                               ? '⚪ No Work'
                               : `✕ ${LEAVES.find((l) => l[0] === (m.leave_type || 'unspecified'))?.[1] || 'Absent'}`)}
                         </span>
                       )}
-                      {m && m.status === 'present' && (
+                      {m && m.status === 'present' && (m.ot_type || Number(m.overtime_hours) > 0 || (Number(m.daily_wage) > 0 || Number(m.overtime_wage) > 0)) && (
                         <div className="sv-time-row">
                           {m.ot_type ? (
                             <span className={`sv-time-badge ot ${m.ot_type === 'holiday' ? 'ot-badge-hol' : 'ot-badge-sun'}`}>
                               {m.overtime_hours || 0}h {m.ot_type === 'holiday' ? 'Holiday OT' : 'Sunday OT'}
                             </span>
                           ) : (
-                            <>
-                              <span className="sv-time-badge hrs">{m.duty_hours ?? 8}h duty</span>
-                              {Number(m.overtime_hours) > 0 && <span className="sv-time-badge ot">+{m.overtime_hours}h OT</span>}
-                            </>
+                            Number(m.overtime_hours) > 0 && <span className="sv-time-badge ot">+{m.overtime_hours}h OT</span>
                           )}
                           {(Number(m.daily_wage) > 0 || Number(m.overtime_wage) > 0) && (
                             <span className="sv-time-badge wage">AED {((Number(m.daily_wage) || 0) + (Number(m.overtime_wage) || 0)).toFixed(2)}</span>
-                          )}
-                          {!closed && (
-                            <button
-                              className="sv-edit-time-btn"
-                              onClick={() => setClockingOut({ worker: w, mark: m })}
-                              title="Edit In/Out time and overtime hours"
-                            >
-                              ✎ Edit Time
-                            </button>
                           )}
                         </div>
                       )}
