@@ -1,5 +1,5 @@
 import React, { useEffect, useState, useRef, useCallback } from 'react';
-import { api, todayStr, daysAgoStr } from '../api.js';
+import { api, todayStr, daysAgoStr, cleanDesignation } from '../api.js';
 import { useTheme, useIntro } from '../App.jsx';
 import { GlassFold } from '@/components/ui/glass-fold';
 import { BrandLogoHeader } from '../components/BrandIntro.jsx';
@@ -586,7 +586,17 @@ export default function Supervisor({ me, onSignOut }) {
           </div>
           {!closed && (
             <div className="sv-roster-actions">
-              {canAddWorker && <button className="sv-btn" onClick={() => setAdding(true)}>+ Add worker</button>}
+              {canAddWorker && (
+                <button className="sv-btn sv-btn-add" onClick={() => setAdding(true)}>
+                  <span className="sv-btn-add-inner">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+                      <line x1="12" y1="5" x2="12" y2="19" />
+                      <line x1="5" y1="12" x2="19" y2="12" />
+                    </svg>
+                    Add worker
+                  </span>
+                </button>
+              )}
               <button className="sv-btn sv-btn-primary" onClick={markAllPresent} disabled={anyBusy}><span className="sv-btn-primary-inner">Mark all present</span></button>
               <button className="sv-btn sv-btn-danger" onClick={() => setClosing(true)} disabled={anyBusy || workers.length === 0}>Close day</button>
             </div>
@@ -627,7 +637,7 @@ export default function Supervisor({ me, onSignOut }) {
                       <div className="sv-row-meta">
                         <span className="sv-dept-tag">{w.department}</span>
                         <span className="sv-id-tag">ID: {w.id}</span>
-                        {w.designation && <span className="sv-desig-tag">{w.designation}</span>}
+                        {w.designation && <span className="sv-desig-tag">{cleanDesignation(w.designation)}</span>}
                       </div>
                       <div className="sv-site-assign">
                         <span className="sv-site-label">SITE:</span>
@@ -1180,7 +1190,7 @@ function ClockOutModal({ worker, mark, date, shiftConfig, onClose, onSaved }) {
             </div>
             <div className="sv-tmodal-worker-tags">
               <span className="sv-tmodal-tag dept">{worker.department || 'General'}</span>
-              {worker.designation && <span className="sv-tmodal-tag desig">{worker.designation}</span>}
+              {worker.designation && <span className="sv-tmodal-tag desig">{cleanDesignation(worker.designation)}</span>}
               <span className="sv-tmodal-tag shift">Shift: 07:00 – 16:00 (8h)</span>
             </div>
           </div>

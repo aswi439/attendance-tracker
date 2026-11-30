@@ -66,6 +66,12 @@ export function fmtDate(iso) {
   });
 }
 
+export function cleanDesignation(d) {
+  if (!d) return '–';
+  const str = String(d).trim();
+  return str.toLowerCase() === 'oner' ? 'Owner' : str;
+}
+
 export function calcAge(dob) {
   if (!dob) return '—';
   const birth = new Date(dob.includes('T') ? dob : dob + 'T00:00:00');

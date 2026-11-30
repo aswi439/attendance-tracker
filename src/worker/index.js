@@ -159,7 +159,7 @@ async function seed(sb) {
     { id: 'W003', name: 'Nascon Buse',                  department: 'Ext. Manpower', type: 'contract', basic: 0, allowance: 0, otRate: 15,   dutyRateHr: 15,   designation: null, dob: '1988-12-05', rovMonth: 550, transportMonth: 300, otherExpHr: 3.66 },
     { id: 'W004', name: 'Usaman Transport',             department: 'Ext. Manpower', type: 'contract', basic: 0, allowance: 0, otRate: 10,   dutyRateHr: 10,   designation: null, dob: '1985-09-22', rovMonth: 550, transportMonth: 300, otherExpHr: 3.66 },
     { id: 'W005', name: 'Sulthan Abdul Kadar',          department: 'Electrical',    type: 'company',  basic: 1500, allowance: 2000, otRate: 0, dutyRateHr: 0, designation: 'Electrical Engineer', doj: '2023-05-01', dob: '1990-03-14', rovMonth: 1050, transportMonth: 300, otherExpHr: 5.82 },
-    { id: 'W006', name: 'Alli Radha',                   department: 'General',       type: 'company',  basic: 1300, allowance: 700,  otRate: 0, dutyRateHr: 0, designation: 'Oner', doj: '2022-01-27', dob: '1987-11-08', rovMonth: 1050, transportMonth: 300, otherExpHr: 5.82 },
+    { id: 'W006', name: 'Alli Radha',                   department: 'General',       type: 'company',  basic: 1300, allowance: 700,  otRate: 0, dutyRateHr: 0, designation: 'Owner', doj: '2022-01-27', dob: '1987-11-08', rovMonth: 1050, transportMonth: 300, otherExpHr: 5.82 },
     { id: 'W007', name: 'Prabakaran Selvarasu',         department: 'Electrical',    type: 'company',  basic: 600,  allowance: 300,  otRate: 0, dutyRateHr: 0, designation: 'Electrician Assistant', doj: '2023-06-16', dob: '1996-02-20', rovMonth: 1050, transportMonth: 300, otherExpHr: 5.82 },
     { id: 'W008', name: 'Ganagasabai Subramanian',      department: 'Plumbing',      type: 'company',  basic: 800,  allowance: 400,  otRate: 0, dutyRateHr: 0, designation: 'Plumber', doj: '2023-06-16', dob: '1993-08-12', rovMonth: 1050, transportMonth: 300, otherExpHr: 5.82 },
     { id: 'W009', name: 'Aravindran Rajendran',         department: 'Electrical',    type: 'company',  basic: 1000, allowance: 500,  otRate: 0, dutyRateHr: 0, designation: 'Electrician Assistant', doj: '2023-03-28', dob: '1995-10-25', rovMonth: 1050, transportMonth: 300, otherExpHr: 5.82 },
@@ -525,7 +525,14 @@ app.get('/api/workers', async (c) => {
       w.duty_rate_hr = ex.duty_rate_hr || 0;
       if (!w.doj && ex.doj) w.doj = ex.doj;
       w.dob = ex.dob || DEFAULT_DOBS[w.id] || null;
-      if (!w.designation && ex.designation) w.designation = ex.designation;
+      let desig = ex.designation || w.designation || null;
+      if (desig && String(desig).trim().toLowerCase() === 'oner') {
+        desig = 'Owner';
+        ex.designation = 'Owner';
+        sb.from('meta').upsert({ key: `worker_extra:${w.id}`, value: JSON.stringify(ex) }).catch(() => {});
+        sb.from('workers').update({ designation: 'Owner' }).eq('id', w.id).catch(() => {});
+      }
+      w.designation = desig;
       if (!w.basic_salary && ex.basic_salary) w.basic_salary = ex.basic_salary;
       if (!w.allowance && ex.allowance) w.allowance = ex.allowance;
       if (!w.ot_rate && ex.ot_rate) w.ot_rate = ex.ot_rate;
@@ -538,6 +545,10 @@ app.get('/api/workers', async (c) => {
       w.worker_type = 'company';
       w.duty_rate_hr = 0;
       w.dob = DEFAULT_DOBS[w.id] || null;
+      if (w.designation && String(w.designation).trim().toLowerCase() === 'oner') {
+        w.designation = 'Owner';
+        sb.from('workers').update({ designation: 'Owner' }).eq('id', w.id).catch(() => {});
+      }
     }
   }
 
@@ -1592,7 +1603,15 @@ app.get('/api/admin/overview', async (c) => {
   const extraMap = {};
   for (const e of extraMeta || []) {
     const wid = e.key.replace('worker_extra:', '');
-    try { extraMap[wid] = JSON.parse(e.value); } catch {}
+    try {
+      const parsed = JSON.parse(e.value);
+      if (parsed.designation && String(parsed.designation).trim().toLowerCase() === 'oner') {
+        parsed.designation = 'Owner';
+        sb.from('meta').upsert({ key: e.key, value: JSON.stringify(parsed) }).catch(() => {});
+        sb.from('workers').update({ designation: 'Owner' }).eq('id', wid).catch(() => {});
+      }
+      extraMap[wid] = parsed;
+    } catch {}
   }
 
   const { data: timeMeta } = await sb.from('meta').select('key, value').like('key', 'time:%');
@@ -1632,10 +1651,13 @@ app.get('/api/admin/overview', async (c) => {
       }
     }
     const dob = extra.dob || DEFAULT_DOBS[r.id] || null;
+    let desig = extra.designation || r.designation || null;
+    if (desig && String(desig).trim().toLowerCase() === 'oner') desig = 'Owner';
     return {
       ...r,
       ...extra,
       dob,
+      designation: desig,
       primarySite,
       totalDutyHours: Math.round((wages.totalDutyHours || 0) * 100) / 100,
       totalOvertimeHours: Math.round((wages.totalOvertimeHours || 0) * 100) / 100,

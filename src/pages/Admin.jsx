@@ -1,6 +1,6 @@
 import React, { useEffect, useState, useCallback } from 'react';
 import { Link } from 'react-router-dom';
-import { api, todayStr, formatExperience, calcAge } from '../api.js';
+import { api, todayStr, formatExperience, calcAge, cleanDesignation } from '../api.js';
 import { useTheme, useIntro } from '../App.jsx';
 import Ring from '../Ring.jsx';
 import { GlassFold } from '@/components/ui/glass-fold';
@@ -18,7 +18,7 @@ const DEFAULT_16_WORKERS = [
   { id: 'W003', name: 'Nascon Buse', department: 'Ext. Manpower', worker_type: 'contract', designation: 'External Contractor', doj: null, dob: '1988-12-05', presentDays: 22, totalDutyHours: 176, totalOvertimeHours: 18, totalWage: 2910, duty_rate_hr: 15 },
   { id: 'W004', name: 'Usaman Transport', department: 'Ext. Manpower', worker_type: 'contract', designation: 'Transport Contractor', doj: null, dob: '1985-09-22', presentDays: 26, totalDutyHours: 208, totalOvertimeHours: 40, totalWage: 2480, duty_rate_hr: 10 },
   { id: 'W005', name: 'Sulthan Abdul Kadar', department: 'Electrical', worker_type: 'company', designation: 'Electrical Engineer', doj: '2023-05-01', dob: '1990-03-14', presentDays: 26, totalDutyHours: 208, totalOvertimeHours: 14, totalWage: 3500, duty_rate_hr: 0 },
-  { id: 'W006', name: 'Alli Radha', department: 'General', worker_type: 'company', designation: 'Operations Lead', doj: '2022-01-27', dob: '1987-11-08', presentDays: 25, totalDutyHours: 200, totalOvertimeHours: 10, totalWage: 2000, duty_rate_hr: 0 },
+  { id: 'W006', name: 'Alli Radha', department: 'General', worker_type: 'company', designation: 'Owner', doj: '2022-01-27', dob: '1987-11-08', presentDays: 25, totalDutyHours: 200, totalOvertimeHours: 10, totalWage: 2000, duty_rate_hr: 0 },
   { id: 'W007', name: 'Prabakaran Selvarasu', department: 'Electrical', worker_type: 'company', designation: 'Electrician Assistant', doj: '2023-06-16', dob: '1996-02-20', presentDays: 24, totalDutyHours: 192, totalOvertimeHours: 20, totalWage: 900, duty_rate_hr: 0 },
   { id: 'W008', name: 'Ganagasabai Subramanian', department: 'Plumbing', worker_type: 'company', designation: 'Plumber', doj: '2023-06-16', dob: '1993-08-12', presentDays: 25, totalDutyHours: 200, totalOvertimeHours: 16, totalWage: 1200, duty_rate_hr: 0 },
   { id: 'W009', name: 'Aravindran Rajendran', department: 'Electrical', worker_type: 'company', designation: 'Electrician Assistant', doj: '2023-03-28', dob: '1995-10-25', presentDays: 23, totalDutyHours: 184, totalOvertimeHours: 22, totalWage: 1500, duty_rate_hr: 0 },
@@ -1128,7 +1128,7 @@ export default function Admin({ me, onSignOut }) {
                             </span>
                           </td>
                           <td className="th-col-site">{r.primarySite ? <span className="site-pill">{r.primarySite}</span> : <span className="exp-dash">—</span>}</td>
-                          <td className="th-col-desig">{r.designation || '–'}</td>
+                          <td className="th-col-desig">{cleanDesignation(r.designation)}</td>
                           <td className="th-col-exp" style={{ whiteSpace: 'nowrap' }}>
                             {r.worker_type === 'contract' || r.department === 'Ext. Manpower' || !r.doj ? (
                               <span className="exp-dash">—</span>
@@ -1502,7 +1502,7 @@ export default function Admin({ me, onSignOut }) {
                                 <div className="name">{w.name}</div>
                                 <div className="dep">{w.department || '–'} · {w.id}</div>
                               </td>
-                              <td className="th-col-desig">{w.designation || '–'}</td>
+                              <td className="th-col-desig">{cleanDesignation(w.designation)}</td>
                               <td className="th-col-type">
                                 <span className={`worker-type-badge ${isContract ? 'contract' : 'company'}`}>
                                   {isContract ? 'Contract' : 'Company'}
@@ -1669,7 +1669,7 @@ export default function Admin({ me, onSignOut }) {
                             {w.worker_type === 'contract' ? 'Contract' : 'Company'}
                           </span>
                         </td>
-                        <td className="th-col-desig"><span className="ad-worker-desig">{w.designation || '–'}</span></td>
+                        <td className="th-col-desig"><span className="ad-worker-desig">{cleanDesignation(w.designation)}</span></td>
                         <td className="th-col-doj" style={{ whiteSpace: 'nowrap' }}>
                           {w.doj ? new Date(w.doj + 'T00:00:00').toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) : '–'}
                         </td>

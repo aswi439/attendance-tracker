@@ -4184,6 +4184,44 @@ html[data-theme="light"] .sv-page .sv-date-badge .sv-date-badge-pill {
   transform: scale(0.98);
 }
 
+/* Add Worker Button in Supervisor */
+.sv-page .sv-btn-add {
+  appearance: none;
+  position: relative;
+  border: 1px solid rgba(56, 189, 248, 0.45) !important;
+  background: rgba(14, 165, 233, 0.16) !important;
+  color: #38BDF8 !important;
+  font-weight: 700 !important;
+  padding: 10px 20px !important;
+  border-radius: 14px !important;
+  cursor: pointer;
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 8px;
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  transition: all 0.22s cubic-bezier(0.16, 1, 0.3, 1);
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.25), inset 0 1px 0 rgba(255, 255, 255, 0.15) !important;
+}
+.sv-page .sv-btn-add:hover {
+  background: rgba(14, 165, 233, 0.3) !important;
+  border-color: #38BDF8 !important;
+  color: #FFFFFF !important;
+  transform: translateY(-2px);
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.35), 0 0 20px rgba(56, 189, 248, 0.4) !important;
+}
+.sv-page .sv-btn-add:active {
+  transform: scale(0.98);
+}
+.sv-page .sv-btn-add-inner {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: inherit;
+  font-weight: inherit;
+  font-size: 13.5px;
+}
+
 /* SHINY BORDERS REALISM BUTTON (Integrated Component & Primary Button Styling) */
 .sv-page .sv-realism-btn {
   position: relative;
@@ -10273,6 +10311,35 @@ html[data-theme="light"] .sv-bottom-summary {
   border: 1px solid rgba(56, 189, 248, 0.35) !important;
   color: #000000 !important;
   box-shadow: 0 -8px 24px rgba(0, 0, 0, 0.2), 0 0 16px rgba(56, 189, 248, 0.15) !important;
+}
+
+/* Light mode action buttons in Supervisor */
+html[data-theme="light"] .sv-page .sv-btn {
+  color: #0F172A !important;
+  background: #F1F5F9 !important;
+  border: 1.5px solid #CBD5E1 !important;
+}
+html[data-theme="light"] .sv-page .sv-btn:hover {
+  background: #E2E8F0 !important;
+  color: #0284C7 !important;
+  border-color: #94A3B8 !important;
+}
+html[data-theme="light"] .sv-page .sv-btn-add {
+  background: linear-gradient(135deg, #0284C7 0%, #0369A1 100%) !important;
+  border: 1.5px solid #0284C7 !important;
+  color: #FFFFFF !important;
+  font-weight: 700 !important;
+  box-shadow: 0 4px 14px rgba(2, 132, 199, 0.35) !important;
+}
+html[data-theme="light"] .sv-page .sv-btn-add:hover {
+  background: linear-gradient(135deg, #0369A1 0%, #075985 100%) !important;
+  border-color: #0369A1 !important;
+  box-shadow: 0 6px 20px rgba(2, 132, 199, 0.5) !important;
+  color: #FFFFFF !important;
+  transform: translateY(-2px) !important;
+}
+html[data-theme="light"] .sv-page .sv-btn-add .sv-btn-add-inner {
+  color: #FFFFFF !important;
 }
 
 /* Modals & Dialogs in Light Mode */
