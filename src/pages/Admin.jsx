@@ -737,17 +737,21 @@ export default function Admin({ me, onSignOut }) {
         <div className="ad-orb ad-orb-6" />
       </div>
 
-      {/* Progressive Gradual Blur Overlay at Top of Page (from React Bits) */}
+      {/* Progressive Gradual Blur Overlay at Top of Page (from React Bits - GPU Optimized) */}
       <GradualBlur
         target="page"
         position="top"
-        height="7.5rem"
-        strength={2}
-        divCount={5}
+        height="84px"
+        strength={1.8}
+        divCount={2}
         curve="bezier"
-        exponential={true}
-        opacity={1}
+        opacity={scrolled ? 0.85 : 0}
         zIndex={35}
+        style={{
+          transition: 'opacity 0.3s cubic-bezier(0.16, 1, 0.3, 1), visibility 0.3s',
+          visibility: scrolled ? 'visible' : 'hidden',
+          pointerEvents: 'none',
+        }}
       />
 
       {/* Fixed Sticky Topbar Strip: Company Logo + Center Menu + Theme & Sign Out */}

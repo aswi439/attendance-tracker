@@ -2645,14 +2645,9 @@ html[data-theme="dark"] .dash-premium .topbar::after {
   background: transparent;
   border-bottom: 1px solid transparent;
   box-shadow: none;
-  backdrop-filter: blur(0px);
-  -webkit-backdrop-filter: blur(0px);
-  transition: background 0.3s cubic-bezier(0.16, 1, 0.3, 1),
-              backdrop-filter 0.3s cubic-bezier(0.16, 1, 0.3, 1),
-              -webkit-backdrop-filter 0.3s cubic-bezier(0.16, 1, 0.3, 1),
-              border-color 0.3s cubic-bezier(0.16, 1, 0.3, 1),
-              box-shadow 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+  overflow: visible !important;
   pointer-events: auto;
+  transition: border-color 0.3s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 /* Progressive blur overlay is powered by React Bits <GradualBlur /> */
@@ -2660,7 +2655,7 @@ html[data-theme="dark"] .dash-premium .topbar::after {
   background: transparent !important;
   backdrop-filter: none !important;
   -webkit-backdrop-filter: none !important;
-  border-bottom: none !important;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08) !important;
   box-shadow: none !important;
 }
 
@@ -2668,7 +2663,7 @@ html[data-theme="light"] .ad-sticky-topbar.is-scrolled {
   background: transparent !important;
   backdrop-filter: none !important;
   -webkit-backdrop-filter: none !important;
-  border-bottom: none !important;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.12) !important;
   box-shadow: none !important;
 }
 
@@ -2694,13 +2689,27 @@ html[data-theme="light"] .ad-sticky-topbar.is-scrolled {
 }
 
 .ad-sticky-topbar .admin-liquid-nav-container {
+  position: relative;
   display: flex;
   align-items: center;
   justify-content: center;
-  margin: 0;
-  padding: 0;
+  margin: 0 auto !important;
+  padding: 0 !important;
+  width: auto !important;
+  max-width: max-content !important;
   transform: translateY(5px);
   z-index: 1;
+  overflow: visible !important;
+  overflow-x: visible !important;
+  overflow-y: visible !important;
+  scrollbar-width: none !important;
+}
+
+.ad-sticky-topbar .admin-liquid-nav-container::-webkit-scrollbar,
+.ad-sticky-topbar::-webkit-scrollbar {
+  display: none !important;
+  width: 0 !important;
+  height: 0 !important;
 }
 
 /* Root admin page container — top padding offsets the 84px sticky header */
@@ -3013,23 +3022,29 @@ html[data-theme="light"] .track-header .ad-header-sub {
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 100%;
+  width: auto;
+  max-width: max-content;
   margin: 0 auto 20px auto;
-  overflow-x: auto;
-  overflow-y: visible;
+  overflow: visible !important;
+  overflow-x: visible !important;
+  overflow-y: visible !important;
   padding: 6px 4px 12px;
-  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none !important;
+}
+
+.admin-liquid-nav-container::-webkit-scrollbar {
+  display: none !important;
+  width: 0 !important;
+  height: 0 !important;
 }
 
 .admin-liquid-nav {
   box-shadow: 
-    0 16px 36px -10px rgba(0, 40, 90, 0.6),
-    0 4px 14px rgba(0, 0, 0, 0.45),
-    inset 0 1px 1.5px rgba(255, 255, 255, 0.55) !important;
-  border: 1px solid rgba(255, 255, 255, 0.24) !important;
-  background: rgba(10, 20, 48, 0.45) !important;
-  backdrop-filter: blur(20px) saturate(180%) !important;
-  -webkit-backdrop-filter: blur(20px) saturate(180%) !important;
+    0 16px 36px -10px rgba(0, 40, 90, 0.55),
+    0 4px 14px rgba(0, 0, 0, 0.35),
+    inset 0 1px 1.5px rgba(255, 255, 255, 0.5) !important;
+  border: 1px solid rgba(255, 255, 255, 0.2) !important;
+  background: transparent !important;
 }
 
 .admin-liquid-nav .nimbus-item {
@@ -3037,13 +3052,13 @@ html[data-theme="light"] .track-header .ad-header-sub {
   font-size: 14px !important;
   letter-spacing: -0.01em !important;
   transition: all 0.22s cubic-bezier(0.16, 1, 0.3, 1) !important;
-  color: #FFFFFF !important;
-  opacity: 0.88 !important;
-  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.6) !important;
+  color: rgba(241, 247, 255, 0.88) !important;
+  opacity: 1 !important;
+  text-shadow: none !important;
 }
 
 .admin-liquid-nav .nimbus-item .nimbus-label {
-  color: #FFFFFF !important;
+  color: rgba(241, 247, 255, 0.88) !important;
   font-weight: 600 !important;
   opacity: 1 !important;
 }
@@ -3051,14 +3066,18 @@ html[data-theme="light"] .track-header .ad-header-sub {
 .admin-liquid-nav .nimbus-item:hover {
   color: #FFFFFF !important;
   opacity: 1 !important;
-  text-shadow: 0 0 12px rgba(56, 189, 248, 0.7) !important;
+  text-shadow: 0 0 12px rgba(56, 189, 248, 0.8) !important;
+}
+
+.admin-liquid-nav .nimbus-item:hover .nimbus-label {
+  color: #FFFFFF !important;
 }
 
 .admin-liquid-nav .nimbus-item[aria-current="page"] {
   font-weight: 700 !important;
   color: #FFFFFF !important;
   opacity: 1 !important;
-  text-shadow: 0 0 16px rgba(56, 189, 248, 0.95), 0 1px 3px rgba(0, 0, 0, 0.9) !important;
+  text-shadow: 0 0 16px rgba(56, 189, 248, 0.95) !important;
 }
 
 .admin-liquid-nav .nimbus-item[aria-current="page"] .nimbus-label {
@@ -6256,7 +6275,7 @@ html[data-theme="light"] .exp-pill {
   }
 }
 
-@media (max-width: 1024px) {
+@media (max-width: 860px) {
   .ad-sticky-topbar {
     height: auto;
     min-height: 68px;
@@ -6274,10 +6293,18 @@ html[data-theme="light"] .exp-pill {
   }
   .ad-sticky-topbar .admin-liquid-nav-container {
     order: 3;
-    width: 100%;
-    margin-top: 8px;
-    overflow-x: auto;
-    justify-content: flex-start;
+    width: 100% !important;
+    max-width: 100% !important;
+    margin-top: 8px !important;
+    overflow-x: auto !important;
+    overflow-y: hidden !important;
+    scrollbar-width: none !important;
+    justify-content: center !important;
+  }
+  .ad-sticky-topbar .admin-liquid-nav-container::-webkit-scrollbar {
+    display: none !important;
+    height: 0 !important;
+    width: 0 !important;
   }
   .ad-page {
     padding-top: 146px;
