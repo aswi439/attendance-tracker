@@ -706,7 +706,7 @@ export default function Admin({ me, onSignOut }) {
   const greeting = hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening';
 
   return (
-    <div className="page dash-premium ad-page">
+    <div className="ad-portal-root">
       <div className="dash-bg" aria-hidden="true">
         <GlassFold
           color1="#1e3cc8"
@@ -726,12 +726,12 @@ export default function Admin({ me, onSignOut }) {
         <div className="ad-orb ad-orb-6" />
       </div>
 
-      {/* Top Brand Logo - Left Anchor */}
+      {/* Top Brand Logo - Left Anchor (At true corner of screen) */}
       <div className="top-left-bar">
         <BrandLogoHeader onReplay={replayIntro} subtitle="Admin Console" />
       </div>
 
-      {/* Top-Right Portal Actions: Theme Toggle & Sign Out */}
+      {/* Top-Right Portal Actions: Theme Toggle & Sign Out (At true corner of screen) */}
       <div className="top-right-bar">
         <button
           className="top-theme-btn"
@@ -768,8 +768,10 @@ export default function Admin({ me, onSignOut }) {
         </button>
       </div>
 
-      {/* Liquid Glass Navigation Bar (Waterline) - Top & Centered */}
-      <div className="admin-liquid-nav-container">
+      {/* Centered Main Content Container */}
+      <div className="page dash-premium ad-page">
+        {/* Liquid Glass Navigation Bar (Waterline) - Top & Centered */}
+        <div className="admin-liquid-nav-container">
         <LiquidNavbar
           tone="dark"
           active={Math.max(0, ADMIN_NAV_KEYS.indexOf(activeTab))}
@@ -1682,6 +1684,7 @@ export default function Admin({ me, onSignOut }) {
           api.holidays(year).catch(() => ({ holidays: [] })),
         ]).then(([d, h]) => { setData(d); setHolidays(h.holidays || []); });
       }} />}
+      </div>
     </div>
   );
 }
