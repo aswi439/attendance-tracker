@@ -219,9 +219,9 @@ function initGL(canvas: HTMLCanvasElement) {
 }
 
 function supportsRefraction() {
-  if (typeof window === "undefined" || typeof CSS === "undefined") return false
-  const ua = navigator.userAgent
-  return /Chrome\/|Chromium\/|Edg\//.test(ua) && !/Firefox\//.test(ua) && !!(CSS as any).supports?.("backdrop-filter", "url(#a)")
+  // SVG displacement backdrop-filters cause heavy per-frame CPU/Skia stalls during scroll;
+  // use native GPU-composited backdrop blur + WebGL water layer instead.
+  return false
 }
 
 export function LiquidNavbar({
@@ -365,12 +365,17 @@ export function LiquidNavbar({
     const s = st.current
     if (s.raf) return
     s.last = performance.now()
+    let lastAmbientDraw = 0
     const tick = (now: number) => {
+      const busy = s.moving || s.rips.length || s.sats.length || s.mouse.s > 0.01
       const dt = Math.min((now - s.last) / 1000, 1 / 30)
       s.last = now
       step(dt, now)
-      draw()
-      const busy = s.moving || s.rips.length || s.sats.length || s.mouse.s > 0.01
+      // Run full framerate when active/interacting; cap gentle ambient idle ripple to ~30fps
+      if (busy || now - lastAmbientDraw >= 32) {
+        lastAmbientDraw = now
+        draw()
+      }
       // ambient water keeps moving while visible; reduced-motion only animates on change
       if (s.visible && (!s.reduce || busy)) s.raf = requestAnimationFrame(tick)
       else s.raf = 0
@@ -536,13 +541,6 @@ export function LiquidNavbar({
       style={style}
     >
       <style dangerouslySetInnerHTML={{ __html: NIMBUS_CSS }} />
-      <svg width="0" height="0" style={{ position: "absolute" }} aria-hidden="true">
-        <filter id="nimbus-refract" x="0" y="0" width="100%" height="100%" colorInterpolationFilters="sRGB">
-          <feTurbulence type="fractalNoise" baseFrequency="0.006 0.02" numOctaves="2" seed="7" result="noise" />
-          <feGaussianBlur in="noise" stdDeviation="2" result="soft" />
-          <feDisplacementMap in="SourceGraphic" in2="soft" scale="60" xChannelSelector="R" yChannelSelector="G" />
-        </filter>
-      </svg>
       <span className="nimbus-glass" aria-hidden="true" />
       <canvas className="nimbus-water" ref={canvasRef} aria-hidden="true" />
       <span className="nimbus-drop" ref={dropRef} aria-hidden="true" />

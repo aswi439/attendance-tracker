@@ -17,6 +17,8 @@ export interface GlassFoldProps {
   scale?: number
   /** Film grain, 0 to 0.5. */
   noise?: number
+  /** Pause shader animation loop (e.g. while full-screen intro covers page). */
+  paused?: boolean
   className?: string
 }
 
@@ -129,18 +131,27 @@ export function GlassFold({
   speed = 0.5,
   scale = 1,
   noise = 0.12,
+  paused = false,
   className,
 }: GlassFoldProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null)
   // the draw loop reads the latest props from here, so changing one never
   // rebuilds the WebGL program
-  const props = useRef({ color1, color2, color3, speed, scale, noise })
-  props.current = { color1, color2, color3, speed, scale, noise }
+  const c1Ref = useRef<[number, number, number]>(hexToVec3(color1))
+  const c2Ref = useRef<[number, number, number]>(hexToVec3(color2))
+  const c3Ref = useRef<[number, number, number]>(hexToVec3(color3))
+  const prevHex = useRef({ color1, color2, color3 })
+  if (prevHex.current.color1 !== color1) { c1Ref.current = hexToVec3(color1); prevHex.current.color1 = color1 }
+  if (prevHex.current.color2 !== color2) { c2Ref.current = hexToVec3(color2); prevHex.current.color2 = color2 }
+  if (prevHex.current.color3 !== color3) { c3Ref.current = hexToVec3(color3); prevHex.current.color3 = color3 }
+
+  const props = useRef({ speed, scale, noise, paused })
+  props.current = { speed, scale, noise, paused }
 
   useEffect(() => {
     const canvas = canvasRef.current
     if (!canvas) return
-    const gl = canvas.getContext("webgl", { antialias: false, alpha: false })
+    const gl = canvas.getContext("webgl", { antialias: false, alpha: false, powerPreference: "low-power" })
     if (!gl) return
 
     const program = gl.createProgram()!
@@ -171,10 +182,11 @@ export function GlassFold({
       resolution: uniform("u_resolution"),
     }
 
-    const resize = () => {
-      const dpr = Math.min(window.devicePixelRatio || 1, 2)
-      const width = Math.max(1, Math.round(canvas.clientWidth * dpr))
-      const height = Math.max(1, Math.round(canvas.clientHeight * dpr))
+    // Render smooth gradient backdrop at 0.75x pixel density (no forced layout reads in rAF)
+    const applySize = (w: number, h: number) => {
+      const renderScale = 0.75
+      const width = Math.max(1, Math.min(1440, Math.round(w * renderScale)))
+      const height = Math.max(1, Math.min(900, Math.round(h * renderScale)))
       if (canvas.width !== width || canvas.height !== height) {
         canvas.width = width
         canvas.height = height
@@ -182,21 +194,23 @@ export function GlassFold({
       gl.viewport(0, 0, width, height)
     }
 
+    applySize(canvas.clientWidth || window.innerWidth, canvas.clientHeight || window.innerHeight)
+
     let elapsed = 0
     let last: number | null = null
+    let lastDraw = 0
     let frame = 0
+    let tabHidden = document.visibilityState === "hidden"
 
     const draw = (now: number) => {
       const p = props.current
-      // accumulate speed over time, so changing it never makes the pattern jump
       if (last !== null) elapsed += Math.min((now - last) / 1000, 0.1) * p.speed
       last = now
 
-      resize()
       gl.uniform1f(u.time, elapsed)
-      gl.uniform3fv(u.color1, hexToVec3(p.color1))
-      gl.uniform3fv(u.color2, hexToVec3(p.color2))
-      gl.uniform3fv(u.color3, hexToVec3(p.color3))
+      gl.uniform3fv(u.color1, c1Ref.current)
+      gl.uniform3fv(u.color2, c2Ref.current)
+      gl.uniform3fv(u.color3, c3Ref.current)
       gl.uniform1f(u.scale, p.scale)
       gl.uniform1f(u.noise, p.noise)
       gl.uniform2f(u.resolution, canvas.width, canvas.height)
@@ -204,20 +218,44 @@ export function GlassFold({
     }
 
     const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches
-    const loop = (now: number) => {
-      draw(now)
-      if (!still) frame = requestAnimationFrame(loop)
-    }
-    frame = requestAnimationFrame(loop)
+    // Draw initial frame once so background is ready under any reveal curtain
+    draw(performance.now())
 
-    // with motion off there is no loop, so repaint the still frame on resize
-    const observer = new ResizeObserver(() => {
-      if (still) draw(performance.now())
+    // Cap slow ambient fold shader to ~30fps so scroll & blur compositing remain 120fps smooth
+    const loop = (now: number) => {
+      if (still || tabHidden) {
+        frame = 0
+        return
+      }
+      if (!props.current.paused && now - lastDraw >= 32) {
+        lastDraw = now
+        draw(now)
+      }
+      frame = requestAnimationFrame(loop)
+    }
+    if (!still && !tabHidden) {
+      frame = requestAnimationFrame(loop)
+    }
+
+    const onVisibility = () => {
+      tabHidden = document.visibilityState === "hidden"
+      if (!tabHidden && !still && !frame) {
+        last = null
+        frame = requestAnimationFrame(loop)
+      }
+    }
+    document.addEventListener("visibilitychange", onVisibility)
+
+    const observer = new ResizeObserver((entries) => {
+      const rect = entries[0]?.contentRect
+      if (rect) applySize(rect.width, rect.height)
+      if (still || props.current.paused) draw(performance.now())
     })
     observer.observe(canvas)
 
     return () => {
       cancelAnimationFrame(frame)
+      document.removeEventListener("visibilitychange", onVisibility)
       observer.disconnect()
       gl.deleteBuffer(buffer)
       gl.deleteProgram(program)

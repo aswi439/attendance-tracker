@@ -1,4 +1,4 @@
-import React, { useEffect, useState, useCallback } from 'react';
+import React, { useEffect, useState, useCallback, useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import { api, todayStr, formatExperience, calcAge, cleanDesignation } from '../api.js';
 import { useTheme, useIntro } from '../App.jsx';
@@ -542,7 +542,7 @@ function downloadWorkersReport(fmt, sortedRows, period, year, filterLabel) {
 
 export default function Admin({ me, onSignOut }) {
   const { dark, toggleTheme } = useTheme();
-  const { replayIntro } = useIntro() || {};
+  const { replayIntro, introActive } = useIntro() || {};
   const now = new Date();
   const [year, setYear] = useState(String(now.getFullYear()));
   const [month, setMonth] = useState(String(now.getMonth() + 1).padStart(2, '0'));
@@ -570,12 +570,25 @@ export default function Admin({ me, onSignOut }) {
   const [scrolled, setScrolled] = useState(false);
 
   useEffect(() => {
+    let rafId = 0;
+    let lastScrolled = window.scrollY > 10;
+    setScrolled(lastScrolled);
     const handleScroll = () => {
-      setScrolled(window.scrollY > 10);
+      if (rafId) return;
+      rafId = requestAnimationFrame(() => {
+        rafId = 0;
+        const next = window.scrollY > 10;
+        if (next !== lastScrolled) {
+          lastScrolled = next;
+          setScrolled(next);
+        }
+      });
     };
-    handleScroll();
     window.addEventListener('scroll', handleScroll, { passive: true });
-    return () => window.removeEventListener('scroll', handleScroll);
+    return () => {
+      cancelAnimationFrame(rafId);
+      window.removeEventListener('scroll', handleScroll);
+    };
   }, []);
 
   useEffect(() => {
@@ -631,49 +644,86 @@ export default function Admin({ me, onSignOut }) {
   const csvHref = `/api/admin/report/all.csv?year=${year}${month ? `&month=${month}` : ''}`;
   const monthlyAvg = data?.overall?.pct;
 
-  const companyCount = data?.rows ? data.rows.filter((r) => r.worker_type === 'company' || (r.worker_type !== 'contract' && r.department !== 'Ext. Manpower')).length : 0;
-  const extCount = data?.rows ? data.rows.filter((r) => r.worker_type === 'contract' || r.department === 'Ext. Manpower').length : 0;
+  const { companyCount, extCount, sorted, lanyardMembers } = useMemo(() => {
+    const rows = data?.rows || [];
+    const cCount = rows.filter((r) => r.worker_type === 'company' || (r.worker_type !== 'contract' && r.department !== 'Ext. Manpower')).length;
+    const eCount = rows.filter((r) => r.worker_type === 'contract' || r.department === 'Ext. Manpower').length;
 
-  let filtered = data?.rows || [];
-  if (deptFilter === 'Workers') {
-    filtered = filtered.filter((r) => r.worker_type === 'company' || (r.worker_type !== 'contract' && r.department !== 'Ext. Manpower'));
-  } else if (deptFilter === 'Ext. Workers') {
-    filtered = filtered.filter((r) => r.worker_type === 'contract' || r.department === 'Ext. Manpower');
-  }
-  if (search) {
-    const q = search.toLowerCase();
-    filtered = filtered.filter((r) =>
-      r.name.toLowerCase().includes(q) || (r.department || '').toLowerCase().includes(q) || r.id.toLowerCase().includes(q));
-  }
-
-  const sorted = [...filtered].sort((a, b) => {
-    let va, vb;
-    switch (sortKey) {
-      case 'name': va = a.name.toLowerCase(); vb = b.name.toLowerCase(); break;
-      case 'service':
-      case 'experience':
-      case 'doj': {
-        const getExpVal = (w) => {
-          if (!w.doj || w.worker_type === 'contract' || w.department === 'Ext. Manpower') return 0;
-          return new Date(w.doj).getTime() || 0;
-        };
-        va = getExpVal(a);
-        vb = getExpVal(b);
-        if (va === 0 && vb === 0) return 0;
-        if (va === 0) return 1;
-        if (vb === 0) return -1;
-        return sortDir === 'asc' ? vb - va : va - vb;
-      }
-      case 'presentDays': va = a.presentDays; vb = b.presentDays; break;
-      case 'lateDays': va = a.lateDays; vb = b.lateDays; break;
-      case 'absentDays': va = a.absentDays; vb = b.absentDays; break;
-      case 'pct': va = a.pct ?? -1; vb = b.pct ?? -1; break;
-      default: va = a.name.toLowerCase(); vb = b.name.toLowerCase();
+    let list = rows;
+    if (deptFilter === 'Workers') {
+      list = list.filter((r) => r.worker_type === 'company' || (r.worker_type !== 'contract' && r.department !== 'Ext. Manpower'));
+    } else if (deptFilter === 'Ext. Workers') {
+      list = list.filter((r) => r.worker_type === 'contract' || r.department === 'Ext. Manpower');
     }
-    if (va < vb) return sortDir === 'asc' ? -1 : 1;
-    if (va > vb) return sortDir === 'asc' ? 1 : -1;
-    return 0;
-  });
+    if (search) {
+      const q = search.toLowerCase();
+      list = list.filter((r) =>
+        r.name.toLowerCase().includes(q) || (r.department || '').toLowerCase().includes(q) || r.id.toLowerCase().includes(q));
+    }
+
+    const sortedRows = [...list].sort((a, b) => {
+      let va, vb;
+      switch (sortKey) {
+        case 'name': va = a.name.toLowerCase(); vb = b.name.toLowerCase(); break;
+        case 'service':
+        case 'experience':
+        case 'doj': {
+          const getExpVal = (w) => {
+            if (!w.doj || w.worker_type === 'contract' || w.department === 'Ext. Manpower') return 0;
+            return new Date(w.doj).getTime() || 0;
+          };
+          va = getExpVal(a);
+          vb = getExpVal(b);
+          if (va === 0 && vb === 0) return 0;
+          if (va === 0) return 1;
+          if (vb === 0) return -1;
+          return sortDir === 'asc' ? vb - va : va - vb;
+        }
+        case 'presentDays': va = a.presentDays; vb = b.presentDays; break;
+        case 'lateDays': va = a.lateDays; vb = b.lateDays; break;
+        case 'absentDays': va = a.absentDays; vb = b.absentDays; break;
+        case 'pct': va = a.pct ?? -1; vb = b.pct ?? -1; break;
+        default: va = a.name.toLowerCase(); vb = b.name.toLowerCase();
+      }
+      if (va < vb) return sortDir === 'asc' ? -1 : 1;
+      if (va > vb) return sortDir === 'asc' ? 1 : -1;
+      return 0;
+    });
+
+    const rowsSource = rows.length > 0 ? rows : DEFAULT_16_WORKERS;
+    const members = rowsSource.map((r, idx) => {
+      const tone = (((idx % 5) + 1));
+      const isContract = r.worker_type === 'contract';
+      const roleTitle = r.designation || (isContract ? 'External Contractor' : 'Company Staff');
+      const dept = r.department || 'Operations';
+      const presentDays = r.presentDays ?? 0;
+      const dutyHrs = Number(r.totalDutyHours || 0).toFixed(0);
+      const otHrs = Number(r.totalOvertimeHours || 0).toFixed(0);
+      const totalWage = Math.round(r.totalWage || 0);
+
+      return {
+        id: String(r.id),
+        name: r.name,
+        role: roleTitle,
+        team: `${dept} · ID: ${r.id}`,
+        tone,
+        image: '',
+        bio: `${r.name} has recorded ${presentDays} days on duty (${dutyHrs}h regular + ${otHrs}h OT) with AED ${totalWage.toLocaleString()} total wages earned this cycle.`,
+        tags: [
+          isContract ? 'Contractor' : 'Company Staff',
+          dept,
+          `${presentDays} Days Present`,
+          isContract ? `AED ${r.duty_rate_hr || 8.5}/hr` : 'Monthly Salaried',
+        ],
+        links: [
+          { label: 'View Track Record →', href: `/admin/worker/${r.id}` },
+          { label: 'View Profile', href: `/admin/worker/${r.id}` },
+        ],
+      };
+    });
+
+    return { companyCount: cCount, extCount: eCount, sorted: sortedRows, lanyardMembers: members };
+  }, [data, deptFilter, search, sortKey, sortDir]);
 
   const SortTh = ({ colKey, label, className, style }) => (
     <th className={`sort-th ${className || ''}`} style={style} onClick={() => handleSort(colKey)}>
@@ -681,38 +731,6 @@ export default function Admin({ me, onSignOut }) {
       {sortKey === colKey && <span className="sort-arrow">{sortDir === 'asc' ? ' ↑' : ' ↓'}</span>}
     </th>
   );
-
-  const rowsSource = (data?.rows && data.rows.length > 0) ? data.rows : DEFAULT_16_WORKERS;
-  const lanyardMembers = rowsSource.map((r, idx) => {
-    const tone = (((idx % 5) + 1));
-    const isContract = r.worker_type === 'contract';
-    const roleTitle = r.designation || (isContract ? 'External Contractor' : 'Company Staff');
-    const dept = r.department || 'Operations';
-    const presentDays = r.presentDays ?? 0;
-    const dutyHrs = Number(r.totalDutyHours || 0).toFixed(0);
-    const otHrs = Number(r.totalOvertimeHours || 0).toFixed(0);
-    const totalWage = Math.round(r.totalWage || 0);
-
-    return {
-      id: String(r.id),
-      name: r.name,
-      role: roleTitle,
-      team: `${dept} · ID: ${r.id}`,
-      tone,
-      image: '',
-      bio: `${r.name} has recorded ${presentDays} days on duty (${dutyHrs}h regular + ${otHrs}h OT) with AED ${totalWage.toLocaleString()} total wages earned this cycle.`,
-      tags: [
-        isContract ? 'Contractor' : 'Company Staff',
-        dept,
-        `${presentDays} Days Present`,
-        isContract ? `AED ${r.duty_rate_hr || 8.5}/hr` : 'Monthly Salaried',
-      ],
-      links: [
-        { label: 'View Track Record →', href: `/admin/worker/${r.id}` },
-        { label: 'View Profile', href: `/admin/worker/${r.id}` },
-      ],
-    };
-  });
 
   const hour = new Date().getHours();
   const greeting = hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening';
@@ -727,6 +745,7 @@ export default function Admin({ me, onSignOut }) {
           speed={0.4}
           scale={1}
           noise={0.08}
+          paused={Boolean(introActive)}
           className="dash-canvas"
         />
         <div className="grid-bg" />

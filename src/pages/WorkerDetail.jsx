@@ -1,7 +1,7 @@
 import React, { useEffect, useState, useRef } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { api, formatExperience } from '../api.js';
-import { useTheme } from '../App.jsx';
+import { useTheme, useIntro } from '../App.jsx';
 import Ring from '../Ring.jsx';
 import { GlassFold } from '@/components/ui/glass-fold';
 import TeamLanyardRail from '@/components/ui/team-lanyard-rail';
@@ -536,6 +536,7 @@ function renderOtCell(totalOt, sunOt, holOt) {
 
 export default function WorkerDetail({ me, onSignOut }) {
   const { id } = useParams();
+  const { introActive } = useIntro() || {};
   const now = new Date();
   const [year, setYear] = useState(String(now.getFullYear()));
   const [data, setData] = useState(null);
@@ -997,6 +998,7 @@ export default function WorkerDetail({ me, onSignOut }) {
           speed={0.4}
           scale={1}
           noise={0.08}
+          paused={Boolean(introActive)}
           className="dash-canvas"
         />
         <div className="grid-bg" />

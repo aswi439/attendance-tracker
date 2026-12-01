@@ -10,6 +10,7 @@
   overflow: hidden;
   pointer-events: auto;
   user-select: none;
+  contain: layout style paint;
 }
 
 /* When white screen/flash activates, root becomes transparent so dissipating flash reveals the website directly underneath */
@@ -38,6 +39,7 @@
   justify-content: center;
   z-index: 10;
   overflow: hidden;
+  contain: layout style paint;
 }
 
 /* Video Container: Sleek, compact, perfectly proportioned corporate size */
@@ -49,14 +51,16 @@
   align-items: center;
   justify-content: center;
   background: #000000;
+  transform: translate3d(0, 0, 0) scale3d(1, 1, 1);
   transform-origin: center center;
   will-change: transform;
+  backface-visibility: hidden;
   transition: transform 0.85s cubic-bezier(0.16, 0.85, 0.3, 1);
 }
 
 /* Zoom expansion: white arrow rushes outward across screen at 4.7s */
 .bi-video-container.bi-container-zooming {
-  transform: scale(5.0);
+  transform: translate3d(0, 0, 0) scale3d(4.6, 4.6, 1);
 }
 
 .bi-video-player {
@@ -67,13 +71,23 @@
   background: #000000;
   border: none;
   outline: none;
-  transform-origin: center center;
-  will-change: filter;
-  transition: filter 0.8s ease;
+  transform: translateZ(0);
+  backface-visibility: hidden;
 }
 
-.bi-video-player.bi-video-zooming {
-  filter: brightness(1.6) contrast(1.1);
+/* GPU-composited radial white bloom overlay during final zoom (replaces heavy per-frame video CSS filter) */
+.bi-zoom-glow {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: radial-gradient(circle at center, rgba(255, 255, 255, 0.55) 0%, rgba(255, 255, 255, 0.18) 55%, transparent 100%);
+  opacity: 0;
+  will-change: opacity;
+  transition: opacity 0.75s cubic-bezier(0.2, 0.8, 0.3, 1);
+}
+
+.bi-zoom-glow.active {
+  opacity: 1;
 }
 
 /* 2. White Screen & Sudden Flash Burst Overlay */
@@ -87,6 +101,8 @@
   align-items: center;
   justify-content: center;
   opacity: 1;
+  will-change: opacity;
+  transform: translateZ(0);
 }
 
 .bi-white-curtain.curtain-in {
@@ -97,8 +113,6 @@
 .bi-white-curtain.flash-burst {
   opacity: 1;
   background: #ffffff;
-  filter: brightness(1.25);
-  box-shadow: inset 0 0 160px rgba(255, 255, 255, 1), 0 0 200px rgba(255, 255, 255, 1);
 }
 
 /* Smooth cubic-bezier dissipation directly revealing the website beneath */
@@ -115,8 +129,8 @@
   background: radial-gradient(
     circle at center,
     rgba(255, 255, 255, 1) 0%,
-    rgba(255, 255, 255, 0.95) 45%,
-    rgba(255, 255, 255, 0.85) 100%
+    rgba(255, 255, 255, 0.96) 45%,
+    rgba(255, 255, 255, 0.88) 100%
   );
   pointer-events: none;
 }
@@ -130,6 +144,7 @@
   text-align: center;
   z-index: 20;
   pointer-events: none;
+  will-change: opacity, transform;
   transition: opacity 0.35s ease, transform 0.35s cubic-bezier(0.16, 1, 0.3, 1);
 }
 

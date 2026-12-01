@@ -1353,7 +1353,7 @@ a:hover { color: var(--blue-100); }
   position: fixed; inset: 0; overflow: hidden; pointer-events: none; z-index: 0;
 }
 .shape {
-  position: absolute; border-radius: 50%; filter: blur(80px); opacity: 0.15;
+  position: absolute; border-radius: 50%; filter: blur(80px); opacity: 0.15; will-change: transform;
 }
 @keyframes floatA { 0%, 100% { transform: translate(0, 0) scale(1); } 33% { transform: translate(30px, -40px) scale(1.05); } 66% { transform: translate(-20px, 20px) scale(0.95); } }
 @keyframes floatB { 0%, 100% { transform: translate(0, 0) rotate(0deg); } 50% { transform: translate(-40px, -30px) rotate(180deg); } }
@@ -2522,6 +2522,7 @@ html[data-theme="dark"] .chip { backdrop-filter: blur(8px); }
   border-radius: 50%;
   filter: blur(80px);
   opacity: 0.08;
+  will-change: transform;
 }
 .dash-bg .shape-1 {
   width: 500px; height: 500px;
@@ -2657,7 +2658,9 @@ html[data-theme="dark"] .dash-premium .topbar::after {
   box-shadow: none;
   overflow: visible !important;
   pointer-events: auto;
-  transition: border-color 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+  transform: translateZ(0);
+  will-change: border-color;
+  transition: border-color 0.25s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 /* Progressive blur overlay is powered by React Bits <GradualBlur /> */
@@ -3108,10 +3111,14 @@ html[data-theme="light"] .track-header .ad-header-sub {
   border-radius: 999px;
   border: 1px solid rgba(56, 189, 248, 0.35) !important;
   background: transparent !important;
-  animation: liquidBlueMovingHalo 4.5s ease-in-out infinite;
-  transition: background 0.3s cubic-bezier(0.16, 1, 0.3, 1),
-              border-color 0.3s cubic-bezier(0.16, 1, 0.3, 1),
-              backdrop-filter 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+  /* Crisp static multi-layer ambient blue halo (avoids per-frame box-shadow repaint stutters) */
+  box-shadow:
+    0 16px 36px -10px rgba(0, 40, 90, 0.65),
+    -18px -4px 24px -4px rgba(56, 189, 248, 0.48),
+    18px 4px 24px -4px rgba(0, 114, 255, 0.42),
+    inset 0 1px 1.5px rgba(255, 255, 255, 0.55);
+  transition: background-color 0.25s cubic-bezier(0.16, 1, 0.3, 1),
+              border-color 0.25s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 /* Moving blue shading beam circulating around the menu bar border */
@@ -3137,15 +3144,15 @@ html[data-theme="light"] .track-header .ad-header-sub {
   mask-composite: exclude;
   pointer-events: none;
   z-index: 10;
-  animation: spinLiquidAngle 5s linear infinite;
+  animation: spinLiquidAngle 6s linear infinite;
   opacity: 0.92;
 }
 
 /* Elevated contrast with midnight sapphire glass when scrolled over white tables */
 .ad-sticky-topbar.is-scrolled .admin-liquid-nav {
-  background: rgba(8, 18, 44, 0.88) !important;
-  backdrop-filter: blur(32px) saturate(210%) !important;
-  -webkit-backdrop-filter: blur(32px) saturate(210%) !important;
+  background: rgba(8, 18, 44, 0.90) !important;
+  backdrop-filter: blur(20px) saturate(180%) !important;
+  -webkit-backdrop-filter: blur(20px) saturate(180%) !important;
   border-color: rgba(56, 189, 248, 0.55) !important;
 }
 
@@ -3936,8 +3943,8 @@ html[data-theme="light"] .sv-page .sv-date-badge .sv-date-badge-pill {
   background: 
     radial-gradient(130% 100% at 20% 0%, rgba(255, 255, 255, 0.15) 0%, rgba(255, 255, 255, 0.02) 55%, transparent 100%),
     linear-gradient(145deg, rgba(24, 38, 70, 0.90) 0%, rgba(13, 21, 42, 0.95) 55%, rgba(8, 14, 28, 0.98) 100%);
-  backdrop-filter: blur(40px) saturate(190%) contrast(105%);
-  -webkit-backdrop-filter: blur(40px) saturate(190%) contrast(105%);
+  backdrop-filter: blur(16px) saturate(160%);
+  -webkit-backdrop-filter: blur(16px) saturate(160%);
   border: 1px solid rgba(255, 255, 255, 0.16);
   box-shadow: 
     0 18px 45px -10px rgba(0, 0, 0, 0.75),
@@ -3946,7 +3953,7 @@ html[data-theme="light"] .sv-page .sv-date-badge .sv-date-badge-pill {
     inset 0 0 24px 0 rgba(56, 189, 248, 0.04);
   position: relative;
   overflow: hidden;
-  transition: transform 0.25s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.25s cubic-bezier(0.16, 1, 0.3, 1), border-color 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+  transition: transform 0.22s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.22s cubic-bezier(0.16, 1, 0.3, 1), border-color 0.22s cubic-bezier(0.16, 1, 0.3, 1);
 }
 .sv-page .sv-stat::before {
   content: '';
@@ -3991,8 +3998,6 @@ html[data-theme="light"] .sv-page .sv-date-badge .sv-date-badge-pill {
   place-items: center;
   font-size: 17px;
   margin-bottom: 14px;
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
 }
 .sv-page .sv-stat-label {
   font-size: 12px;
@@ -4058,7 +4063,6 @@ html[data-theme="light"] .sv-page .sv-date-badge .sv-date-badge-pill {
     0 0 35px -5px rgba(56, 189, 248, 0.28),
     0 0 20px -2px rgba(255, 255, 255, 0.2);
   animation: revealUp 0.6s cubic-bezier(0.16, 1, 0.3, 1) 300ms both;
-  transition: all 0.3s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 /* Outer glowing aura behind the border (matching -inset-0.5 rounded-[18px] blur-sm opacity-50) */
@@ -4071,12 +4075,11 @@ html[data-theme="light"] .sv-page .sv-date-badge .sv-date-badge-pill {
   opacity: 0.65;
   pointer-events: none;
   z-index: 0;
-  transition: opacity 0.3s ease, filter 0.3s ease;
+  transition: opacity 0.25s ease;
 }
 
 .sv-page .sv-roster-wrapper:hover .sv-roster-border-glow {
   opacity: 0.95;
-  filter: blur(12px);
 }
 
 /* Inner card container (rounded-[24px] dense frosted glass body) */
@@ -4089,8 +4092,8 @@ html[data-theme="light"] .sv-page .sv-date-badge .sv-date-badge-pill {
   background: 
     radial-gradient(140% 100% at 30% 0%, rgba(255, 255, 255, 0.09) 0%, transparent 60%),
     linear-gradient(145deg, rgba(18, 28, 52, 0.92) 0%, rgba(10, 16, 34, 0.96) 60%, rgba(6, 11, 24, 0.98) 100%);
-  backdrop-filter: blur(40px) saturate(180%);
-  -webkit-backdrop-filter: blur(40px) saturate(180%);
+  backdrop-filter: blur(16px) saturate(160%);
+  -webkit-backdrop-filter: blur(16px) saturate(160%);
   border: 1px solid rgba(255, 255, 255, 0.12);
   box-shadow: inset 0 1px 1.5px 0 rgba(255, 255, 255, 0.35);
   overflow: hidden;
@@ -4395,9 +4398,7 @@ html[data-theme="light"] .sv-page .sv-date-badge .sv-date-badge-pill {
   padding: 7px 18px;
   border-radius: 999px;
   cursor: pointer;
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
-  transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+  transition: transform 0.18s cubic-bezier(0.16, 1, 0.3, 1), background-color 0.18s ease, border-color 0.18s ease, color 0.18s ease, box-shadow 0.18s ease;
   display: inline-flex;
   align-items: center;
   gap: 6px;
@@ -4433,12 +4434,11 @@ html[data-theme="light"] .sv-page .sv-date-badge .sv-date-badge-pill {
   gap: 18px;
   padding: 16px 22px;
   border-radius: 18px;
-  background: rgba(255, 255, 255, 0.035);
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
+  background: rgba(255, 255, 255, 0.045);
   border: 1px solid rgba(255, 255, 255, 0.08);
   box-shadow: 0 4px 18px rgba(0, 0, 0, 0.25), inset 0 1px 0 rgba(255, 255, 255, 0.05);
-  transition: all 0.22s cubic-bezier(0.16, 1, 0.3, 1);
+  contain: layout style;
+  transition: transform 0.2s cubic-bezier(0.16, 1, 0.3, 1), background-color 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
 }
 .sv-page .sv-row:hover {
   background: rgba(255, 255, 255, 0.065);
@@ -5729,8 +5729,8 @@ html[data-theme="dark"] .sv-tmodal-cancel-btn:hover,
   background: 
     radial-gradient(130% 100% at 20% 0%, rgba(255, 255, 255, 0.15) 0%, rgba(255, 255, 255, 0.02) 55%, transparent 100%),
     linear-gradient(145deg, rgba(24, 38, 70, 0.90) 0%, rgba(13, 21, 42, 0.95) 55%, rgba(8, 14, 28, 0.98) 100%);
-  backdrop-filter: blur(40px) saturate(190%) contrast(105%);
-  -webkit-backdrop-filter: blur(40px) saturate(190%) contrast(105%);
+  backdrop-filter: blur(16px) saturate(160%);
+  -webkit-backdrop-filter: blur(16px) saturate(160%);
   border: 1px solid rgba(255, 255, 255, 0.16);
   box-shadow: 
     0 18px 45px -10px rgba(0, 0, 0, 0.75),
@@ -5742,7 +5742,7 @@ html[data-theme="dark"] .sv-tmodal-cancel-btn:hover,
   display: flex;
   align-items: center;
   gap: 16px;
-  transition: transform 0.25s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.25s cubic-bezier(0.16, 1, 0.3, 1), border-color 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+  transition: transform 0.22s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.22s cubic-bezier(0.16, 1, 0.3, 1), border-color 0.22s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 .ad-stat::before {
@@ -5781,7 +5781,6 @@ html[data-theme="dark"] .sv-tmodal-cancel-btn:hover,
   color: #38BDF8;
   border: 1px solid rgba(56, 189, 248, 0.3);
   box-shadow: 0 0 16px rgba(56, 189, 248, 0.25);
-  backdrop-filter: blur(8px);
 }
 
 .ad-stat-body {
@@ -5869,7 +5868,6 @@ html[data-theme="dark"] .sv-tmodal-cancel-btn:hover,
     0 0 35px -5px rgba(56, 189, 248, 0.28),
     0 0 20px -2px rgba(255, 255, 255, 0.2);
   animation: revealUp 0.6s cubic-bezier(0.16, 1, 0.3, 1) 300ms both;
-  transition: all 0.3s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 .ad-card-border-glow {
@@ -5881,12 +5879,11 @@ html[data-theme="dark"] .sv-tmodal-cancel-btn:hover,
   opacity: 0.65;
   pointer-events: none;
   z-index: 0;
-  transition: opacity 0.3s ease, filter 0.3s ease;
+  transition: opacity 0.25s ease;
 }
 
 .ad-card-wrapper:hover .ad-card-border-glow {
   opacity: 0.95;
-  filter: blur(12px);
 }
 
 /* Inner card container (dense frosted glass body) */
@@ -5899,8 +5896,8 @@ html[data-theme="dark"] .sv-tmodal-cancel-btn:hover,
   background: 
     radial-gradient(140% 100% at 30% 0%, rgba(255, 255, 255, 0.09) 0%, transparent 60%),
     linear-gradient(145deg, rgba(18, 28, 52, 0.92) 0%, rgba(10, 16, 34, 0.96) 60%, rgba(6, 11, 24, 0.98) 100%);
-  backdrop-filter: blur(40px) saturate(180%);
-  -webkit-backdrop-filter: blur(40px) saturate(180%);
+  backdrop-filter: blur(16px) saturate(160%);
+  -webkit-backdrop-filter: blur(16px) saturate(160%);
   border: 1px solid rgba(255, 255, 255, 0.12);
   box-shadow: inset 0 1px 1.5px 0 rgba(255, 255, 255, 0.35);
   overflow: hidden;
@@ -6150,11 +6147,10 @@ html[data-theme="dark"] .sv-tmodal-cancel-btn:hover,
   padding: 7px 18px;
   border-radius: 999px;
   cursor: pointer;
-  transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+  transition: transform 0.18s cubic-bezier(0.16, 1, 0.3, 1), background-color 0.18s ease, border-color 0.18s ease, color 0.18s ease, box-shadow 0.18s ease;
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  backdrop-filter: blur(10px);
 }
 
 .ad-chip:hover {
@@ -6253,7 +6249,7 @@ html[data-theme="dark"] .sv-tmodal-cancel-btn:hover,
 
 .ad-card .tbl th,
 .tbl th {
-  background: rgba(12, 22, 44, 0.92);
+  background: rgba(12, 22, 44, 0.94);
   color: #E2E8F0;
   font-weight: 800;
   font-size: 12.5px;
@@ -6261,8 +6257,6 @@ html[data-theme="dark"] .sv-tmodal-cancel-btn:hover,
   letter-spacing: 0.05em;
   padding: 14px 14px;
   border-bottom: 2px solid rgba(255, 255, 255, 0.14);
-  backdrop-filter: blur(14px);
-  -webkit-backdrop-filter: blur(14px);
   white-space: nowrap;
   transition: color 0.18s, filter 0.18s, background-color 0.18s;
 }
@@ -7446,13 +7440,13 @@ html[data-theme="light"] .age-pill {
   background: 
     radial-gradient(130% 100% at 20% 0%, rgba(255, 255, 255, 0.14) 0%, rgba(255, 255, 255, 0.02) 55%, transparent 100%),
     linear-gradient(145deg, rgba(22, 36, 68, 0.90) 0%, rgba(12, 20, 40, 0.95) 55%, rgba(7, 13, 26, 0.98) 100%);
-  backdrop-filter: blur(40px) saturate(190%) contrast(105%);
-  -webkit-backdrop-filter: blur(40px) saturate(190%) contrast(105%);
+  backdrop-filter: blur(16px) saturate(160%);
+  -webkit-backdrop-filter: blur(16px) saturate(160%);
   box-shadow: 
     0 18px 45px -10px rgba(0, 0, 0, 0.75),
     0 2px 4px rgba(0, 0, 0, 0.4),
     inset 0 1px 1.5px 0 rgba(255, 255, 255, 0.38);
-  transition: transform 0.25s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.25s cubic-bezier(0.16, 1, 0.3, 1), border-color 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+  transition: transform 0.22s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.22s cubic-bezier(0.16, 1, 0.3, 1), border-color 0.22s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 .track-stats .ad-stat::before {
@@ -7505,7 +7499,6 @@ html[data-theme="light"] .age-pill {
   letter-spacing: 0.6px;
   padding: 3px 10px;
   border-radius: 999px;
-  backdrop-filter: blur(8px);
   flex-shrink: 0;
 }
 

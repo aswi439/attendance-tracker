@@ -1,4 +1,4 @@
-import React, { useEffect, useState, useRef, useCallback } from 'react';
+import React, { useEffect, useState, useRef, useCallback, useMemo } from 'react';
 import { api, todayStr, daysAgoStr, cleanDesignation } from '../api.js';
 import { useTheme, useIntro } from '../App.jsx';
 import { GlassFold } from '@/components/ui/glass-fold';
@@ -54,16 +54,29 @@ function SkeletonRows() {
 
 export default function Supervisor({ me, onSignOut }) {
   const { dark, toggleTheme } = useTheme();
-  const { replayIntro } = useIntro() || {};
+  const { replayIntro, introActive } = useIntro() || {};
   const [scrolled, setScrolled] = useState(false);
 
   useEffect(() => {
+    let rafId = 0;
+    let lastScrolled = window.scrollY > 20;
+    setScrolled(lastScrolled);
     const onScroll = () => {
-      setScrolled(window.scrollY > 20);
+      if (rafId) return;
+      rafId = requestAnimationFrame(() => {
+        rafId = 0;
+        const next = window.scrollY > 20;
+        if (next !== lastScrolled) {
+          lastScrolled = next;
+          setScrolled(next);
+        }
+      });
     };
     window.addEventListener('scroll', onScroll, { passive: true });
-    onScroll();
-    return () => window.removeEventListener('scroll', onScroll);
+    return () => {
+      cancelAnimationFrame(rafId);
+      window.removeEventListener('scroll', onScroll);
+    };
   }, []);
 
   const [date, setDate] = useState(todayStr());
@@ -371,29 +384,39 @@ export default function Supervisor({ me, onSignOut }) {
     }
   }
 
-  const marked = Object.keys(marks).length;
-  const present = Object.values(marks).filter((r) => r.status === 'present').length;
-  const late = Object.values(marks).filter((r) => r.status === 'present' && r.is_late).length;
-  const noWork = Object.values(marks).filter((r) => r.status === 'no_work').length;
-  const absent = Object.values(marks).filter((r) => r.status === 'absent').length;
-  const unmarkedWorkersList = workers.filter((w) => !marks[w.id]);
-  const lateWorkersList = workers.filter((w) => marks[w.id]?.status === 'present' && marks[w.id]?.is_late);
-  const absentWorkersList = workers.filter((w) => marks[w.id]?.status === 'absent');
-  const noWorkWorkersList = workers.filter((w) => marks[w.id]?.status === 'no_work');
-  const byType = {};
-  for (const r of Object.values(marks)) {
-    if (r.status === 'absent') byType[r.leave_type || 'unspecified'] = (byType[r.leave_type || 'unspecified'] || 0) + 1;
-  }
+  const { marked, present, late, noWork, absent, unmarkedWorkersList, lateWorkersList, absentWorkersList, noWorkWorkersList, filtered } = useMemo(() => {
+    const markVals = Object.values(marks);
+    const _marked = Object.keys(marks).length;
+    const _present = markVals.filter((r) => r.status === 'present').length;
+    const _late = markVals.filter((r) => r.status === 'present' && r.is_late).length;
+    const _noWork = markVals.filter((r) => r.status === 'no_work').length;
+    const _absent = markVals.filter((r) => r.status === 'absent').length;
+    const _unmarked = workers.filter((w) => !marks[w.id]);
+    const _lateList = workers.filter((w) => marks[w.id]?.status === 'present' && marks[w.id]?.is_late);
+    const _absentList = workers.filter((w) => marks[w.id]?.status === 'absent');
+    const _noWorkList = workers.filter((w) => marks[w.id]?.status === 'no_work');
 
-  const departments = ['all', ...Array.from(new Set(workers.map((w) => w.department || '').filter(Boolean))).sort()];
+    const qLower = q ? q.toLowerCase() : '';
+    const _filtered = workers.filter((w) => {
+      if (qLower && !w.name.toLowerCase().includes(qLower) && !(w.department || '').toLowerCase().includes(qLower)) return false;
+      if (deptFilter === 'workers' && w.department === 'Ext. Manpower') return false;
+      if (deptFilter === 'ext' && w.department !== 'Ext. Manpower') return false;
+      return true;
+    });
 
-  const workerTypeFilter = deptFilter;
-  const filtered = workers.filter((w) => {
-    if (q && !w.name.toLowerCase().includes(q.toLowerCase()) && !(w.department || '').toLowerCase().includes(q.toLowerCase())) return false;
-    if (workerTypeFilter === 'workers' && w.department === 'Ext. Manpower') return false;
-    if (workerTypeFilter === 'ext' && w.department !== 'Ext. Manpower') return false;
-    return true;
-  });
+    return {
+      marked: _marked,
+      present: _present,
+      late: _late,
+      noWork: _noWork,
+      absent: _absent,
+      unmarkedWorkersList: _unmarked,
+      lateWorkersList: _lateList,
+      absentWorkersList: _absentList,
+      noWorkWorkersList: _noWorkList,
+      filtered: _filtered,
+    };
+  }, [marks, workers, q, deptFilter]);
 
   const anyBusy = busyIds.size > 0;
 
@@ -410,6 +433,7 @@ export default function Supervisor({ me, onSignOut }) {
           speed={0.4}
           scale={1}
           noise={0.08}
+          paused={Boolean(introActive)}
           className="dash-canvas"
         />
       </div>
@@ -420,7 +444,7 @@ export default function Supervisor({ me, onSignOut }) {
         position="top"
         height="165px"
         strength={2.2}
-        divCount={7}
+        divCount={3}
         curve="bezier"
         backgroundWash={dark
           ? 'linear-gradient(180deg, rgba(6, 12, 28, 0.58) 0%, rgba(14, 28, 64, 0.38) 45%, rgba(2, 6, 23, 0.12) 85%, transparent 100%)'

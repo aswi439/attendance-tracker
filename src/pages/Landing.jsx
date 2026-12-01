@@ -4,10 +4,21 @@ import { api } from '../api.js';
 import { useTheme, useIntro } from '../App.jsx';
 import { BrandLogoHeader } from '../components/BrandIntro.jsx';
 
-function BackgroundVideo() {
+function BackgroundVideo({ paused }) {
+  const ref = React.useRef(null);
+  useEffect(() => {
+    const v = ref.current;
+    if (!v) return;
+    if (paused) {
+      v.pause();
+    } else {
+      v.play().catch(() => {});
+    }
+  }, [paused]);
+
   return (
     <div className="bg" aria-hidden="true">
-      <video className="bg-video" autoPlay muted loop playsInline>
+      <video ref={ref} className="bg-video" autoPlay={!paused} muted loop playsInline preload="metadata">
         <source
           src="https://d8j0ntlcm91z4.cloudfront.net/user_38xzZboKViGWJOttwIXH07lWA1P/hf_20260809_012548_ef22562c-c0ae-4816-ad9d-f8922af4e6a7.mp4"
           type="video/mp4"
@@ -55,7 +66,7 @@ const PORTALS = {
 
 export default function Landing({ me, setMe }) {
   const { dark, toggleTheme } = useTheme();
-  const { replayIntro } = useIntro() || {};
+  const { replayIntro, introActive } = useIntro() || {};
   const navigate = useNavigate();
 
   // If already logged in, redirect directly to portal
@@ -101,7 +112,7 @@ export default function Landing({ me, setMe }) {
 
   return (
     <div className="landing-premium has-video-bg">
-      <BackgroundVideo />
+      <BackgroundVideo paused={Boolean(introActive)} />
 
       {/* Top Brand Header Bar */}
       <div className="landing-top-bar" style={{

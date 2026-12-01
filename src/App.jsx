@@ -37,11 +37,13 @@ export default function App() {
   const { me, setMe, signOut } = useAuth();
   const [introKey, setIntroKey] = useState(0);
   const [showIntro, setShowIntro] = useState(true);
+  const [introActive, setIntroActive] = useState(true);
 
   const replayIntro = () => {
     sessionStorage.removeItem('al_taba_intro_seen');
     setIntroKey((k) => k + 1);
     setShowIntro(true);
+    setIntroActive(true);
   };
 
   const [dark, setDark] = useState(() => {
@@ -60,12 +62,16 @@ export default function App() {
 
   return (
     <ThemeContext.Provider value={{ dark, toggleTheme }}>
-      <IntroContext.Provider value={{ replayIntro }}>
+      <IntroContext.Provider value={{ replayIntro, introActive }}>
         {showIntro && (
           <BrandIntro
             key={introKey}
             forcePlay={introKey > 0}
-            onComplete={() => setShowIntro(false)}
+            onRevealStart={() => setIntroActive(false)}
+            onComplete={() => {
+              setIntroActive(false);
+              setShowIntro(false);
+            }}
           />
         )}
         <Routes>

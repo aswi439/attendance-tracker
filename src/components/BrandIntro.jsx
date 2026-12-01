@@ -12,7 +12,7 @@ import './BrandIntro.css';
  * 5. 'reveal'      (5.85s - 6.40s): White flash smoothly dissipates directly to reveal the website
  * 6. 'done'        (6.40s+)       : Intro complete, unmounted
  */
-export default function BrandIntro({ onComplete, forcePlay = false }) {
+export default function BrandIntro({ onComplete, onRevealStart, forcePlay = false }) {
   const [stage, setStage] = useState('playing');
   const [showBrandText, setShowBrandText] = useState(false);
   const [visible, setVisible] = useState(true);
@@ -20,25 +20,55 @@ export default function BrandIntro({ onComplete, forcePlay = false }) {
   const videoRef = useRef(null);
   const transitionStartedRef = useRef(false);
   const zoomingStartedRef = useRef(false);
+  const brandTextShownRef = useRef(false);
+  const timersRef = useRef([]);
 
   useEffect(() => {
-    // Attempt playback immediately on mount
-    if (videoRef.current) {
-      videoRef.current.muted = true;
-      videoRef.current.play().catch(() => {
-        setTimeout(() => {
-          if (!transitionStartedRef.current) triggerWhiteSequence();
-        }, 6000);
-      });
+    const video = videoRef.current;
+    let rafId = 0;
+
+    const checkProgress = () => {
+      if (!video || transitionStartedRef.current) return;
+      const cur = video.currentTime;
+
+      if (cur >= 1.8 && cur < 4.5 && !brandTextShownRef.current && !zoomingStartedRef.current) {
+        brandTextShownRef.current = true;
+        setShowBrandText(true);
+      }
+      if (cur >= 4.7 && !zoomingStartedRef.current) {
+        startZoom();
+      }
+      if (cur >= 5.65) {
+        triggerWhiteSequence();
+        return;
+      }
+      rafId = requestAnimationFrame(checkProgress);
+    };
+
+    if (video) {
+      video.muted = true;
+      video.play()
+        .then(() => {
+          setVideoStarted(true);
+          rafId = requestAnimationFrame(checkProgress);
+        })
+        .catch(() => {
+          const t = setTimeout(() => {
+            if (!transitionStartedRef.current) triggerWhiteSequence();
+          }, 6000);
+          timersRef.current.push(t);
+        });
     }
 
     // Safety timeout: ensure site reveals even if video fails or lags
     const safetyTimer = setTimeout(() => {
       if (!transitionStartedRef.current) triggerWhiteSequence();
     }, 9500);
+    timersRef.current.push(safetyTimer);
 
     return () => {
-      clearTimeout(safetyTimer);
+      cancelAnimationFrame(rafId);
+      timersRef.current.forEach(clearTimeout);
     };
   }, []);
 
@@ -55,25 +85,32 @@ export default function BrandIntro({ onComplete, forcePlay = false }) {
     zoomingStartedRef.current = true;
     setShowBrandText(false);
 
+    // Immediately pause the 1080p intro video so GPU decoder is freed for the white reveal
+    try { videoRef.current?.pause(); } catch {}
+    if (onRevealStart) onRevealStart();
+
     // Step 1: Pure white screen covers viewport as the white arrow fills the camera
     setStage('whitescreen');
 
     // Step 2: Sudden intense white flash burst
-    setTimeout(() => {
+    const t1 = setTimeout(() => {
       setStage('flash');
 
       // Step 3: Dissipate white flash smoothly to reveal the website directly underneath
-      setTimeout(() => {
+      const t2 = setTimeout(() => {
         setStage('reveal');
 
         // Step 4: After flash dissipation finishes (550ms), complete and unmount
-        setTimeout(() => {
+        const t3 = setTimeout(() => {
           setStage('done');
           setVisible(false);
           if (onComplete) onComplete();
         }, 550);
+        timersRef.current.push(t3);
       }, 90);
+      timersRef.current.push(t2);
     }, 85);
+    timersRef.current.push(t1);
   }
 
   function handleTimeUpdate() {
@@ -85,7 +122,8 @@ export default function BrandIntro({ onComplete, forcePlay = false }) {
     }
 
     // Reveal company text beneath logo at ~1.8s
-    if (cur >= 1.8 && cur < 4.5 && !showBrandText && !zoomingStartedRef.current) {
+    if (cur >= 1.8 && cur < 4.5 && !brandTextShownRef.current && !zoomingStartedRef.current) {
+      brandTextShownRef.current = true;
       setShowBrandText(true);
     }
 
@@ -145,6 +183,7 @@ export default function BrandIntro({ onComplete, forcePlay = false }) {
               onLoadedData={() => setVideoStarted(true)}
               className={`bi-video-player ${isZooming ? 'bi-video-zooming' : ''}`}
             />
+            <div className={`bi-zoom-glow ${isZooming ? 'active' : ''}`} aria-hidden="true" />
           </div>
 
           {/* Company Title & Workforce System Badge */}
