@@ -863,8 +863,8 @@ export default function AdminExecutiveDashboard({
               glyphOpacity={0.9}
               gradientOpacity={0.92}
               glow={0.25}
-              softness={0.8}
-              scale={1.25}
+              softness={0.75}
+              scale={1.14}
               flow={0.5}
               speed={0.95}
               grain={0.04}

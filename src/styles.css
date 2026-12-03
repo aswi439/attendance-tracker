@@ -14761,21 +14761,31 @@ html[data-theme="dark"] .ad-lfoot-link {
   left: 0;
   right: 0;
   bottom: 0;
-  height: 75%;
+  height: 63%;
   z-index: 0;
   pointer-events: none;
   border-radius: 0 0 22px 22px;
   overflow: hidden;
-  background: linear-gradient(180deg, #2563eb 0%, #1d4ed8 48%, #102d8a 100%);
-  -webkit-mask-image: linear-gradient(180deg, transparent 0%, rgba(0, 0, 0, 0.72) 10%, #000000 22%, #000000 100%);
-  mask-image: linear-gradient(180deg, transparent 0%, rgba(0, 0, 0, 0.72) 10%, #000000 22%, #000000 100%);
+  background: linear-gradient(180deg, #1d4ed8 0%, #1639b0 48%, #0a194d 80%, #030712 100%);
+  -webkit-mask-image: linear-gradient(180deg, transparent 0%, rgba(0, 0, 0, 0.55) 14%, #000000 30%, #000000 100%);
+  mask-image: linear-gradient(180deg, transparent 0%, rgba(0, 0, 0, 0.55) 14%, #000000 30%, #000000 100%);
   opacity: 1;
 }
 
 .ad-hours-card .ad-bar-yaxis,
 .ad-hours-card .ad-bar-xlabel {
   color: #ffffff;
-  text-shadow: 0 1px 6px rgba(8, 24, 74, 0.9);
+  text-shadow: 0 1px 6px rgba(3, 7, 18, 0.92);
+}
+
+.ad-hours-card .ad-bar-yaxis span:first-child {
+  color: #334155;
+  text-shadow: 0 1px 4px rgba(255, 255, 255, 0.95);
+}
+
+html[data-theme="dark"] .ad-hours-card .ad-bar-yaxis span:first-child {
+  color: #cbd5e1;
+  text-shadow: none;
 }
 
 .ad-hours-card .ad-bar-gridline {
