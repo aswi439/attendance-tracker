@@ -1,13 +1,13 @@
-import React, { useEffect, useState, useCallback, useMemo } from 'react';
+import React, { useEffect, useState, useCallback, useMemo, useRef } from 'react';
 import { Link } from 'react-router-dom';
 import { api, todayStr, formatExperience, calcAge, cleanDesignation } from '../api.js';
 import { useTheme, useIntro } from '../App.jsx';
-import Ring from '../Ring.jsx';
 import { GlassFold } from '@/components/ui/glass-fold';
 import { LiquidNavbar } from '@/components/ui/liquid-glass-navbar';
 import TeamLanyardRail from '@/components/ui/team-lanyard-rail';
 import { BrandLogoHeader } from '../components/BrandIntro.jsx';
 import GradualBlur from '@/components/ui/GradualBlur';
+import AdminExecutiveDashboard from '../components/AdminExecutiveDashboard.jsx';
 import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
 import * as XLSX from 'xlsx';
@@ -568,6 +568,18 @@ export default function Admin({ me, onSignOut }) {
   const [payTypeFilter, setPayTypeFilter] = useState('all');
   const [downloadingAll, setDownloadingAll] = useState(false);
   const [scrolled, setScrolled] = useState(false);
+  const workersSectionRef = useRef(null);
+
+  const scrollToWorkersTable = useCallback(() => {
+    workersSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }, []);
+
+  const handleOpenSitesManager = useCallback(() => {
+    setActiveTab('manage');
+    setTimeout(() => {
+      document.getElementById('admin-company-manager')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }, 80);
+  }, []);
 
   useEffect(() => {
     let rafId = 0;
@@ -838,59 +850,25 @@ export default function Admin({ me, onSignOut }) {
       <div className="page dash-premium ad-page">
 
       {activeTab === 'dashboard' && <>
-      {/* Welcome section */}
-      <div className="ad-welcome">
-        <h1 className="ad-greeting">{greeting}, <span className="ad-user-highlight">Admin</span></h1>
-        <p className="ad-period">Viewing {monthName(month) || 'Full year'} {year}</p>
-      </div>
-
-      {/* Bento stat cards */}
-      <div className="ad-stats">
-        <div className="ad-stat">
-          <div className="ad-stat-icon">👥</div>
-          <div className="ad-stat-body">
-            <div className="ad-stat-num">{data?.todayStats ? <>{data.todayStats.present}<span>/{data.todayStats.totalWorkers}</span></> : '…'}</div>
-            <div className="ad-stat-label">
-              Present today
-              {data?.todayStats && (
-                <div style={{ fontSize: '11px', marginTop: '4px', opacity: 0.88, display: 'flex', gap: '8px', flexWrap: 'wrap', fontWeight: 600 }}>
-                  <span>Late: <strong style={{ color: '#F59E0B' }}>{data.todayStats.late || 0}</strong></span>
-                  <span>Absent: <strong style={{ color: '#EF4444' }}>{data.todayStats.absent || 0}</strong></span>
-                  <span>No Work: <strong style={{ color: '#94A3B8' }}>{data.todayStats.noWork || 0}</strong></span>
-                </div>
-              )}
-            </div>
-          </div>
-          <Ring value={data?.todayStats?.present || 0} max={data?.todayStats?.totalWorkers || 1} color="#62C8E6" trackColor="rgba(255,255,255,0.1)" />
-        </div>
-        <div className="ad-stat ad-stat-accent">
-          <div className="ad-stat-icon">📊</div>
-          <div className="ad-stat-body">
-            <div className="ad-stat-num">{monthlyAvg != null ? <>{monthlyAvg}<span>%</span></> : '—'}</div>
-            <div className="ad-stat-label">Attendance avg · {period}</div>
-          </div>
-          <Ring value={monthlyAvg ?? 0} max={100} color="#62C8E6" trackColor="rgba(255,255,255,0.1)" />
-        </div>
-        <div className="ad-stat ad-stat-warn">
-          <div className="ad-stat-icon">🏥</div>
-          <div className="ad-stat-body">
-            <div className="ad-stat-num">{sumCol(data, 'ml')}<span>d</span></div>
-            <div className="ad-stat-label">ML days · {period}</div>
-          </div>
-        </div>
-        <div className="ad-stat ad-stat-orange">
-          <div className="ad-stat-icon">🚨</div>
-          <div className="ad-stat-body">
-            <div className="ad-stat-num">{sumCol(data, 'emergency')}<span>d</span></div>
-            <div className="ad-stat-label">Emergency days · {period}</div>
-          </div>
-        </div>
-      </div>
+      <AdminExecutiveDashboard
+        data={data}
+        holidays={holidays}
+        year={year}
+        month={month}
+        setYear={setYear}
+        setMonth={setMonth}
+        monthName={monthName}
+        yearsList={years()}
+        greeting={greeting}
+        onNavigateTab={setActiveTab}
+        onScrollToWorkers={scrollToWorkersTable}
+        onScrollToSites={handleOpenSitesManager}
+      />
 
       <ShiftConfigManager />
 
       {/* Worker table card with shiny borders realism wrapper */}
-      <div className="ad-card-wrapper">
+      <div ref={workersSectionRef} className="ad-card-wrapper" style={{ scrollMarginTop: '115px' }}>
         <div className="ad-card-border-glow" aria-hidden="true" />
         <div className="ad-card">
           <div className="ad-card-shine-line" aria-hidden="true" />
@@ -1722,7 +1700,9 @@ export default function Admin({ me, onSignOut }) {
             )}
           </div>
         </div>
-        <CompanyManager />
+        <div id="admin-company-manager" style={{ scrollMarginTop: '115px' }}>
+          <CompanyManager />
+        </div>
         </>
       )}
 
@@ -2446,10 +2426,6 @@ function EditSupervisorModal({ sup, onClose, onSaved }) {
       </div>
     </div>
   );
-}
-
-function sumCol(data, key) {
-  return data?.rows?.reduce((s, r) => s + r[key], 0) ?? '…';
 }
 
 function monthName(m) {

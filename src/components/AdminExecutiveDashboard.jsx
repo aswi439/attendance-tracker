@@ -1,0 +1,1092 @@
+import React, { useMemo, useState } from 'react';
+import { Link } from 'react-router-dom';
+import { todayStr } from '../api.js';
+
+const MONTH_SHORT = ['', 'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+const SITE_TRADE_HINTS = {
+  'Jelnar Electrical/Creek': 'Electrical & Ext.',
+  'DURAT AL FAIHA': 'Electrical & Masonry',
+  'Small Scale Work': 'General & Tiling',
+  'Experts Group/Sensoria': 'HVAC & Plumbing',
+  'Nascon Camelia 515 Vilas': 'Mechanical & Villas',
+  'Man Power Supply': 'External Manpower',
+};
+
+const UAE_HOLIDAY_CAL = [
+  ['01-01', "New Year's Day"],
+  ['03-20', "Isra'a Wal Mi'raj"],
+  ['03-30', 'Eid Al Fitr (Day 1)'],
+  ['03-31', 'Eid Al Fitr (Day 2)'],
+  ['04-01', 'Eid Al Fitr (Day 3)'],
+  ['06-05', 'Arafat Day (Haj)'],
+  ['06-06', 'Eid Al Adha (Day 1)'],
+  ['06-07', 'Eid Al Adha (Day 2)'],
+  ['06-08', 'Eid Al Adha (Day 3)'],
+  ['06-26', 'Al Hijra (Islamic New Year)'],
+  ['09-04', "Prophet Muhammad's Birthday"],
+  ['11-30', 'Commemoration Day'],
+  ['12-02', 'UAE National Day'],
+  ['12-03', 'UAE National Day (Day 2)'],
+];
+
+function computeAvgTenure(rows) {
+  const now = new Date();
+  let totalMonths = 0;
+  let count = 0;
+  for (const r of rows) {
+    if (!r.doj || r.worker_type === 'contract' || r.department === 'Ext. Manpower') continue;
+    const d = new Date(r.doj.includes('T') ? r.doj : r.doj + 'T00:00:00');
+    if (isNaN(d.getTime()) || d > now) continue;
+    const m = (now.getFullYear() - d.getFullYear()) * 12 + (now.getMonth() - d.getMonth());
+    if (m >= 0) {
+      totalMonths += m;
+      count++;
+    }
+  }
+  if (!count) return '—';
+  const avgM = Math.round(totalMonths / count);
+  const yrs = Math.floor(avgM / 12);
+  const mos = avgM % 12;
+  if (yrs === 0) return `${mos} mos`;
+  if (mos === 0) return `${yrs} yrs`;
+  return `${yrs} yrs ${mos} mos`;
+}
+
+function computeAvgAge(rows) {
+  const today = new Date();
+  let sumAge = 0;
+  let count = 0;
+  for (const r of rows) {
+    if (!r.dob) continue;
+    const b = new Date(r.dob.includes('T') ? r.dob : r.dob + 'T00:00:00');
+    if (isNaN(b.getTime())) continue;
+    let age = today.getFullYear() - b.getFullYear();
+    const m = today.getMonth() - b.getMonth();
+    if (m < 0 || (m === 0 && today.getDate() < b.getDate())) age--;
+    if (age > 15 && age < 85) {
+      sumAge += age;
+      count++;
+    }
+  }
+  return count ? Math.round(sumAge / count) : '—';
+}
+
+function formatShortDate(iso) {
+  if (!iso) return '';
+  const [, m, d] = iso.split('-').map(Number);
+  return `${MONTH_SHORT[m] || ''} ${d}`;
+}
+
+function formatFullTodayLabel() {
+  const d = new Date();
+  return d.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
+}
+
+function formatTodayBadge() {
+  const d = new Date();
+  return `${MONTH_SHORT[d.getMonth() + 1]} ${d.getDate()}`.toUpperCase();
+}
+
+function buildDonutArcs(segments, radius, strokeWidth) {
+  const circ = 2 * Math.PI * radius;
+  const total = segments.reduce((s, seg) => s + Math.max(0, seg.value), 0);
+  if (total <= 0) return [];
+  let offset = 0;
+  return segments
+    .filter((s) => s.value > 0)
+    .map((seg) => {
+      const len = (seg.value / total) * circ;
+      const gap = segments.filter((x) => x.value > 0).length > 1 ? Math.min(3, len * 0.25) : 0;
+      const arc = {
+        ...seg,
+        dashArray: `${Math.max(0.5, len - gap)} ${circ}`,
+        dashOffset: -offset,
+      };
+      offset += len;
+      return arc;
+    });
+}
+
+export default function AdminExecutiveDashboard({
+  data,
+  holidays,
+  year,
+  month,
+  setYear,
+  setMonth,
+  monthName,
+  yearsList,
+  greeting,
+  onNavigateTab,
+  onScrollToWorkers,
+  onScrollToSites,
+}) {
+  const [timeRange, setTimeRange] = useState('monthly'); // 'daily' | 'weekly' | 'monthly'
+  const [scope, setScope] = useState('all'); // 'all' | 'company' | 'contract'
+  const [hoveredBarIdx, setHoveredBarIdx] = useState(null);
+
+  const metrics = useMemo(() => {
+    const allRows = data?.rows || [];
+    const scopedRows =
+      scope === 'company'
+        ? allRows.filter((r) => r.worker_type === 'company' || (r.worker_type !== 'contract' && r.department !== 'Ext. Manpower'))
+        : scope === 'contract'
+        ? allRows.filter((r) => r.worker_type === 'contract' || r.department === 'Ext. Manpower')
+        : allRows;
+
+    const companyRows = allRows.filter((r) => r.worker_type === 'company' || (r.worker_type !== 'contract' && r.department !== 'Ext. Manpower'));
+    const extRows = allRows.filter((r) => r.worker_type === 'contract' || r.department === 'Ext. Manpower');
+
+    const mp = month ? 1 : 12;
+    const rawSeries = data?.dailySeries || [];
+    const extractBucket = (dayObj) => {
+      if (scope === 'company') return dayObj.company;
+      if (scope === 'contract') return dayObj.contract;
+      return {
+        dutyHours: (dayObj.company?.dutyHours || 0) + (dayObj.contract?.dutyHours || 0),
+        overtimeHours: (dayObj.company?.overtimeHours || 0) + (dayObj.contract?.overtimeHours || 0),
+        wage: (dayObj.company?.wage || 0) + (dayObj.contract?.wage || 0),
+        present: (dayObj.company?.present || 0) + (dayObj.contract?.present || 0),
+        late: (dayObj.company?.late || 0) + (dayObj.contract?.late || 0),
+        absent: (dayObj.company?.absent || 0) + (dayObj.contract?.absent || 0),
+        noWork: (dayObj.company?.noWork || 0) + (dayObj.contract?.noWork || 0),
+      };
+    };
+
+    // Determine chart bars & range scaling based on Daily / Weekly / Monthly toggle
+    let chartBars = [];
+    let rangeScaleFactor = 1;
+    let rangeBadgeText = month ? `${monthName(month).slice(0, 3).toUpperCase()} ${year}` : year;
+
+    if (timeRange === 'daily') {
+      const todayIso = todayStr();
+      const targetDay = rawSeries.find((d) => d.date === todayIso) || rawSeries[rawSeries.length - 1];
+      rangeScaleFactor = rawSeries.length > 0 ? 1 / rawSeries.length : 1 / 26;
+      rangeBadgeText = targetDay ? formatShortDate(targetDay.date).toUpperCase() : 'TODAY';
+      // Show breakdown of latest active 7 days ending on targetDay with target day highlighted
+      const slice = rawSeries.slice(-7);
+      chartBars = slice.map((d) => {
+        const b = extractBucket(d);
+        return {
+          key: d.date,
+          label: formatShortDate(d.date),
+          dutyHours: Math.round(b.dutyHours * 10) / 10,
+          overtimeHours: Math.round(b.overtimeHours * 10) / 10,
+          wage: Math.round(b.wage),
+        };
+      });
+    } else if (timeRange === 'weekly') {
+      const slice = rawSeries.slice(-7);
+      rangeScaleFactor = rawSeries.length > 0 ? Math.min(1, slice.length / rawSeries.length) : 0.25;
+      rangeBadgeText = 'THIS WEEK';
+      // Group month series into weeks W1..W5 for clean overview if > 7 days exist
+      if (rawSeries.length > 7) {
+        const weekBuckets = {};
+        rawSeries.forEach((d) => {
+          const dayNum = Number(d.date.split('-')[2]) || 1;
+          const wIdx = Math.min(5, Math.ceil(dayNum / 7));
+          const wk = `W${wIdx}`;
+          if (!weekBuckets[wk]) weekBuckets[wk] = { key: wk, label: `Week ${wIdx}`, dutyHours: 0, overtimeHours: 0, wage: 0 };
+          const b = extractBucket(d);
+          weekBuckets[wk].dutyHours += b.dutyHours;
+          weekBuckets[wk].overtimeHours += b.overtimeHours;
+          weekBuckets[wk].wage += b.wage;
+        });
+        chartBars = Object.values(weekBuckets).map((w) => ({
+          ...w,
+          dutyHours: Math.round(w.dutyHours * 10) / 10,
+          overtimeHours: Math.round(w.overtimeHours * 10) / 10,
+          wage: Math.round(w.wage),
+        }));
+      } else {
+        chartBars = slice.map((d) => {
+          const b = extractBucket(d);
+          return {
+            key: d.date,
+            label: formatShortDate(d.date),
+            dutyHours: Math.round(b.dutyHours * 10) / 10,
+            overtimeHours: Math.round(b.overtimeHours * 10) / 10,
+            wage: Math.round(b.wage),
+          };
+        });
+      }
+    } else {
+      // Monthly (or Full Year monthly aggregation if whole year selected)
+      if (!month && rawSeries.length > 35) {
+        const mBuckets = {};
+        rawSeries.forEach((d) => {
+          const mKey = d.date.slice(0, 7);
+          const mNum = Number(d.date.slice(5, 7));
+          if (!mBuckets[mKey]) mBuckets[mKey] = { key: mKey, label: MONTH_SHORT[mNum] || mKey, dutyHours: 0, overtimeHours: 0, wage: 0 };
+          const b = extractBucket(d);
+          mBuckets[mKey].dutyHours += b.dutyHours;
+          mBuckets[mKey].overtimeHours += b.overtimeHours;
+          mBuckets[mKey].wage += b.wage;
+        });
+        chartBars = Object.values(mBuckets).map((m) => ({
+          ...m,
+          dutyHours: Math.round(m.dutyHours * 10) / 10,
+          overtimeHours: Math.round(m.overtimeHours * 10) / 10,
+          wage: Math.round(m.wage),
+        }));
+      } else {
+        chartBars = rawSeries.map((d) => {
+          const b = extractBucket(d);
+          return {
+            key: d.date,
+            label: formatShortDate(d.date),
+            dutyHours: Math.round(b.dutyHours * 10) / 10,
+            overtimeHours: Math.round(b.overtimeHours * 10) / 10,
+            wage: Math.round(b.wage),
+          };
+        });
+      }
+    }
+
+    // Aggregate totals from scoped rows (then scale softly only when daily/weekly is chosen if needed, or exact series sums)
+    let dutyHrs = scopedRows.reduce((s, r) => s + (r.totalDutyHours || 0), 0);
+    let otHrs = scopedRows.reduce((s, r) => s + (r.totalOvertimeHours || 0), 0);
+    let totalWages = scopedRows.reduce((s, r) => s + (r.totalWage || 0), 0);
+
+    if (timeRange === 'daily' && rawSeries.length > 0) {
+      const targetDay = rawSeries.find((d) => d.date === todayStr()) || rawSeries[rawSeries.length - 1];
+      if (targetDay) {
+        const b = extractBucket(targetDay);
+        dutyHrs = b.dutyHours;
+        otHrs = b.overtimeHours;
+        totalWages = b.wage;
+      }
+    } else if (timeRange === 'weekly' && rawSeries.length > 0) {
+      const slice = rawSeries.slice(-7);
+      dutyHrs = slice.reduce((s, d) => s + extractBucket(d).dutyHours, 0);
+      otHrs = slice.reduce((s, d) => s + extractBucket(d).overtimeHours, 0);
+      totalWages = slice.reduce((s, d) => s + extractBucket(d).wage, 0);
+    }
+
+    dutyHrs = Math.round(dutyHrs * 10) / 10;
+    otHrs = Math.round(otHrs * 10) / 10;
+    const totalHrsLogged = Math.round((dutyHrs + otHrs) * 10) / 10;
+    const otSharePct = totalHrsLogged > 0 ? Math.round((otHrs / totalHrsLogged) * 1000) / 10 : 0;
+
+    // Company vs External wages & Overheads
+    const companyWages = Math.round(
+      (scope === 'contract' ? 0 : companyRows.reduce((s, r) => s + (r.totalWage || 0), 0)) *
+        (timeRange === 'monthly' ? 1 : rangeScaleFactor)
+    );
+    const extWages = Math.round(
+      (scope === 'company' ? 0 : extRows.reduce((s, r) => s + (r.totalWage || 0), 0)) *
+        (timeRange === 'monthly' ? 1 : rangeScaleFactor)
+    );
+    const fullFixedOverheads = scopedRows.reduce((s, r) => {
+      const hrs = (r.totalDutyHours || 0) + (r.totalOvertimeHours || 0);
+      return (
+        s +
+        (r.rov_monthly || 0) * mp +
+        (r.transport_monthly || 0) * mp +
+        (r.other_expense_hr || 0) * hrs +
+        (r.additional_allowance || 0) * mp
+      );
+    }, 0);
+    const fixedOverheads = Math.round(fullFixedOverheads * (timeRange === 'monthly' ? 1 : rangeScaleFactor));
+    const displayWages = Math.round(totalWages);
+    const totalSpend = companyWages + extWages + fixedOverheads;
+
+    // Attendance Compliance
+    const sumPresent = scopedRows.reduce((s, r) => s + (r.presentDays || 0), 0);
+    const sumAbsent = scopedRows.reduce((s, r) => s + (r.absentDays || 0), 0);
+    const attPct = sumPresent + sumAbsent > 0 ? Math.round((sumPresent / (sumPresent + sumAbsent)) * 1000) / 10 : 0;
+    const avgHrsPerWorkerDay = sumPresent > 0 ? Math.round(((dutyHrs + otHrs) / (timeRange === 'monthly' ? sumPresent : Math.max(1, chartBars.length * Math.max(1, scopedRows.length * 0.85)))) * 10) / 10 : 8.0;
+    const prevDelta = data?.prevPct != null ? Math.round((attPct - data.prevPct) * 10) / 10 : null;
+
+    // Leaves & Staff Counts per Leave Type
+    const leaveMap = {
+      annual: { key: 'annual', label: 'Annual Leave', color: '#0050C8', days: 0, staff: 0 },
+      ml: { key: 'ml', label: 'Medical (ML)', color: '#EF4444', days: 0, staff: 0 },
+      unpaidNoWork: { key: 'unpaidNoWork', label: 'Unpaid / No Work', color: '#64748B', days: 0, staff: 0 },
+      workRelated: { key: 'workRelated', label: 'Work-Related', color: '#0EA5E9', days: 0, staff: 0 },
+      casualEmer: { key: 'casualEmer', label: 'Casual & Emergency', color: '#F59E0B', days: 0, staff: 0 },
+    };
+    const staffSet = new Set();
+    let topAbsentWorker = null;
+    for (const r of scopedRows) {
+      const aDays = r.annual || 0;
+      const mDays = r.ml || 0;
+      const uDays = (r.unpaid || 0) + (r.noWorkDays || 0) + (r.unspecified || 0);
+      const wDays = r.workRelated || 0;
+      const cDays = (r.casual || 0) + (r.emergency || 0);
+      if (aDays > 0) { leaveMap.annual.days += aDays; leaveMap.annual.staff++; }
+      if (mDays > 0) { leaveMap.ml.days += mDays; leaveMap.ml.staff++; }
+      if (uDays > 0) { leaveMap.unpaidNoWork.days += uDays; leaveMap.unpaidNoWork.staff++; }
+      if (wDays > 0) { leaveMap.workRelated.days += wDays; leaveMap.workRelated.staff++; }
+      if (cDays > 0) { leaveMap.casualEmer.days += cDays; leaveMap.casualEmer.staff++; }
+      const workerMissed = aDays + mDays + uDays + wDays + cDays;
+      if (workerMissed > 0) {
+        staffSet.add(r.id);
+        if (!topAbsentWorker || workerMissed > topAbsentWorker.days) {
+          topAbsentWorker = { id: r.id, name: r.name, days: workerMissed };
+        }
+      }
+    }
+    const leaveItems = Object.values(leaveMap);
+    const totalLeaveDays = leaveItems.reduce((s, l) => s + l.days, 0);
+    const totalStaffWithLeaves = staffSet.size;
+
+    // Active Client Sites Allocation
+    const siteWorkerCounts = {};
+    for (const r of scopedRows) {
+      const sName = r.primarySiteName || (r.primarySite ? r.primarySite.replace(/\s*\(\d+d\)$/, '') : null);
+      if (sName) siteWorkerCounts[sName] = (siteWorkerCounts[sName] || 0) + 1;
+    }
+    const activeSitesList = data?.activeSitesList || Object.keys(SITE_TRADE_HINTS);
+    for (const s of activeSitesList) {
+      if (!(s in siteWorkerCounts)) siteWorkerCounts[s] = 0;
+    }
+    const totalAssigned = Object.values(siteWorkerCounts).reduce((s, n) => s + n, 0) || scopedRows.length || 1;
+    const siteAllocation = Object.entries(siteWorkerCounts)
+      .sort((a, b) => b[1] - a[1])
+      .slice(0, 5)
+      .map(([name, count]) => ({
+        name,
+        tradeHint: SITE_TRADE_HINTS[name] || 'Site Operations',
+        count,
+        pct: totalAssigned > 0 ? Math.round((count / totalAssigned) * 100) : 0,
+      }));
+
+    // Trade / Department Mix
+    const deptCounts = {};
+    for (const r of scopedRows) {
+      const dep = r.department || 'General';
+      deptCounts[dep] = (deptCounts[dep] || 0) + 1;
+    }
+    const tradeMix = Object.entries(deptCounts)
+      .sort((a, b) => b[1] - a[1])
+      .slice(0, 5);
+
+    // Owner lookup
+    const ownerRow = allRows.find((r) => r.designation && String(r.designation).toLowerCase() === 'owner');
+    const ownerName = ownerRow ? ownerRow.name : 'Alli Radha';
+
+    // Upcoming UAE / DB Holiday
+    const todayIso = todayStr();
+    const allHolPairs = [
+      ...(holidays || []).map((h) => ({ date: h.date, name: h.name })),
+      ...UAE_HOLIDAY_CAL.map(([md, name]) => ({ date: `${year}-${md}`, name })),
+    ];
+    const upcomingHols = allHolPairs
+      .filter((h) => h.date >= todayIso)
+      .sort((a, b) => a.date.localeCompare(b.date));
+    const nextHoliday = upcomingHols[0] || { date: `${year}-12-02`, name: 'UAE National Day' };
+
+    return {
+      allCount: allRows.length,
+      companyCount: companyRows.length,
+      extCount: extRows.length,
+      scopedCount: scopedRows.length,
+      activeSitesCount: data?.activeSitesCount || activeSitesList.length || 6,
+      dutyHrs,
+      otHrs,
+      totalHrsLogged,
+      otSharePct,
+      companyWages,
+      extWages,
+      fixedOverheads,
+      displayWages,
+      totalSpend,
+      chartBars,
+      attPct,
+      prevDelta,
+      avgHrsPerWorkerDay: Math.min(16, Math.max(1, avgHrsPerWorkerDay)),
+      leaveItems,
+      leaveAnnualCount: leaveMap.annual.days,
+      leaveMlCount: leaveMap.ml.days,
+      leaveOtherCount: Math.max(0, totalLeaveDays - leaveMap.annual.days - leaveMap.ml.days),
+      totalLeaveDays,
+      totalStaffWithLeaves,
+      topAbsentWorker,
+      siteAllocation,
+      assignedWorkersCount: Object.values(siteWorkerCounts).reduce((s, n) => s + n, 0),
+      tradeMix,
+      avgServiceTenure: computeAvgTenure(allRows),
+      avgAge: computeAvgAge(allRows),
+      ownerName,
+      nextHoliday,
+      rangeBadgeText,
+    };
+  }, [data, holidays, year, month, monthName, timeRange, scope]);
+
+  const ts = data?.todayStats || {};
+  const shiftStart = data?.shiftConfig?.shift_start || '07:00';
+  const shiftEnd = data?.shiftConfig?.shift_end || '16:00';
+  const todayBadge = formatTodayBadge();
+
+  // Donut arcs for Total Company Expense
+  const expenseArcs = buildDonutArcs(
+    [
+      { key: 'company', label: 'Company Wages', color: '#0050C8', value: metrics.companyWages },
+      { key: 'ext', label: 'Ext. Wages', color: '#0EA5E9', value: metrics.extWages },
+      { key: 'overheads', label: 'Fixed Overheads', color: '#10B981', value: metrics.fixedOverheads },
+    ],
+    44,
+    12
+  );
+
+  // Donut arcs for Leaves Breakdown
+  const leaveArcs = buildDonutArcs(
+    metrics.leaveItems.map((item) => ({ key: item.key, label: item.label, color: item.color, value: item.days })),
+    40,
+    11
+  );
+
+  // Semi-circular Attendance Gauge
+  const semiRadius = 74;
+  const semiArcLen = Math.PI * semiRadius;
+  const semiFill = (Math.min(100, Math.max(0, metrics.attPct)) / 100) * semiArcLen;
+
+  // Bar Chart Geometry
+  const maxBarHours = Math.max(
+    40,
+    ...metrics.chartBars.map((b) => (b.dutyHours || 0) + (b.overtimeHours || 0))
+  );
+  const yCeiling = Math.ceil(maxBarHours / 40) * 40;
+  const yTicks = [yCeiling, Math.round(yCeiling * 0.75), Math.round(yCeiling * 0.5), Math.round(yCeiling * 0.25), 0];
+  const defaultHighlightIdx = useMemo(() => {
+    if (!metrics.chartBars.length) return -1;
+    let maxIdx = 0;
+    let maxVal = -1;
+    metrics.chartBars.forEach((b, i) => {
+      const sum = (b.dutyHours || 0) + (b.overtimeHours || 0);
+      if (sum >= maxVal) {
+        maxVal = sum;
+        maxIdx = i;
+      }
+    });
+    return maxIdx;
+  }, [metrics.chartBars]);
+  const activeBarIdx = hoveredBarIdx !== null && metrics.chartBars[hoveredBarIdx] ? hoveredBarIdx : defaultHighlightIdx;
+  const activeBar = activeBarIdx >= 0 ? metrics.chartBars[activeBarIdx] : null;
+
+  const pendingBadgeCount = ts.pendingClockOut > 0 ? ts.pendingClockOut : (ts.unmarked || 0);
+  const pendingBadgeLabel = ts.pendingClockOut > 0 ? 'Pending Clock-Outs' : 'Unmarked Today';
+
+  return (
+    <div className="ad-exec-root">
+      {/* Sub-header Greeting + Daily/Weekly/Monthly + Month & Scope Filters */}
+      <div className="ad-exec-topbar">
+        <div className="ad-welcome">
+          <h1 className="ad-greeting">{greeting}, <span className="ad-user-highlight">Admin</span></h1>
+          <p className="ad-period">Today: {formatFullTodayLabel()} &nbsp;·&nbsp; AL TABA Technical Services L.L.C</p>
+        </div>
+
+        <div className="ad-exec-controls">
+          <div className="ad-range-seg" role="group" aria-label="Timeframe switcher">
+            {[
+              ['daily', 'Daily'],
+              ['weekly', 'Weekly'],
+              ['monthly', 'Monthly'],
+            ].map(([val, lbl]) => (
+              <button
+                key={val}
+                type="button"
+                className={`ad-range-btn${timeRange === val ? ' active' : ''}`}
+                onClick={() => {
+                  setHoveredBarIdx(null);
+                  setTimeRange(val);
+                }}
+              >
+                {lbl}
+              </button>
+            ))}
+          </div>
+
+          <div className="ad-pill-select-wrap">
+            <select
+              className="ad-pill-select"
+              value={`${year}-${month}`}
+              onChange={(e) => {
+                const [y, m] = e.target.value.split('-');
+                setYear(y);
+                setMonth(m || '');
+              }}
+              aria-label="Select month and year"
+            >
+              {yearsList.map((y) => (
+                <React.Fragment key={y}>
+                  <option value={`${y}-`}>Full Year {y}</option>
+                  {Array.from({ length: 12 }, (_, i) => {
+                    const m = String(i + 1).padStart(2, '0');
+                    return <option key={`${y}-${m}`} value={`${y}-${m}`}>{monthName(m)} {y}</option>;
+                  })}
+                </React.Fragment>
+              ))}
+            </select>
+          </div>
+
+          <div className="ad-pill-select-wrap">
+            <select
+              className="ad-pill-select"
+              value={scope}
+              onChange={(e) => setScope(e.target.value)}
+              aria-label="Filter staff scope"
+            >
+              <option value="all">All Staff ({metrics.allCount})</option>
+              <option value="company">Company ({metrics.companyCount})</option>
+              <option value="contract">Ext. Manpower ({metrics.extCount})</option>
+            </select>
+          </div>
+        </div>
+      </div>
+
+      {/* ROW 1 — 4 Slim Executive KPI Cards (Zero Duplicated Money Numbers) */}
+      <div className="ad-exec-kpis">
+        <div className="ad-kpi-card">
+          <div className="ad-kpi-main">
+            <span className="ad-kpi-eyebrow">TODAY · {todayBadge} HEADCOUNT</span>
+            <div className="ad-kpi-val">
+              {data?.todayStats ? <>{ts.present || 0} <span className="ad-kpi-slash">/ {ts.totalWorkers || metrics.allCount}</span></> : '—'}
+            </div>
+            <div className="ad-kpi-dots">
+              <span><i className="dot green" /> {ts.onTime ?? 0} On-Time</span>
+              <span><i className="dot amber" /> {ts.late ?? 0} Late</span>
+              <span><i className="dot red" /> {ts.absent ?? 0} Absent</span>
+            </div>
+          </div>
+          <div className="ad-kpi-ico-box" aria-hidden="true">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" />
+              <circle cx="9" cy="7" r="4" />
+              <path d="M23 21v-2a4 4 0 0 0-3-3.87" />
+              <path d="M16 3.13a4 4 0 0 1 0 7.75" />
+            </svg>
+          </div>
+        </div>
+
+        <div className="ad-kpi-card">
+          <div className="ad-kpi-main">
+            <span className="ad-kpi-eyebrow">TODAY · SHIFT ({shiftStart}–{shiftEnd})</span>
+            <div className="ad-kpi-val">{data?.todayStats ? `${ts.loggedHours ?? 0} hrs` : '—'}</div>
+            <div className="ad-kpi-foot-row">
+              <span className="ad-kpi-sub">{ts.clockedIn ?? 0} clocked in · {ts.pendingClockOut ?? 0} pending out</span>
+              <button type="button" className="ad-inline-link" onClick={onScrollToWorkers}>Roster ›</button>
+            </div>
+          </div>
+          <div className="ad-kpi-ico-box" aria-hidden="true">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+              <circle cx="12" cy="12" r="10" />
+              <polyline points="12 6 12 12 16 14" />
+            </svg>
+          </div>
+        </div>
+
+        <div className="ad-kpi-card">
+          <div className="ad-kpi-main">
+            <span className="ad-kpi-eyebrow">OVERTIME · {metrics.rangeBadgeText}</span>
+            <div className="ad-kpi-val">{data ? `${metrics.otHrs} hrs` : '—'}</div>
+            <div className="ad-kpi-sub">{metrics.otSharePct}% of {metrics.totalHrsLogged} total hours logged</div>
+          </div>
+          <div className="ad-kpi-ico-box" aria-hidden="true">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+              <polygon points="12 2 2 7 12 12 22 7 12 2" />
+              <polyline points="2 17 12 22 22 17" />
+              <polyline points="2 12 12 17 22 12" />
+            </svg>
+          </div>
+        </div>
+
+        <div className="ad-kpi-card">
+          <div className="ad-kpi-main">
+            <span className="ad-kpi-eyebrow">LEAVES &amp; ABSENCES · {metrics.rangeBadgeText}</span>
+            <div className="ad-kpi-val">{data ? `${metrics.totalLeaveDays} days` : '—'}</div>
+            <div className="ad-kpi-sub">
+              {metrics.leaveAnnualCount} Annual &nbsp;·&nbsp; {metrics.leaveMlCount} ML &nbsp;·&nbsp; {metrics.leaveOtherCount} Other
+            </div>
+          </div>
+          <div className="ad-kpi-ico-box" aria-hidden="true">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+              <rect x="3" y="4" width="18" height="18" rx="2" ry="2" />
+              <line x1="16" y1="2" x2="16" y2="6" />
+              <line x1="8" y1="2" x2="8" y2="6" />
+              <line x1="3" y1="10" x2="21" y2="10" />
+            </svg>
+          </div>
+        </div>
+      </div>
+
+      {/* ROW 2 — 2 Spacious Cards: Electric-Blue 3D Hero + Total Company Expense Donut */}
+      <div className="ad-exec-mid-row">
+        <div className="ad-hero-banner">
+          <img
+            src="/admin-hero-engineer.jpg"
+            alt="AL TABA Site Engineer"
+            className="ad-hero-engineer-img"
+            loading="eager"
+          />
+          <div className="ad-hero-content">
+            <h2 className="ad-hero-title">Welcome back, Admin</h2>
+            <p className="ad-hero-sub">Check workforce attendance, payroll &amp; site operations</p>
+
+            <div className="ad-hero-stats-pill">
+              <div className="ad-hero-stat-item">
+                <div className="ad-hero-stat-ico">
+                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                    <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" />
+                    <circle cx="9" cy="7" r="4" />
+                    <path d="M23 21v-2a4 4 0 0 0-3-3.87" />
+                    <path d="M16 3.13a4 4 0 0 1 0 7.75" />
+                  </svg>
+                </div>
+                <div>
+                  <div className="ad-hero-stat-num">{metrics.allCount}</div>
+                  <div className="ad-hero-stat-lbl">Active Workers</div>
+                  <div className="ad-hero-stat-meta">{metrics.companyCount} Company · {metrics.extCount} Ext.</div>
+                </div>
+              </div>
+
+              <div className="ad-hero-stat-divider" />
+
+              <div className="ad-hero-stat-item">
+                <div className="ad-hero-stat-ico">
+                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                    <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z" />
+                    <circle cx="12" cy="10" r="3" />
+                  </svg>
+                </div>
+                <div>
+                  <div className="ad-hero-stat-num">{metrics.activeSitesCount}</div>
+                  <div className="ad-hero-stat-lbl">Active Sites</div>
+                  <div className="ad-hero-stat-meta">Owner: {metrics.ownerName}</div>
+                </div>
+              </div>
+            </div>
+
+            <button
+              type="button"
+              className="ad-hero-cta-btn"
+              onClick={() => onNavigateTab('manage')}
+            >
+              Manage Workers →
+            </button>
+          </div>
+        </div>
+
+        <div className="ad-white-card ad-expense-card">
+          <div className="ad-wcard-head">
+            <div>
+              <h3 className="ad-wcard-title">Total Company Expense</h3>
+              <p className="ad-wcard-sub">
+                {timeRange === 'daily' ? 'Estimated daily' : timeRange === 'weekly' ? 'Weekly' : 'All monthly'} wages &amp; fixed overheads
+              </p>
+            </div>
+            <button type="button" className="ad-card-link" onClick={() => onNavigateTab('payroll')}>
+              Open Payroll →
+            </button>
+          </div>
+
+          <div className="ad-expense-body">
+            <div className="ad-expense-rows">
+              <div className="ad-expense-row">
+                <div className="ad-exp-left">
+                  <span className="ad-exp-ico blue">
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                      <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" />
+                      <circle cx="9" cy="7" r="4" />
+                    </svg>
+                  </span>
+                  <span>Company Staff Wages ({metrics.companyCount})</span>
+                </div>
+                <strong>AED {metrics.companyWages.toLocaleString()}</strong>
+              </div>
+
+              <div className="ad-expense-row">
+                <div className="ad-exp-left">
+                  <span className="ad-exp-ico cyan">
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                      <path d="M2 18a1 1 0 0 0 1 1h18a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1H3a1 1 0 0 0-1 1v2z" />
+                      <path d="M10 10V5a1 1 0 0 1 1-1h2a1 1 0 0 1 1 1v5" />
+                      <path d="M4 15v-3a8 8 0 0 1 16 0v3" />
+                    </svg>
+                  </span>
+                  <span>Ext. Manpower Wages ({metrics.extCount})</span>
+                </div>
+                <strong>AED {metrics.extWages.toLocaleString()}</strong>
+              </div>
+
+              <div className="ad-expense-row">
+                <div className="ad-exp-left">
+                  <span className="ad-exp-ico emerald">
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                      <polygon points="12 2 2 7 12 12 22 7 12 2" />
+                      <polyline points="2 17 12 22 22 17" />
+                    </svg>
+                  </span>
+                  <span>Fixed Overheads (ROV &amp; Transport)</span>
+                </div>
+                <strong>AED {metrics.fixedOverheads.toLocaleString()}</strong>
+              </div>
+            </div>
+
+            <div className="ad-donut-wrap">
+              <svg viewBox="0 0 120 120" className="ad-donut-svg" aria-label="Total company spend donut chart">
+                <circle cx="60" cy="60" r="44" fill="none" className="ad-donut-track" strokeWidth="12" />
+                {expenseArcs.map((arc) => (
+                  <circle
+                    key={arc.key}
+                    cx="60"
+                    cy="60"
+                    r="44"
+                    fill="none"
+                    stroke={arc.color}
+                    strokeWidth="12"
+                    strokeLinecap="round"
+                    strokeDasharray={arc.dashArray}
+                    strokeDashoffset={arc.dashOffset}
+                    transform="rotate(-90 60 60)"
+                  />
+                ))}
+              </svg>
+              <div className="ad-donut-center">
+                <span className="ad-donut-cur">AED</span>
+                <strong className="ad-donut-total">{metrics.totalSpend.toLocaleString()}</strong>
+                <span className="ad-donut-lbl">Total Spend</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* ROW 3 — 2 Analytical Cards: Daily Work Hours Bar Chart + Attendance Rate Semi-Circle Gauge */}
+      <div className="ad-exec-chart-row">
+        <div className="ad-white-card ad-hours-card">
+          <div className="ad-wcard-head wrap">
+            <div>
+              <h3 className="ad-wcard-title">
+                {timeRange === 'weekly' ? 'Weekly Work Hours Breakdown' : timeRange === 'daily' ? 'Recent Daily Work Hours' : 'Daily Work Hours Breakdown'}
+              </h3>
+            </div>
+            <div className="ad-hours-head-right">
+              <div className="ad-chart-legend">
+                <span><i className="leg-dot duty" /> Regular Duty ({metrics.dutyHrs}h)</span>
+                <span><i className="leg-dot ot" /> Overtime ({metrics.otHrs}h)</span>
+              </div>
+              <button type="button" className="ad-elaborate-btn" onClick={() => onNavigateTab('employees')}>
+                Elaborate View →
+              </button>
+            </div>
+          </div>
+
+          <div className="ad-bar-chart-shell">
+            <div className="ad-bar-yaxis">
+              {yTicks.map((t) => (
+                <span key={t}>{t}h</span>
+              ))}
+            </div>
+            <div className="ad-bar-plot-area" onMouseLeave={() => setHoveredBarIdx(null)}>
+              <div className="ad-bar-gridlines" aria-hidden="true">
+                {yTicks.map((t) => (
+                  <div key={t} className="ad-bar-gridline" />
+                ))}
+              </div>
+
+              {metrics.chartBars.length === 0 ? (
+                <div className="ad-bar-empty">No attendance hours logged for this period yet.</div>
+              ) : (
+                <div className="ad-bars-flex">
+                  {metrics.chartBars.map((b, idx) => {
+                    const total = b.dutyHours + b.overtimeHours;
+                    const dutyPct = Math.min(100, (b.dutyHours / yCeiling) * 100);
+                    const otPct = Math.min(100 - dutyPct, (b.overtimeHours / yCeiling) * 100);
+                    const isActive = idx === activeBarIdx;
+                    const showLabel =
+                      metrics.chartBars.length <= 10 ||
+                      idx === 0 ||
+                      idx === metrics.chartBars.length - 1 ||
+                      idx % Math.ceil(metrics.chartBars.length / 6) === 0;
+                    return (
+                      <div
+                        key={b.key}
+                        className={`ad-bar-col${isActive ? ' active' : ''}`}
+                        onMouseEnter={() => setHoveredBarIdx(idx)}
+                        onClick={() => setHoveredBarIdx(idx)}
+                      >
+                        {isActive && activeBar && (
+                          <div className="ad-bar-tooltip">
+                            {activeBar.label} · Duty {activeBar.dutyHours}h · OT {activeBar.overtimeHours}h
+                          </div>
+                        )}
+                        <div className="ad-bar-stack" style={{ height: `${Math.max(4, Math.min(100, (total / yCeiling) * 100))}%` }}>
+                          {b.overtimeHours > 0 && (
+                            <div
+                              className="ad-bar-seg ot"
+                              style={{ height: `${total > 0 ? (otPct / ((total / yCeiling) * 100)) * 100 : 0}%` }}
+                            />
+                          )}
+                          <div
+                            className="ad-bar-seg duty"
+                            style={{ height: `${total > 0 ? (dutyPct / ((total / yCeiling) * 100)) * 100 : 100}%` }}
+                          />
+                        </div>
+                        <span className={`ad-bar-xlabel${showLabel ? '' : ' hidden-lbl'}`}>{b.label}</span>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+
+        <div className="ad-white-card ad-att-card">
+          <div className="ad-wcard-head">
+            <div>
+              <h3 className="ad-wcard-title">Attendance Rate</h3>
+              <p className="ad-wcard-sub">{timeRange === 'daily' ? 'Today / Latest' : timeRange === 'weekly' ? 'Weekly Avg' : 'Monthly Avg'} · {monthName(month) || 'Year'} {year}</p>
+            </div>
+            <button type="button" className="ad-card-link" onClick={onScrollToWorkers}>
+              Details →
+            </button>
+          </div>
+
+          <div className="ad-semi-gauge-wrap">
+            <svg viewBox="0 0 180 105" className="ad-semi-svg" aria-label="Attendance rate gauge">
+              <defs>
+                <linearGradient id="attSemiGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+                  <stop offset="0%" stopColor="#0050C8" />
+                  <stop offset="100%" stopColor="#0EA5E9" />
+                </linearGradient>
+              </defs>
+              <path
+                d="M 16 90 A 74 74 0 0 1 164 90"
+                fill="none"
+                className="ad-semi-track"
+                strokeWidth="14"
+                strokeLinecap="round"
+              />
+              <path
+                d="M 16 90 A 74 74 0 0 1 164 90"
+                fill="none"
+                stroke="url(#attSemiGrad)"
+                strokeWidth="14"
+                strokeLinecap="round"
+                strokeDasharray={`${semiFill} ${semiArcLen}`}
+              />
+            </svg>
+            <div className="ad-semi-center">
+              <div className="ad-semi-val">{metrics.attPct}%</div>
+              <div className={`ad-semi-delta${metrics.prevDelta != null && metrics.prevDelta < 0 ? ' neg' : ''}`}>
+                {metrics.prevDelta != null
+                  ? `${metrics.prevDelta >= 0 ? '↗ +' : '↘ '}${metrics.prevDelta}% vs previous month`
+                  : 'Target ≥ 90% compliance'}
+              </div>
+            </div>
+            <div className="ad-semi-bounds">
+              <span>0%</span>
+              <span>100%</span>
+            </div>
+          </div>
+
+          <div className="ad-att-foot-pill">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+              <circle cx="12" cy="12" r="10" />
+              <polyline points="12 6 12 12 16 14" />
+            </svg>
+            <span>Avg {metrics.avgHrsPerWorkerDay}h worked / worker / day</span>
+          </div>
+        </div>
+      </div>
+
+      {/* ROW 4 — Part 2 Upper Row: Active Client Sites & Practical Team Leaves / UAE Holidays */}
+      <div className="ad-exec-lower-row">
+        <div className="ad-white-card ad-sites-card">
+          <div className="ad-wcard-head">
+            <div className="ad-wcard-title-row">
+              <span className="ad-card-title-ico">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                  <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z" />
+                  <circle cx="12" cy="10" r="3" />
+                </svg>
+              </span>
+              <div>
+                <h3 className="ad-wcard-title">Active Client Site Allocation</h3>
+                <p className="ad-wcard-sub">{metrics.assignedWorkersCount || metrics.scopedCount} workers deployed across {metrics.activeSitesCount} active sites</p>
+              </div>
+            </div>
+            <button type="button" className="ad-card-link" onClick={onScrollToSites}>
+              Manage Sites →
+            </button>
+          </div>
+
+          <div className="ad-sites-list">
+            {metrics.siteAllocation.map((site) => (
+              <div key={site.name} className="ad-site-row">
+                <div className="ad-site-info">
+                  <span className="ad-site-pin-badge" aria-hidden="true">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round">
+                      <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z" />
+                      <circle cx="12" cy="10" r="3" />
+                    </svg>
+                  </span>
+                  <div className="ad-site-labels">
+                    <span className="ad-site-name">{site.name}</span>
+                    <span className="ad-site-trade">{site.tradeHint}</span>
+                  </div>
+                </div>
+                <div className="ad-site-bar-track">
+                  <div className="ad-site-bar-fill" style={{ width: `${Math.max(site.count > 0 ? 8 : 0, site.pct)}%` }} />
+                </div>
+                <div className="ad-site-count">
+                  <strong>{site.count} worker{site.count === 1 ? '' : 's'}</strong>
+                  <span>· {site.pct}%</span>
+                </div>
+              </div>
+            ))}
+          </div>
+
+          <div className="ad-trade-strip">
+            <span className="ad-trade-lbl">By Trade:</span>
+            <div className="ad-trade-items">
+              {metrics.tradeMix.map(([dep, cnt], i) => (
+                <React.Fragment key={dep}>
+                  {i > 0 && <span className="ad-trade-sep">|</span>}
+                  <span>{dep} <strong>{cnt}</strong></span>
+                </React.Fragment>
+              ))}
+            </div>
+          </div>
+        </div>
+
+        <div className="ad-white-card ad-leaves-card">
+          <div className="ad-wcard-head">
+            <div className="ad-wcard-title-row">
+              <span className="ad-card-title-ico">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                  <rect x="3" y="4" width="18" height="18" rx="2" ry="2" />
+                  <line x1="16" y1="2" x2="16" y2="6" />
+                  <line x1="8" y1="2" x2="8" y2="6" />
+                  <line x1="3" y1="10" x2="21" y2="10" />
+                </svg>
+              </span>
+              <div>
+                <h3 className="ad-wcard-title">Team Leaves &amp; Holidays</h3>
+                <p className="ad-wcard-sub">
+                  {metrics.totalLeaveDays} total days missed across {metrics.totalStaffWithLeaves} employees · {monthName(month) || 'Year'} {year}
+                </p>
+              </div>
+            </div>
+            <button type="button" className="ad-card-link" onClick={() => onNavigateTab('holidays')}>
+              Calendar →
+            </button>
+          </div>
+
+          <div className="ad-leaves-body">
+            <div className="ad-leaves-donut-wrap">
+              <svg viewBox="0 0 110 110" className="ad-leaves-donut-svg" aria-label="Team leaves donut chart">
+                <circle cx="55" cy="55" r="40" fill="none" className="ad-donut-track" strokeWidth="11" />
+                {leaveArcs.map((arc) => (
+                  <circle
+                    key={arc.key}
+                    cx="55"
+                    cy="55"
+                    r="40"
+                    fill="none"
+                    stroke={arc.color}
+                    strokeWidth="11"
+                    strokeDasharray={arc.dashArray}
+                    strokeDashoffset={arc.dashOffset}
+                    transform="rotate(-90 55 55)"
+                  />
+                ))}
+              </svg>
+              <div className="ad-donut-center">
+                <strong className="ad-leaves-total">{metrics.totalLeaveDays} Days</strong>
+                <span className="ad-leaves-staff">Across {metrics.totalStaffWithLeaves} Staff</span>
+              </div>
+            </div>
+
+            <div className="ad-leaves-rows">
+              {metrics.leaveItems.map((item) => (
+                <div key={item.key} className="ad-leave-row">
+                  <span className="ad-leave-lbl">
+                    <i className="ad-leave-dot" style={{ background: item.color }} />
+                    {item.label}
+                  </span>
+                  <span className="ad-leave-val">
+                    <strong>{item.days}d</strong>
+                    <span className="ad-leave-staff-cnt">· {item.staff} staff</span>
+                  </span>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          <div className="ad-leaves-alerts">
+            <div className="ad-leave-alert-strip warn">
+              <span className="ad-alert-txt">
+                <strong>Absent Today ({ts.absent ?? 0}):</strong>{' '}
+                {ts.absentTodayList && ts.absentTodayList.length > 0 ? (
+                  ts.absentTodayList.slice(0, 2).map((aw, idx) => (
+                    <React.Fragment key={aw.id}>
+                      {idx > 0 && ', '}
+                      <Link to={`/admin/worker/${aw.id}`} className="ad-alert-link">{aw.name}</Link>
+                    </React.Fragment>
+                  ))
+                ) : (
+                  'None today'
+                )}
+              </span>
+              {metrics.topAbsentWorker && (
+                <Link to={`/admin/worker/${metrics.topAbsentWorker.id}`} className="ad-alert-top-link">
+                  Top: {metrics.topAbsentWorker.name.split(' ')[0]} ({metrics.topAbsentWorker.days}d) →
+                </Link>
+              )}
+            </div>
+
+            <div className="ad-leave-alert-strip info">
+              <span className="ad-alert-txt">
+                <span className="ad-uae-flag" aria-hidden="true">🇦🇪</span>
+                <strong>Upcoming Holiday:</strong> {metrics.nextHoliday.name} — {formatShortDate(metrics.nextHoliday.date)}
+              </span>
+              <button type="button" className="ad-alert-top-link" onClick={() => onNavigateTab('holidays')}>
+                OT Rules →
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* ROW 5 — Slim Company, Demographics & Author Details Bar */}
+      <div className="ad-exec-author-bar">
+        <div className="ad-author-left">
+          <span className="ad-author-item">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" />
+              <circle cx="9" cy="7" r="4" />
+            </svg>
+            Avg. Service Tenure: <strong>{metrics.avgServiceTenure}</strong>
+          </span>
+          <span className="ad-author-sep">|</span>
+          <span className="ad-author-item">
+            Avg. Age: <strong>{metrics.avgAge !== '—' ? `${metrics.avgAge} yrs` : '—'}</strong>
+          </span>
+          <span className="ad-author-sep">|</span>
+          <span className="ad-author-item">
+            <i className="ad-online-dot" />
+            <strong>{data?.activeSupervisorsCount ?? 1} Supervisor{(data?.activeSupervisorsCount ?? 1) === 1 ? '' : 's'} Online</strong>
+          </span>
+          {pendingBadgeCount > 0 && (
+            <button type="button" className="ad-pending-pill" onClick={onScrollToWorkers}>
+              🔔 {pendingBadgeCount} {pendingBadgeLabel} →
+            </button>
+          )}
+        </div>
+
+        <div className="ad-author-right">
+          <span className="ad-author-item">🏢 <strong>AL TABA Technical Services L.L.C</strong> · Dubai, UAE</span>
+          <span className="ad-author-sep">|</span>
+          <span className="ad-author-item">Owner: <strong>{metrics.ownerName}</strong></span>
+          <span className="ad-author-sep">|</span>
+          <span className="ad-author-item">&lt;/&gt; Author: <strong>WorkTrack Console</strong></span>
+        </div>
+      </div>
+    </div>
+  );
+}
