@@ -561,16 +561,26 @@ export default function AdminExecutiveDashboard({
     const ownerRow = allRows.find((r) => r.designation && String(r.designation).toLowerCase() === 'owner');
     const ownerName = ownerRow ? ownerRow.name : 'Alli Radha';
 
-    // Upcoming UAE / DB Holiday
+    // Upcoming UAE / DB Holidays (deduplicated, spanning into next year if late December)
     const todayIso = todayStr();
+    const nextYr = String(Number(year) + 1);
     const allHolPairs = [
       ...(holidays || []).map((h) => ({ date: h.date, name: h.name })),
       ...UAE_HOLIDAY_CAL.map(([md, name]) => ({ date: `${year}-${md}`, name })),
+      ...UAE_HOLIDAY_CAL.map(([md, name]) => ({ date: `${nextYr}-${md}`, name })),
     ];
-    const upcomingHols = allHolPairs
-      .filter((h) => h.date >= todayIso)
-      .sort((a, b) => a.date.localeCompare(b.date));
-    const nextHoliday = upcomingHols[0] || { date: `${year}-12-02`, name: 'UAE National Day' };
+    const seenHolDates = new Set();
+    const upcomingHolidays = allHolPairs
+      .filter((h) => h.date && h.date >= todayIso)
+      .sort((a, b) => a.date.localeCompare(b.date))
+      .filter((h) => {
+        if (seenHolDates.has(h.date)) return false;
+        seenHolDates.add(h.date);
+        return true;
+      })
+      .slice(0, 3);
+    const nextHoliday = upcomingHolidays[0] || { date: `${year}-12-03`, name: 'UAE National Day' };
+    const deployedSitesCount = siteAllocation.filter((s) => s.count > 0).length;
 
     return {
       allCount: allRows.length,
@@ -608,12 +618,14 @@ export default function AdminExecutiveDashboard({
       totalStaffWithLeaves,
       topAbsentWorker,
       siteAllocation,
+      deployedSitesCount,
       assignedWorkersCount: Object.values(siteWorkerCounts).reduce((s, n) => s + n, 0),
       tradeMix,
       avgServiceTenure: computeAvgTenure(allRows),
       avgAge: computeAvgAge(allRows),
       ownerName,
       nextHoliday,
+      upcomingHolidays,
       rangeBadgeText,
     };
   }, [data, holidays, year, month, monthName, timeRange, scope]);
@@ -1126,8 +1138,8 @@ export default function AdminExecutiveDashboard({
           <svg className="ad-skyline-bg" viewBox="0 0 360 110" fill="none" aria-hidden="true">
             <defs>
               <linearGradient id="dubaiSkyGrad" x1="0%" y1="0%" x2="0%" y2="100%">
-                <stop offset="0%" stopColor="#0066FF" stopOpacity="0.22" />
-                <stop offset="70%" stopColor="#38BDF8" stopOpacity="0.1" />
+                <stop offset="0%" stopColor="#0066FF" stopOpacity="0.2" />
+                <stop offset="70%" stopColor="#38BDF8" stopOpacity="0.09" />
                 <stop offset="100%" stopColor="#38BDF8" stopOpacity="0" />
               </linearGradient>
             </defs>
@@ -1151,7 +1163,7 @@ export default function AdminExecutiveDashboard({
                   <h3 className="ad-wcard-title">Active Client Site Allocation</h3>
                   <span className="ad-light-badge-pill">
                     <i className="ad-light-badge-dot" />
-                    {metrics.activeSitesCount} Sites
+                    {metrics.deployedSitesCount}/{metrics.activeSitesCount} Active
                   </span>
                 </div>
                 <p className="ad-wcard-sub">{metrics.assignedWorkersCount || metrics.scopedCount} workers deployed across Dubai client sites</p>
@@ -1162,15 +1174,22 @@ export default function AdminExecutiveDashboard({
             </button>
           </div>
 
-          {/* Stacked Multi-Segment Site Split Bar */}
-          <div className="ad-site-split-wrap">
-            <div className="ad-site-split-top">
-              <span className="ad-site-split-lbl">Site Deployment Split</span>
-              <span className="ad-site-split-val">{metrics.assignedWorkersCount || metrics.scopedCount} Assigned Staff</span>
+          {/* Cobalt Overview Strip */}
+          <div className="ad-site-hero-bar">
+            <div className="ad-site-hero-stats">
+              <div className="ad-site-hero-kpi">
+                <span className="ad-site-hero-lbl">Deployed Sites</span>
+                <strong>{metrics.deployedSitesCount} <span>/ {metrics.activeSitesCount}</span></strong>
+              </div>
+              <div className="ad-site-hero-div" />
+              <div className="ad-site-hero-kpi">
+                <span className="ad-site-hero-lbl">Assigned Staff</span>
+                <strong>{metrics.assignedWorkersCount || metrics.scopedCount} <span>/ {metrics.scopedCount}</span></strong>
+              </div>
             </div>
             <div className="ad-site-split-track" role="img" aria-label="Site allocation distribution">
               {(() => {
-                const pal = ['#0050C8', '#0284C7', '#0EA5E9', '#38BDF8', '#6366F1'];
+                const pal = ['#ffffff', '#bae6fd', '#67e8f9', '#a5b4fc', '#6ee7b7'];
                 const active = metrics.siteAllocation.filter((s) => s.count > 0);
                 if (!active.length) return <div className="ad-site-split-empty" />;
                 return active.map((s, idx) => (
@@ -1178,7 +1197,7 @@ export default function AdminExecutiveDashboard({
                     key={s.name}
                     className="ad-site-split-seg"
                     style={{
-                      width: `${Math.max(6, s.pct)}%`,
+                      width: `${Math.max(8, s.pct)}%`,
                       background: pal[idx % pal.length],
                     }}
                     title={`${s.name}: ${s.count} worker${s.count === 1 ? '' : 's'} (${s.pct}%)`}
@@ -1188,55 +1207,94 @@ export default function AdminExecutiveDashboard({
             </div>
           </div>
 
-          <div className="ad-sites-list ad-sites-list-v2">
-            {metrics.siteAllocation.map((site, idx) => {
-              const isHover = hoveredSiteName === site.name;
-              const isActive = site.count > 0;
-              const pal = ['#0050C8', '#0284C7', '#0EA5E9', '#38BDF8', '#6366F1'];
-              const barColor = pal[idx % pal.length];
-              return (
-                <div
-                  key={site.name}
-                  className={`ad-site-row ad-site-row-v2${isHover ? ' hovered' : ''}${isActive ? ' active-site' : ' idle-site'}`}
-                  style={{ animationDelay: `${idx * 55}ms` }}
-                  onMouseEnter={() => setHoveredSiteName(site.name)}
-                  onMouseLeave={() => setHoveredSiteName(null)}
-                >
-                  <div className="ad-site-info">
-                    <span
-                      className="ad-site-pin-badge v2"
-                      style={isActive ? { color: barColor, borderColor: `${barColor}44`, background: `${barColor}14` } : undefined}
-                      aria-hidden="true"
-                    >
-                      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round">
-                        <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z" />
-                        <circle cx="12" cy="10" r="3" />
-                      </svg>
-                    </span>
-                    <div className="ad-site-labels">
-                      <span className="ad-site-name">{site.name}</span>
-                      <span className="ad-site-trade">{site.tradeHint}</span>
+          {/* Featured Top Site + Compact 2x2 Bento Grid */}
+          {(() => {
+            const pal = ['#0050C8', '#0284C7', '#0EA5E9', '#6366F1', '#10B981'];
+            const leadSite = metrics.siteAllocation[0];
+            const restSites = metrics.siteAllocation.slice(1, 5);
+            return (
+              <div className="ad-sites-bento-wrap">
+                {leadSite && (
+                  <div
+                    className={`ad-site-lead-card${hoveredSiteName === leadSite.name ? ' hovered' : ''}`}
+                    onMouseEnter={() => setHoveredSiteName(leadSite.name)}
+                    onMouseLeave={() => setHoveredSiteName(null)}
+                  >
+                    <div className="ad-site-lead-top">
+                      <div className="ad-site-info">
+                        <span className="ad-site-pin-badge v2 lead" aria-hidden="true">
+                          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round">
+                            <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z" />
+                            <circle cx="12" cy="10" r="3" />
+                          </svg>
+                        </span>
+                        <div className="ad-site-labels">
+                          <div className="ad-site-lead-name-row">
+                            <span className="ad-site-name">{leadSite.name}</span>
+                            <span className="ad-site-primary-tag">Primary Site</span>
+                          </div>
+                          <span className="ad-site-trade">{leadSite.tradeHint}</span>
+                        </div>
+                      </div>
+                      <div className="ad-site-count v2">
+                        <span className={`ad-site-worker-pill${leadSite.count > 0 ? ' active' : ''}`}>
+                          {leadSite.count} worker{leadSite.count === 1 ? '' : 's'}
+                        </span>
+                        <span className="ad-site-pct-tag">{leadSite.pct}%</span>
+                      </div>
+                    </div>
+                    <div className="ad-site-bar-track v2">
+                      <div
+                        className="ad-site-bar-fill v2"
+                        style={{
+                          width: `${leadSite.count > 0 ? Math.max(8, leadSite.pct) : 0}%`,
+                          background: `linear-gradient(90deg, ${pal[0]} 0%, #38bdf8 100%)`,
+                        }}
+                      />
                     </div>
                   </div>
-                  <div className="ad-site-bar-track v2">
-                    <div
-                      className="ad-site-bar-fill v2"
-                      style={{
-                        width: `${isActive ? Math.max(8, site.pct) : 0}%`,
-                        background: `linear-gradient(90deg, ${barColor} 0%, #38bdf8 100%)`,
-                      }}
-                    />
-                  </div>
-                  <div className="ad-site-count v2">
-                    <span className={`ad-site-worker-pill${isActive ? ' active' : ''}`}>
-                      {site.count} worker{site.count === 1 ? '' : 's'}
-                    </span>
-                    <span className="ad-site-pct-tag">{site.pct}%</span>
-                  </div>
+                )}
+
+                <div className="ad-sites-mini-grid">
+                  {restSites.map((site, idx) => {
+                    const isHover = hoveredSiteName === site.name;
+                    const isActive = site.count > 0;
+                    const accent = pal[(idx + 1) % pal.length];
+                    return (
+                      <div
+                        key={site.name}
+                        className={`ad-site-mini-card${isHover ? ' hovered' : ''}${isActive ? ' active-site' : ''}`}
+                        onMouseEnter={() => setHoveredSiteName(site.name)}
+                        onMouseLeave={() => setHoveredSiteName(null)}
+                      >
+                        <div className="ad-site-mini-head">
+                          <span
+                            className="ad-site-mini-dot"
+                            style={{ background: isActive ? accent : '#cbd5e1' }}
+                            aria-hidden="true"
+                          />
+                          <span className={`ad-site-mini-status${isActive ? ' active' : ''}`}>
+                            {isActive ? `${site.count} worker${site.count === 1 ? '' : 's'} · ${site.pct}%` : 'Standby · 0%'}
+                          </span>
+                        </div>
+                        <div className="ad-site-mini-name" title={site.name}>{site.name}</div>
+                        <div className="ad-site-mini-trade">{site.tradeHint}</div>
+                        <div className="ad-site-bar-track mini">
+                          <div
+                            className="ad-site-bar-fill mini"
+                            style={{
+                              width: `${isActive ? Math.max(12, site.pct) : 0}%`,
+                              background: accent,
+                            }}
+                          />
+                        </div>
+                      </div>
+                    );
+                  })}
                 </div>
-              );
-            })}
-          </div>
+              </div>
+            );
+          })()}
 
           <div className="ad-trade-bento">
             <div className="ad-trade-bento-head">
@@ -1250,12 +1308,19 @@ export default function AdminExecutiveDashboard({
               <span>By Trade</span>
             </div>
             <div className="ad-trade-bento-cols">
-              {metrics.tradeMix.map(([dep, cnt]) => (
-                <div key={dep} className="ad-trade-bento-col">
-                  <span className="ad-trade-col-lbl">{dep}</span>
-                  <strong className="ad-trade-col-num">{cnt}</strong>
-                </div>
-              ))}
+              {metrics.tradeMix.map(([dep, cnt], idx) => {
+                const pal = ['#0050C8', '#0284C7', '#0EA5E9', '#6366F1', '#10B981'];
+                return (
+                  <div
+                    key={dep}
+                    className="ad-trade-bento-col"
+                    style={{ '--trade-accent': pal[idx % pal.length] }}
+                  >
+                    <span className="ad-trade-col-lbl">{dep}</span>
+                    <strong className="ad-trade-col-num">{cnt}</strong>
+                  </div>
+                );
+              })}
             </div>
           </div>
         </div>
@@ -1283,7 +1348,12 @@ export default function AdminExecutiveDashboard({
                 </svg>
               </span>
               <div>
-                <h3 className="ad-wcard-title">Team Leaves &amp; Holidays</h3>
+                <div className="ad-cmd-title-flex">
+                  <h3 className="ad-wcard-title">Team Leaves &amp; Holidays</h3>
+                  <span className="ad-ready-badge-pill">
+                    {metrics.totalLeaveDays === 0 ? '100% Workforce Ready' : `${metrics.totalLeaveDays}d Missed`}
+                  </span>
+                </div>
                 <p className="ad-wcard-sub">
                   {metrics.totalLeaveDays} total days missed across {metrics.totalStaffWithLeaves} employees · {monthName(month) || 'Year'} {year}
                 </p>
@@ -1298,12 +1368,26 @@ export default function AdminExecutiveDashboard({
             <div className="ad-leaves-donut-col">
               <div className="ad-leaves-donut-wrap v2">
                 <svg viewBox="0 0 120 120" className="ad-leaves-donut-svg" aria-label="Team leaves donut chart">
-                  <circle cx="60" cy="60" r="45" fill="none" className="ad-donut-track" strokeWidth="11" />
+                  <defs>
+                    <linearGradient id="readyRingGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+                      <stop offset="0%" stopColor="#38BDF8" stopOpacity="0.48" />
+                      <stop offset="100%" stopColor="#10B981" stopOpacity="0.52" />
+                    </linearGradient>
+                  </defs>
+                  <circle
+                    cx="60"
+                    cy="60"
+                    r="45"
+                    fill="none"
+                    className="ad-donut-track"
+                    stroke={metrics.totalLeaveDays === 0 ? 'url(#readyRingGrad)' : undefined}
+                    strokeWidth="10"
+                  />
                   <circle cx="60" cy="60" r="34" fill="none" className="ad-donut-inner-guide" strokeWidth="1.2" strokeDasharray="3 4" />
                   {buildDonutArcs(
                     metrics.leaveItems.map((item) => ({ key: item.key, label: item.label, color: item.color, value: item.days })),
                     45,
-                    11
+                    10
                   ).map((arc) => {
                     const isHovered = hoveredLeaveKey === arc.key;
                     const isDimmed = hoveredLeaveKey && !isHovered;
@@ -1315,7 +1399,7 @@ export default function AdminExecutiveDashboard({
                         r="45"
                         fill="none"
                         stroke={arc.color}
-                        strokeWidth={isHovered ? '13.5' : '11'}
+                        strokeWidth={isHovered ? '13' : '10'}
                         strokeLinecap="round"
                         strokeDasharray={arc.dashArray}
                         strokeDashoffset={arc.dashOffset}
@@ -1420,6 +1504,38 @@ export default function AdminExecutiveDashboard({
                       <span className="ad-leave-pct-meta">{item.pct}% · {item.staff} staff</span>
                     </div>
                   </div>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* Upcoming UAE Public Holidays Mini Timeline (Eliminates vertical empty gap) */}
+          <div className="ad-hol-strip">
+            <div className="ad-hol-strip-head">
+              <span className="ad-hol-strip-title">Upcoming UAE Public Holidays</span>
+              <span className="ad-hol-strip-meta">{metrics.scopedCount - (ts.absent || 0)}/{metrics.scopedCount} Staff Available</span>
+            </div>
+            <div className="ad-hol-cards-row">
+              {metrics.upcomingHolidays.map((hol, idx) => {
+                const [, mPart, dPart] = hol.date.split('-');
+                const mAbbr = (MONTH_SHORT[Number(mPart)] || '').toUpperCase();
+                const isToday = hol.date === todayStr();
+                return (
+                  <button
+                    key={hol.date}
+                    type="button"
+                    className={`ad-hol-mini-card${idx === 0 ? ' next' : ''}`}
+                    onClick={() => onNavigateTab('holidays')}
+                  >
+                    <div className="ad-hol-date-cal">
+                      <span>{mAbbr}</span>
+                      <strong>{Number(dPart)}</strong>
+                    </div>
+                    <div className="ad-hol-mini-info">
+                      <strong title={hol.name}>{hol.name}</strong>
+                      <span>{isToday ? 'Today · Public Holiday' : formatShortDate(hol.date)}</span>
+                    </div>
+                  </button>
                 );
               })}
             </div>

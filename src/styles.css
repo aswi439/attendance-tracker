@@ -14285,45 +14285,62 @@ html[data-theme="dark"] .ad-bar-tooltip {
   100% { transform: translateX(240%); }
 }
 
-/* Stacked Site Split Telemetry Bar */
-.ad-site-split-wrap {
+/* Cobalt Overview Banner Strip inside Site Allocation */
+.ad-site-hero-bar {
   margin-bottom: 12px;
-  padding: 10px 13px;
-  border-radius: 13px;
-  background: linear-gradient(180deg, #f4f8ff 0%, #eef5ff 100%);
-  border: 1px solid #dbeafe;
+  padding: 11px 14px;
+  border-radius: 15px;
+  background: linear-gradient(135deg, #0050c8 0%, #0284c7 65%, #0ea5e9 100%);
+  box-shadow: 0 8px 20px rgba(0, 80, 200, 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.28);
   display: flex;
   flex-direction: column;
+  gap: 8px;
+}
+
+.ad-site-hero-stats {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.ad-site-hero-kpi {
+  display: flex;
+  align-items: baseline;
   gap: 7px;
 }
 
-.ad-site-split-top {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-}
-
-.ad-site-split-lbl {
+.ad-site-hero-lbl {
   font-size: 11px;
   font-weight: 700;
   text-transform: uppercase;
-  letter-spacing: 0.06em;
-  color: #64748b;
+  letter-spacing: 0.05em;
+  color: rgba(255, 255, 255, 0.82);
 }
 
-.ad-site-split-val {
+.ad-site-hero-kpi strong {
   font-family: var(--font-display);
-  font-size: 12px;
+  font-size: 16px;
   font-weight: 800;
-  color: #0050c8;
+  color: #ffffff;
+}
+
+.ad-site-hero-kpi strong span {
+  font-size: 12px;
+  font-weight: 600;
+  color: rgba(255, 255, 255, 0.78);
+}
+
+.ad-site-hero-div {
+  width: 1px;
+  height: 16px;
+  background: rgba(255, 255, 255, 0.28);
 }
 
 .ad-site-split-track {
-  height: 9px;
+  height: 7px;
   width: 100%;
   border-radius: 999px;
-  background: #e2e8f0;
+  background: rgba(255, 255, 255, 0.22);
   overflow: hidden;
   display: flex;
   gap: 2px;
@@ -14338,41 +14355,154 @@ html[data-theme="dark"] .ad-bar-tooltip {
 .ad-site-split-empty {
   width: 100%;
   height: 100%;
-  background: #cbd5e1;
+  background: rgba(255, 255, 255, 0.25);
 }
 
-/* Site Rows V2 (Clean Light 3-Column Cards) */
-.ad-sites-list-v2 {
+/* Featured Lead Site + Compact 2x2 Bento Grid */
+.ad-sites-bento-wrap {
   display: flex;
   flex-direction: column;
-  gap: 7px;
+  gap: 10px;
 }
 
-.ad-site-row.ad-site-row-v2 {
-  display: grid;
-  grid-template-columns: minmax(150px, 1.3fr) minmax(85px, 1fr) auto;
+.ad-site-lead-card {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  padding: 12px 14px;
+  border-radius: 15px;
+  background: linear-gradient(120deg, #ffffff 0%, #eff6ff 100%);
+  border: 1px solid #93c5fd;
+  border-left: 4px solid #0050c8;
+  box-shadow: 0 5px 16px rgba(0, 80, 200, 0.08);
+  transition: transform 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease;
+}
+
+.ad-site-lead-card.hovered,
+.ad-site-lead-card:hover {
+  transform: translateY(-2px);
+  border-color: #3b82f6;
+  box-shadow: 0 8px 22px rgba(0, 80, 200, 0.14);
+}
+
+.ad-site-lead-top {
+  display: flex;
   align-items: center;
+  justify-content: space-between;
   gap: 12px;
-  padding: 9px 12px;
-  border-radius: 13px;
+}
+
+.ad-site-lead-name-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.ad-site-primary-tag {
+  font-family: var(--font-display);
+  font-size: 10.5px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: #dbeafe;
+  color: #0050c8;
+  white-space: nowrap;
+}
+
+.ad-sites-mini-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.ad-site-mini-card {
+  display: flex;
+  flex-direction: column;
+  padding: 10px 12px;
+  border-radius: 14px;
   background: #f8fafc;
   border: 1px solid #e2e8f0;
-  transition: background 0.2s ease, border-color 0.2s ease, transform 0.2s ease, box-shadow 0.2s ease;
-  animation: rowFadeSlide 0.45s cubic-bezier(0.16, 1, 0.3, 1) both;
+  transition: transform 0.18s ease, background 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease;
 }
 
-.ad-site-row.ad-site-row-v2.active-site {
-  background: linear-gradient(90deg, #ffffff 0%, #f0f7ff 100%);
+.ad-site-mini-card.active-site {
+  background: linear-gradient(155deg, #ffffff 0%, #f0f7ff 100%);
   border-color: #bae6fd;
   box-shadow: 0 3px 10px rgba(2, 132, 199, 0.07);
 }
 
-.ad-site-row-v2.hovered,
-.ad-site-row-v2:hover {
+.ad-site-mini-card.hovered,
+.ad-site-mini-card:hover {
+  transform: translateY(-2px);
   background: #eff6ff;
   border-color: #60a5fa;
-  transform: translateX(3px);
   box-shadow: 0 6px 16px rgba(0, 80, 200, 0.1);
+}
+
+.ad-site-mini-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 5px;
+}
+
+.ad-site-mini-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.ad-site-mini-status {
+  font-family: var(--font-display);
+  font-size: 11px;
+  font-weight: 700;
+  color: #64748b;
+}
+
+.ad-site-mini-status.active {
+  color: #0284c7;
+}
+
+.ad-site-mini-name {
+  font-family: var(--font-display);
+  font-size: 13.5px;
+  font-weight: 800;
+  color: #0f172a;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ad-site-mini-trade {
+  font-size: 11.5px;
+  font-weight: 500;
+  color: #64748b;
+  margin-bottom: 8px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ad-site-bar-track.mini {
+  height: 5px;
+  background: #e2e8f0;
+  border-radius: 999px;
+  overflow: hidden;
+}
+
+.ad-site-bar-fill.mini {
+  height: 100%;
+  border-radius: 999px;
+}
+
+.ad-site-pin-badge.v2.lead {
+  background: linear-gradient(135deg, #0050c8 0%, #0284c7 100%);
+  color: #ffffff;
+  border-color: transparent;
 }
 
 .ad-site-pin-badge.v2 {
@@ -14504,10 +14634,11 @@ html[data-theme="dark"] .ad-bar-tooltip {
   flex-direction: column;
   align-items: center;
   text-align: center;
-  padding: 6px 6px;
+  padding: 7px 6px 6px;
   border-radius: 11px;
   background: #ffffff;
   border: 1px solid #dbeafe;
+  border-top: 3px solid var(--trade-accent, #0050c8);
   box-shadow: 0 2px 6px rgba(0, 80, 200, 0.05);
   transition: transform 0.18s ease, border-color 0.18s ease;
 }
@@ -14833,38 +14964,193 @@ html[data-theme="dark"] .ad-bar-tooltip {
   transition: transform 0.18s ease;
 }
 
+.ad-ready-badge-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: #ecfdf5;
+  border: 1px solid #6ee7b7;
+  color: #047857;
+  font-family: var(--font-display);
+  font-size: 11px;
+  font-weight: 800;
+}
+
+/* Upcoming UAE Holidays Timeline Strip */
+.ad-hol-strip {
+  margin-bottom: 12px;
+  padding: 11px 13px;
+  border-radius: 16px;
+  background: linear-gradient(180deg, #f4f8ff 0%, #ebf3ff 100%);
+  border: 1px solid #bfdbfe;
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+
+.ad-hol-strip-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.ad-hol-strip-title {
+  font-family: var(--font-display);
+  font-size: 11.5px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: #1e3a8a;
+}
+
+.ad-hol-strip-meta {
+  font-family: var(--font-display);
+  font-size: 11.5px;
+  font-weight: 700;
+  color: #047857;
+  background: #ecfdf5;
+  border: 1px solid #a7f3d0;
+  padding: 2px 9px;
+  border-radius: 999px;
+}
+
+.ad-hol-cards-row {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.ad-hol-mini-card {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 8px 9px;
+  border-radius: 12px;
+  background: #ffffff;
+  border: 1px solid #dbeafe;
+  text-align: left;
+  cursor: pointer;
+  box-shadow: 0 2px 6px rgba(0, 80, 200, 0.05);
+  transition: transform 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease;
+}
+
+.ad-hol-mini-card.next {
+  border-color: #7dd3fc;
+  background: linear-gradient(135deg, #ffffff 0%, #f0f9ff 100%);
+}
+
+.ad-hol-mini-card:hover {
+  transform: translateY(-2px);
+  border-color: #3b82f6;
+  box-shadow: 0 6px 14px rgba(0, 80, 200, 0.12);
+}
+
+.ad-hol-date-cal {
+  width: 34px;
+  height: 36px;
+  border-radius: 9px;
+  background: #eff6ff;
+  border: 1px solid #bfdbfe;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  line-height: 1;
+}
+
+.ad-hol-mini-card.next .ad-hol-date-cal {
+  background: linear-gradient(135deg, #0050c8 0%, #0284c7 100%);
+  border-color: transparent;
+}
+
+.ad-hol-date-cal span {
+  font-size: 8.5px;
+  font-weight: 800;
+  color: #0284c7;
+  letter-spacing: 0.04em;
+}
+
+.ad-hol-date-cal strong {
+  font-family: var(--font-display);
+  font-size: 13.5px;
+  font-weight: 800;
+  color: #0050c8;
+  margin-top: 1px;
+}
+
+.ad-hol-mini-card.next .ad-hol-date-cal span,
+.ad-hol-mini-card.next .ad-hol-date-cal strong {
+  color: #ffffff;
+}
+
+.ad-hol-mini-info {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.ad-hol-mini-info strong {
+  font-family: var(--font-display);
+  font-size: 11.5px;
+  font-weight: 700;
+  color: #0f172a;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ad-hol-mini-info span {
+  font-size: 10.5px;
+  font-weight: 600;
+  color: #64748b;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 /* Dark Theme Support Only When data-theme="dark" Is Active */
 html[data-theme="dark"] .ad-sites-v2,
 html[data-theme="dark"] .ad-leaves-v2 {
   background: linear-gradient(180deg, #0d1629 0%, #09101f 100%) !important;
 }
 
-html[data-theme="dark"] .ad-site-split-wrap,
 html[data-theme="dark"] .ad-leaves-donut-col,
-html[data-theme="dark"] .ad-trade-bento {
+html[data-theme="dark"] .ad-trade-bento,
+html[data-theme="dark"] .ad-hol-strip {
   background: rgba(17, 28, 52, 0.85);
   border-color: rgba(56, 189, 248, 0.24);
 }
 
-html[data-theme="dark"] .ad-site-row.ad-site-row-v2,
+html[data-theme="dark"] .ad-site-lead-card,
+html[data-theme="dark"] .ad-site-mini-card,
 html[data-theme="dark"] .ad-leave-row-v2,
 html[data-theme="dark"] .ad-trade-bento-col,
-html[data-theme="dark"] .ad-leave-rate-pill {
+html[data-theme="dark"] .ad-leave-rate-pill,
+html[data-theme="dark"] .ad-hol-mini-card {
   background: rgba(15, 23, 42, 0.72);
   border-color: rgba(56, 189, 248, 0.18);
   color: #e2e8f0;
 }
 
 html[data-theme="dark"] .ad-site-pct-tag,
+html[data-theme="dark"] .ad-site-mini-name,
 html[data-theme="dark"] .ad-leaves-total.v2,
 html[data-theme="dark"] .ad-leave-cat-name,
 html[data-theme="dark"] .ad-leave-right-val strong,
 html[data-theme="dark"] .ad-trade-bento-head,
-html[data-theme="dark"] .ad-leave-rate-pill strong {
+html[data-theme="dark"] .ad-leave-rate-pill strong,
+html[data-theme="dark"] .ad-hol-mini-info strong {
   color: #ffffff;
 }
 
 @media (max-width: 900px) {
+  .ad-sites-mini-grid,
+  .ad-hol-cards-row {
+    grid-template-columns: 1fr;
+  }
   .ad-trade-bento-cols {
     grid-auto-flow: row;
     grid-template-columns: repeat(auto-fit, minmax(95px, 1fr));
