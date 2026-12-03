@@ -22,6 +22,8 @@ export type ShaderMetalOptions = {
   interactive?: boolean
   /** Keeps shadows and undersides bright blue-and-white on light cards instead of dark charcoal. */
   pureLight?: boolean
+  /** Diagonal ribbon flow angle in radians. Default `-0.32`. */
+  tilt?: number
   /**
    * Studio lighting. Default `auto` follows shadcn / next-themes
    * (`html.dark` class): a bright softbox studio in light mode, a black
@@ -67,12 +69,12 @@ uniform float u_iridescence;
 uniform float u_pull;
 uniform float u_dark;
 uniform float u_pure_light;
+uniform float u_tilt;
 uniform vec2 u_mouse;
 uniform vec2 u_light;
 uniform vec3 u_f0;
 
 const float TAU = 6.28318530718;
-const float TILT = -0.32;
 
 float hash(vec2 p) {
   vec3 p3 = fract(vec3(p.xyx) * 0.1031);
@@ -154,8 +156,8 @@ vec3 linearToSrgb(vec3 c) {
 void main() {
   vec2 frag = gl_FragCoord.xy;
   float px = 1.0 / u_resolution.y;
-  vec2 p = rotate((frag - 0.5 * u_resolution) * px, TILT);
-  vec2 m = rotate((u_mouse - 0.5) * u_resolution * px, TILT);
+  vec2 p = rotate((frag - 0.5 * u_resolution) * px, u_tilt);
+  vec2 m = rotate((u_mouse - 0.5) * u_resolution * px, u_tilt);
   float t = u_time;
 
   vec3 L = normalize(vec3(u_light, 0.85));
@@ -385,6 +387,7 @@ export function createShaderMetal(
   let uPull: WebGLUniformLocation | null = null
   let uDark: WebGLUniformLocation | null = null
   let uPureLight: WebGLUniformLocation | null = null
+  let uTilt: WebGLUniformLocation | null = null
   let uMouse: WebGLUniformLocation | null = null
   let uLight: WebGLUniformLocation | null = null
   let uF0: WebGLUniformLocation | null = null
@@ -443,6 +446,7 @@ export function createShaderMetal(
     uPull = u("u_pull")
     uDark = u("u_dark")
     uPureLight = u("u_pure_light")
+    uTilt = u("u_tilt")
     uMouse = u("u_mouse")
     uLight = u("u_light")
     uF0 = u("u_f0")
@@ -545,6 +549,7 @@ export function createShaderMetal(
     gl.uniform1f(uPull, options.interactive === false ? 0 : pull)
     gl.uniform1f(uDark, darkMix)
     gl.uniform1f(uPureLight, options.pureLight ? 1 : 0)
+    gl.uniform1f(uTilt, typeof options.tilt === "number" && Number.isFinite(options.tilt) ? options.tilt : -0.32)
     gl.uniform2f(uMouse, mouse.x, mouse.y)
     gl.uniform2f(uLight, light.x, light.y)
     gl.clearColor(0, 0, 0, 0)
@@ -692,6 +697,7 @@ export function ShaderMetal({
   iridescence = DEFAULT_IRIDESCENCE,
   interactive = true,
   pureLight = false,
+  tilt = -0.32,
   theme = "auto",
 }: ShaderMetalProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null)
@@ -708,6 +714,7 @@ export function ShaderMetal({
       iridescence,
       interactive,
       pureLight,
+      tilt,
       theme,
     })
     return () => {
@@ -727,9 +734,10 @@ export function ShaderMetal({
       iridescence,
       interactive,
       pureLight,
+      tilt,
       theme,
     })
-  }, [metal, color, ribbons, speed, iridescence, interactive, pureLight, theme])
+  }, [metal, color, ribbons, speed, iridescence, interactive, pureLight, tilt, theme])
 
   return (
     <div

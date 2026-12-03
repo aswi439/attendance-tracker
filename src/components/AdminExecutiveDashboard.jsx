@@ -821,8 +821,21 @@ export default function AdminExecutiveDashboard({
       {/* ROW 2 — 2 Spacious Cards: Electric-Blue 3D Hero + Total Company Expense Donut */}
       <div className="ad-exec-mid-row">
         <div className="ad-hero-banner">
+          <div className="ad-hero-metal-bg" aria-hidden="true">
+            <ShaderMetal
+              metal="chrome"
+              color="#3b82f6"
+              ribbons={3}
+              speed={0.3}
+              iridescence={0}
+              interactive
+              pureLight
+              tilt={0.38}
+              theme="light"
+            />
+          </div>
           <img
-            src="/admin-hero-banner.jpg"
+            src="/admin-hero-engineer-cutout.png"
             alt="AL TABA Site Engineer"
             className="ad-hero-engineer-img"
             loading="eager"
