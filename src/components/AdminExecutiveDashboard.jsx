@@ -2,6 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { todayStr } from '../api.js';
 import GradientASCII from './ui/GradientASCII.jsx';
+import GradientWaves from './ui/GradientWaves.jsx';
 import { ShaderMetal } from './ui/shader-metal';
 import { MarketCard } from './ui/market-card';
 
@@ -1134,20 +1135,23 @@ export default function AdminExecutiveDashboard({
       {/* ROW 4 — Active Client Site Allocation & Team Leaves / UAE Holidays */}
       <div className="ad-exec-lower-row">
         <div className="ad-white-card ad-sites-card ad-sites-v2">
-          {/* Subtle Dubai Skyline Vector Watermark */}
-          <svg className="ad-skyline-bg" viewBox="0 0 360 110" fill="none" aria-hidden="true">
-            <defs>
-              <linearGradient id="dubaiSkyGrad" x1="0%" y1="0%" x2="0%" y2="100%">
-                <stop offset="0%" stopColor="#0066FF" stopOpacity="0.2" />
-                <stop offset="70%" stopColor="#38BDF8" stopOpacity="0.09" />
-                <stop offset="100%" stopColor="#38BDF8" stopOpacity="0" />
-              </linearGradient>
-            </defs>
-            <path
-              d="M0 110V86h16V62h14v24h10V50h12V38h8v48h12V66h16v20h8V44h10V26h6v18h8v42h10V56h12v30h10V34h7V8l3-8 3 8v26h7v52h10V52h14v34h8V42h12v44h12V60h15v26h10V46h12v40h14V68h18v42H0z"
-              fill="url(#dubaiSkyGrad)"
+          {/* Light-mode GradientWaves background fading into white */}
+          <div className="ad-row4-waves-bg" aria-hidden="true">
+            <GradientWaves
+              horizonColor="#0a64f7"
+              waveColor="#05cff2"
+              crestColor="#FFFFFF"
+              backgroundColor="#ffffff"
+              lightMode
+              speed={0.4}
+              amplitude={2.5}
+              relief={1}
+              lightAngle={120}
+              opacity={0.58}
+              mouseInteraction
+              swellOnClick
             />
-          </svg>
+          </div>
 
           <div className="ad-wcard-head">
             <div className="ad-wcard-title-row">
@@ -1166,7 +1170,7 @@ export default function AdminExecutiveDashboard({
                     {metrics.deployedSitesCount}/{metrics.activeSitesCount} Active
                   </span>
                 </div>
-                <p className="ad-wcard-sub">{metrics.assignedWorkersCount || metrics.scopedCount} workers deployed across Dubai client sites</p>
+                <p className="ad-wcard-sub">{metrics.assignedWorkersCount || metrics.scopedCount} workers deployed across {metrics.activeSitesCount} Dubai client sites</p>
               </div>
             </div>
             <button type="button" className="ad-pill-cta-light" onClick={onScrollToSites}>
@@ -1174,127 +1178,53 @@ export default function AdminExecutiveDashboard({
             </button>
           </div>
 
-          {/* Cobalt Overview Strip */}
-          <div className="ad-site-hero-bar">
-            <div className="ad-site-hero-stats">
-              <div className="ad-site-hero-kpi">
-                <span className="ad-site-hero-lbl">Deployed Sites</span>
-                <strong>{metrics.deployedSitesCount} <span>/ {metrics.activeSitesCount}</span></strong>
-              </div>
-              <div className="ad-site-hero-div" />
-              <div className="ad-site-hero-kpi">
-                <span className="ad-site-hero-lbl">Assigned Staff</span>
-                <strong>{metrics.assignedWorkersCount || metrics.scopedCount} <span>/ {metrics.scopedCount}</span></strong>
-              </div>
-            </div>
-            <div className="ad-site-split-track" role="img" aria-label="Site allocation distribution">
-              {(() => {
-                const pal = ['#ffffff', '#bae6fd', '#67e8f9', '#a5b4fc', '#6ee7b7'];
-                const active = metrics.siteAllocation.filter((s) => s.count > 0);
-                if (!active.length) return <div className="ad-site-split-empty" />;
-                return active.map((s, idx) => (
-                  <div
-                    key={s.name}
-                    className="ad-site-split-seg"
-                    style={{
-                      width: `${Math.max(8, s.pct)}%`,
-                      background: pal[idx % pal.length],
-                    }}
-                    title={`${s.name}: ${s.count} worker${s.count === 1 ? '' : 's'} (${s.pct}%)`}
-                  />
-                ));
-              })()}
-            </div>
+          {/* Clear Structured Table Header & Uniform Frosted Site Rows */}
+          <div className="ad-struct-table-head">
+            <span>Site &amp; Trade</span>
+            <span>Deployment Share</span>
+            <span>Staff</span>
           </div>
 
-          {/* Featured Top Site + Compact 2x2 Bento Grid */}
-          {(() => {
-            const pal = ['#0050C8', '#0284C7', '#0EA5E9', '#6366F1', '#10B981'];
-            const leadSite = metrics.siteAllocation[0];
-            const restSites = metrics.siteAllocation.slice(1, 5);
-            return (
-              <div className="ad-sites-bento-wrap">
-                {leadSite && (
-                  <div
-                    className={`ad-site-lead-card${hoveredSiteName === leadSite.name ? ' hovered' : ''}`}
-                    onMouseEnter={() => setHoveredSiteName(leadSite.name)}
-                    onMouseLeave={() => setHoveredSiteName(null)}
-                  >
-                    <div className="ad-site-lead-top">
-                      <div className="ad-site-info">
-                        <span className="ad-site-pin-badge v2 lead" aria-hidden="true">
-                          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round">
-                            <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z" />
-                            <circle cx="12" cy="10" r="3" />
-                          </svg>
-                        </span>
-                        <div className="ad-site-labels">
-                          <div className="ad-site-lead-name-row">
-                            <span className="ad-site-name">{leadSite.name}</span>
-                            <span className="ad-site-primary-tag">Primary Site</span>
-                          </div>
-                          <span className="ad-site-trade">{leadSite.tradeHint}</span>
-                        </div>
-                      </div>
-                      <div className="ad-site-count v2">
-                        <span className={`ad-site-worker-pill${leadSite.count > 0 ? ' active' : ''}`}>
-                          {leadSite.count} worker{leadSite.count === 1 ? '' : 's'}
-                        </span>
-                        <span className="ad-site-pct-tag">{leadSite.pct}%</span>
-                      </div>
-                    </div>
-                    <div className="ad-site-bar-track v2">
-                      <div
-                        className="ad-site-bar-fill v2"
-                        style={{
-                          width: `${leadSite.count > 0 ? Math.max(8, leadSite.pct) : 0}%`,
-                          background: `linear-gradient(90deg, ${pal[0]} 0%, #38bdf8 100%)`,
-                        }}
-                      />
+          <div className="ad-sites-list ad-sites-list-v2">
+            {metrics.siteAllocation.map((site, idx) => {
+              const isHover = hoveredSiteName === site.name;
+              const isActive = site.count > 0;
+              return (
+                <div
+                  key={site.name}
+                  className={`ad-site-row ad-site-row-v2${isHover ? ' hovered' : ''}${isActive ? ' active-site' : ''}`}
+                  style={{ animationDelay: `${idx * 45}ms` }}
+                  onMouseEnter={() => setHoveredSiteName(site.name)}
+                  onMouseLeave={() => setHoveredSiteName(null)}
+                >
+                  <div className="ad-site-info">
+                    <span className={`ad-site-pin-badge v2${isActive ? ' active' : ''}`} aria-hidden="true">
+                      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round">
+                        <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z" />
+                        <circle cx="12" cy="10" r="3" />
+                      </svg>
+                    </span>
+                    <div className="ad-site-labels">
+                      <span className="ad-site-name">{site.name}</span>
+                      <span className="ad-site-trade">{site.tradeHint}</span>
                     </div>
                   </div>
-                )}
-
-                <div className="ad-sites-mini-grid">
-                  {restSites.map((site, idx) => {
-                    const isHover = hoveredSiteName === site.name;
-                    const isActive = site.count > 0;
-                    const accent = pal[(idx + 1) % pal.length];
-                    return (
-                      <div
-                        key={site.name}
-                        className={`ad-site-mini-card${isHover ? ' hovered' : ''}${isActive ? ' active-site' : ''}`}
-                        onMouseEnter={() => setHoveredSiteName(site.name)}
-                        onMouseLeave={() => setHoveredSiteName(null)}
-                      >
-                        <div className="ad-site-mini-head">
-                          <span
-                            className="ad-site-mini-dot"
-                            style={{ background: isActive ? accent : '#cbd5e1' }}
-                            aria-hidden="true"
-                          />
-                          <span className={`ad-site-mini-status${isActive ? ' active' : ''}`}>
-                            {isActive ? `${site.count} worker${site.count === 1 ? '' : 's'} · ${site.pct}%` : 'Standby · 0%'}
-                          </span>
-                        </div>
-                        <div className="ad-site-mini-name" title={site.name}>{site.name}</div>
-                        <div className="ad-site-mini-trade">{site.tradeHint}</div>
-                        <div className="ad-site-bar-track mini">
-                          <div
-                            className="ad-site-bar-fill mini"
-                            style={{
-                              width: `${isActive ? Math.max(12, site.pct) : 0}%`,
-                              background: accent,
-                            }}
-                          />
-                        </div>
-                      </div>
-                    );
-                  })}
+                  <div className="ad-site-bar-track v2">
+                    <div
+                      className="ad-site-bar-fill v2"
+                      style={{ width: `${isActive ? Math.max(8, site.pct) : 0}%` }}
+                    />
+                  </div>
+                  <div className="ad-site-count v2">
+                    <span className={`ad-site-worker-pill${isActive ? ' active' : ''}`}>
+                      {site.count} worker{site.count === 1 ? '' : 's'}
+                    </span>
+                    <span className="ad-site-pct-tag">{site.pct}%</span>
+                  </div>
                 </div>
-              </div>
-            );
-          })()}
+              );
+            })}
+          </div>
 
           <div className="ad-trade-bento">
             <div className="ad-trade-bento-head">
@@ -1308,34 +1238,34 @@ export default function AdminExecutiveDashboard({
               <span>By Trade</span>
             </div>
             <div className="ad-trade-bento-cols">
-              {metrics.tradeMix.map(([dep, cnt], idx) => {
-                const pal = ['#0050C8', '#0284C7', '#0EA5E9', '#6366F1', '#10B981'];
-                return (
-                  <div
-                    key={dep}
-                    className="ad-trade-bento-col"
-                    style={{ '--trade-accent': pal[idx % pal.length] }}
-                  >
-                    <span className="ad-trade-col-lbl">{dep}</span>
-                    <strong className="ad-trade-col-num">{cnt}</strong>
-                  </div>
-                );
-              })}
+              {metrics.tradeMix.map(([dep, cnt]) => (
+                <div key={dep} className="ad-trade-bento-col">
+                  <span className="ad-trade-col-lbl">{dep}</span>
+                  <strong className="ad-trade-col-num">{cnt}</strong>
+                </div>
+              ))}
             </div>
           </div>
         </div>
 
         <div className="ad-white-card ad-leaves-card ad-leaves-v2">
-          {/* Subtle Ambient Header Wave */}
-          <svg className="ad-wave-bg" viewBox="0 0 320 90" fill="none" aria-hidden="true">
-            <defs>
-              <linearGradient id="leaveWaveGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-                <stop offset="0%" stopColor="#38BDF8" stopOpacity="0.22" />
-                <stop offset="100%" stopColor="#0066FF" stopOpacity="0.03" />
-              </linearGradient>
-            </defs>
-            <path d="M0 32C70 8 135 66 215 36C265 18 295 26 320 14V90H0V32Z" fill="url(#leaveWaveGrad)" />
-          </svg>
+          {/* Light-mode GradientWaves background fading into white */}
+          <div className="ad-row4-waves-bg" aria-hidden="true">
+            <GradientWaves
+              horizonColor="#0a64f7"
+              waveColor="#05cff2"
+              crestColor="#FFFFFF"
+              backgroundColor="#ffffff"
+              lightMode
+              speed={0.4}
+              amplitude={2.5}
+              relief={1}
+              lightAngle={120}
+              opacity={0.58}
+              mouseInteraction
+              swellOnClick
+            />
+          </div>
 
           <div className="ad-wcard-head">
             <div className="ad-wcard-title-row">
@@ -1351,7 +1281,7 @@ export default function AdminExecutiveDashboard({
                 <div className="ad-cmd-title-flex">
                   <h3 className="ad-wcard-title">Team Leaves &amp; Holidays</h3>
                   <span className="ad-ready-badge-pill">
-                    {metrics.totalLeaveDays === 0 ? '100% Workforce Ready' : `${metrics.totalLeaveDays}d Missed`}
+                    {metrics.totalLeaveDays === 0 ? '100% Ready' : `${metrics.totalLeaveDays}d Missed`}
                   </span>
                 </div>
                 <p className="ad-wcard-sub">
@@ -1370,8 +1300,8 @@ export default function AdminExecutiveDashboard({
                 <svg viewBox="0 0 120 120" className="ad-leaves-donut-svg" aria-label="Team leaves donut chart">
                   <defs>
                     <linearGradient id="readyRingGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-                      <stop offset="0%" stopColor="#38BDF8" stopOpacity="0.48" />
-                      <stop offset="100%" stopColor="#10B981" stopOpacity="0.52" />
+                      <stop offset="0%" stopColor="#0a64f7" stopOpacity="0.4" />
+                      <stop offset="100%" stopColor="#05cff2" stopOpacity="0.55" />
                     </linearGradient>
                   </defs>
                   <circle
@@ -1429,115 +1359,91 @@ export default function AdminExecutiveDashboard({
                 </div>
               </div>
 
-              <div className="ad-leave-rate-pill" title="Missed leave days as a percentage of total scheduled attendance">
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
-                  <line x1="18" y1="20" x2="18" y2="10" />
-                  <line x1="12" y1="20" x2="12" y2="4" />
-                  <line x1="6" y1="20" x2="6" y2="14" />
-                </svg>
-                <span><strong>{metrics.leaveRatePct}%</strong> Leave Rate</span>
+              <div className="ad-leave-summary-stats">
+                <div className="ad-leave-stat-row">
+                  <span>Leave Rate</span>
+                  <strong>{metrics.leaveRatePct}%</strong>
+                </div>
+                <div className="ad-leave-stat-row">
+                  <span>Staff Available</span>
+                  <strong>{Math.max(0, metrics.scopedCount - (ts.absent || 0))} / {metrics.scopedCount}</strong>
+                </div>
               </div>
             </div>
 
-            <div className="ad-leaves-rows v2">
-              {metrics.leaveItems.map((item) => {
-                const isHover = hoveredLeaveKey === item.key;
-                return (
-                  <div
-                    key={item.key}
-                    className={`ad-leave-row-v2${isHover ? ' hovered' : ''}`}
-                    onMouseEnter={() => setHoveredLeaveKey(item.key)}
-                    onMouseLeave={() => setHoveredLeaveKey(null)}
-                  >
-                    <span className={`ad-leave-cat-ico ${item.key}`} aria-hidden="true">
-                      {item.key === 'annual' && (
-                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round">
-                          <rect x="3" y="4" width="18" height="18" rx="2" />
-                          <line x1="16" y1="2" x2="16" y2="6" />
-                          <line x1="8" y1="2" x2="8" y2="6" />
-                          <line x1="3" y1="10" x2="21" y2="10" />
-                        </svg>
-                      )}
-                      {item.key === 'ml' && (
-                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
-                          <rect x="3" y="3" width="18" height="18" rx="3" />
-                          <line x1="12" y1="8" x2="12" y2="16" />
-                          <line x1="8" y1="12" x2="16" y2="12" />
-                        </svg>
-                      )}
-                      {item.key === 'unpaidNoWork' && (
-                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round">
-                          <rect x="2" y="7" width="20" height="14" rx="2" />
-                          <path d="M16 7V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v2" />
-                        </svg>
-                      )}
-                      {item.key === 'workRelated' && (
-                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round">
-                          <path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z" />
-                        </svg>
-                      )}
-                      {item.key === 'casualEmer' && (
-                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round">
-                          <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" />
-                          <circle cx="9" cy="7" r="4" />
-                          <path d="M23 21v-2a4 4 0 0 0-3-3.87" />
-                          <path d="M16 3.13a4 4 0 0 1 0 7.75" />
-                        </svg>
-                      )}
-                    </span>
+            <div className="ad-leaves-right-col">
+              <div className="ad-struct-table-head compact">
+                <span>Leave Type</span>
+                <span>Days · Share</span>
+              </div>
+              <div className="ad-leaves-rows v2">
+                {metrics.leaveItems.map((item) => {
+                  const isHover = hoveredLeaveKey === item.key;
+                  return (
+                    <div
+                      key={item.key}
+                      className={`ad-leave-row-v2${isHover ? ' hovered' : ''}`}
+                      onMouseEnter={() => setHoveredLeaveKey(item.key)}
+                      onMouseLeave={() => setHoveredLeaveKey(null)}
+                    >
+                      <span className={`ad-leave-cat-ico ${item.key}`} aria-hidden="true">
+                        {item.key === 'annual' && (
+                          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round">
+                            <rect x="3" y="4" width="18" height="18" rx="2" />
+                            <line x1="16" y1="2" x2="16" y2="6" />
+                            <line x1="8" y1="2" x2="8" y2="6" />
+                            <line x1="3" y1="10" x2="21" y2="10" />
+                          </svg>
+                        )}
+                        {item.key === 'ml' && (
+                          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                            <rect x="3" y="3" width="18" height="18" rx="3" />
+                            <line x1="12" y1="8" x2="12" y2="16" />
+                            <line x1="8" y1="12" x2="16" y2="12" />
+                          </svg>
+                        )}
+                        {item.key === 'unpaidNoWork' && (
+                          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round">
+                            <rect x="2" y="7" width="20" height="14" rx="2" />
+                            <path d="M16 7V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v2" />
+                          </svg>
+                        )}
+                        {item.key === 'workRelated' && (
+                          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round">
+                            <path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z" />
+                          </svg>
+                        )}
+                        {item.key === 'casualEmer' && (
+                          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round">
+                            <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" />
+                            <circle cx="9" cy="7" r="4" />
+                            <path d="M23 21v-2a4 4 0 0 0-3-3.87" />
+                            <path d="M16 3.13a4 4 0 0 1 0 7.75" />
+                          </svg>
+                        )}
+                      </span>
 
-                    <div className="ad-leave-mid-col">
-                      <span className="ad-leave-cat-name">{item.label}</span>
-                      <div className="ad-leave-mini-track">
-                        <div
-                          className="ad-leave-mini-fill"
-                          style={{
-                            width: `${item.days > 0 ? Math.max(8, item.pct) : 0}%`,
-                            background: item.color,
-                          }}
-                        />
+                      <div className="ad-leave-mid-col">
+                        <span className="ad-leave-cat-name">{item.label}</span>
+                        <div className="ad-leave-mini-track">
+                          <div
+                            className="ad-leave-mini-fill"
+                            style={{
+                              width: `${item.days > 0 ? Math.max(8, item.pct) : 0}%`,
+                              background: item.color,
+                            }}
+                          />
+                        </div>
+                      </div>
+
+                      <div className="ad-leave-right-val">
+                        <strong>{item.days}d</strong>
+                        <span className="ad-leave-pct-meta">{item.pct}% · {item.staff} staff</span>
                       </div>
                     </div>
-
-                    <div className="ad-leave-right-val">
-                      <strong>{item.days}d</strong>
-                      <span className="ad-leave-pct-meta">{item.pct}% · {item.staff} staff</span>
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          </div>
-
-          {/* Upcoming UAE Public Holidays Mini Timeline (Eliminates vertical empty gap) */}
-          <div className="ad-hol-strip">
-            <div className="ad-hol-strip-head">
-              <span className="ad-hol-strip-title">Upcoming UAE Public Holidays</span>
-              <span className="ad-hol-strip-meta">{metrics.scopedCount - (ts.absent || 0)}/{metrics.scopedCount} Staff Available</span>
-            </div>
-            <div className="ad-hol-cards-row">
-              {metrics.upcomingHolidays.map((hol, idx) => {
-                const [, mPart, dPart] = hol.date.split('-');
-                const mAbbr = (MONTH_SHORT[Number(mPart)] || '').toUpperCase();
-                const isToday = hol.date === todayStr();
-                return (
-                  <button
-                    key={hol.date}
-                    type="button"
-                    className={`ad-hol-mini-card${idx === 0 ? ' next' : ''}`}
-                    onClick={() => onNavigateTab('holidays')}
-                  >
-                    <div className="ad-hol-date-cal">
-                      <span>{mAbbr}</span>
-                      <strong>{Number(dPart)}</strong>
-                    </div>
-                    <div className="ad-hol-mini-info">
-                      <strong title={hol.name}>{hol.name}</strong>
-                      <span>{isToday ? 'Today · Public Holiday' : formatShortDate(hol.date)}</span>
-                    </div>
-                  </button>
-                );
-              })}
+                  );
+                })}
+              </div>
             </div>
           </div>
 
