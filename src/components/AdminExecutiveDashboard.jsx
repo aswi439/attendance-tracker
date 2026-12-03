@@ -362,18 +362,73 @@ export default function AdminExecutiveDashboard({
     const displayWages = Math.round(totalWages);
     const totalSpend = companyWages + extWages + fixedOverheads;
 
-    // Attendance Compliance & Punctuality
+    // Attendance Compliance & Punctuality (responsive to Day / Week / Month selection)
     const sumPresent = scopedRows.reduce((s, r) => s + (r.presentDays || 0), 0);
     const sumLate = scopedRows.reduce((s, r) => s + (r.lateDays || 0), 0);
     const sumAbsent = scopedRows.reduce((s, r) => s + (r.absentDays || 0), 0);
     const rawHoursPresentEquiv = dutyHrs > 0 ? Math.max(1, Math.round(dutyHrs / 8)) : 0;
-    const effectivePresent = sumPresent > 0 ? sumPresent : (sumAbsent === 0 ? rawHoursPresentEquiv : 0);
-    const onTimeTotal = Math.max(0, effectivePresent - sumLate);
+
+    let periodPresent = sumPresent > 0 ? sumPresent : (sumAbsent === 0 ? rawHoursPresentEquiv : 0);
+    let periodAbsent = sumAbsent;
+    let periodLate = sumLate;
+    let seriesSource = rawSeries;
+    let periodPrevOverride = null;
+    let attCardLabel = 'Attendance Rate';
+
+    if (timeRange === 'daily' && rawSeries.length > 0) {
+      const targetDay = rawSeries.find((d) => d.date === todayStr()) || rawSeries[rawSeries.length - 1];
+      const tb = targetDay ? extractBucket(targetDay) : null;
+      const useTodayStats = targetDay && targetDay.date === todayStr() && data?.todayStats && ((data.todayStats.present || 0) + (data.todayStats.absent || 0) > 0);
+      if (tb && (tb.present + tb.absent > 0)) {
+        periodPresent = tb.present;
+        periodAbsent = tb.absent;
+        periodLate = tb.late || 0;
+      } else if (useTodayStats) {
+        periodPresent = data.todayStats.present || 0;
+        periodAbsent = data.todayStats.absent || 0;
+        periodLate = data.todayStats.late || 0;
+      } else if (tb && tb.dutyHours > 0) {
+        periodPresent = Math.max(1, Math.round(tb.dutyHours / 8));
+        periodAbsent = 0;
+        periodLate = 0;
+      } else {
+        periodPresent = 0;
+        periodAbsent = 0;
+        periodLate = 0;
+      }
+      seriesSource = rawSeries.filter((d) => !targetDay || d.date <= targetDay.date).slice(-10);
+      const prevDaysWithAtt = seriesSource.slice(0, -1).map((d) => extractBucket(d)).filter((b) => b.present + b.absent > 0);
+      if (prevDaysWithAtt.length > 0) {
+        const firstD = prevDaysWithAtt[0];
+        periodPrevOverride = Math.round((firstD.present / (firstD.present + firstD.absent)) * 1000) / 10;
+      }
+      attCardLabel = targetDay ? `Attendance · ${formatShortDate(targetDay.date)}` : 'Attendance · Today';
+    } else if (timeRange === 'weekly' && rawSeries.length > 0) {
+      const weekSlice = rawSeries.slice(-7);
+      const wkPresent = weekSlice.reduce((s, d) => s + (extractBucket(d).present || 0), 0);
+      const wkAbsent = weekSlice.reduce((s, d) => s + (extractBucket(d).absent || 0), 0);
+      const wkDuty = weekSlice.reduce((s, d) => s + (extractBucket(d).dutyHours || 0), 0);
+      const wkLate = weekSlice.reduce((s, d) => s + (extractBucket(d).late || 0), 0);
+      periodPresent = wkPresent > 0 ? wkPresent : (wkAbsent === 0 && wkDuty > 0 ? Math.max(1, Math.round(wkDuty / 8)) : 0);
+      periodAbsent = wkAbsent;
+      periodLate = wkLate;
+      seriesSource = weekSlice;
+      const prevSlice = rawSeries.slice(-14, -7);
+      const prevWkPresent = prevSlice.reduce((s, d) => s + (extractBucket(d).present || 0), 0);
+      const prevWkAbsent = prevSlice.reduce((s, d) => s + (extractBucket(d).absent || 0), 0);
+      if (prevWkPresent + prevWkAbsent > 0) {
+        periodPrevOverride = Math.round((prevWkPresent / (prevWkPresent + prevWkAbsent)) * 1000) / 10;
+      }
+      attCardLabel = 'Attendance · 7D Week';
+    }
+
+    const effectivePresent = periodPresent;
+    const onTimeTotal = Math.max(0, effectivePresent - periodLate);
     const punctualityPct = effectivePresent > 0 ? Math.round((onTimeTotal / effectivePresent) * 100) : 100;
-    const attPct = effectivePresent + sumAbsent > 0 ? Math.round((effectivePresent / (effectivePresent + sumAbsent)) * 1000) / 10 : 0;
+    const attPct = effectivePresent + periodAbsent > 0 ? Math.round((effectivePresent / (effectivePresent + periodAbsent)) * 1000) / 10 : 0;
 
     // Build 14-point chronological Attendance Rate curve for MarketCard (rest marker at index 10 = attPct)
-    const dailyAttRates = rawSeries
+    const dailyAttRates = seriesSource
       .map((d) => {
         const b = extractBucket(d);
         if (b.present + b.absent > 0) return Math.round((b.present / (b.present + b.absent)) * 1000) / 10;
@@ -381,11 +436,16 @@ export default function AdminExecutiveDashboard({
       })
       .filter((v) => v !== null);
 
-    const baseAnchor = attPct > 0 ? attPct : (dailyAttRates.length > 0 ? dailyAttRates[dailyAttRates.length - 1] : 0);
-    const prevBase = data?.prevPct != null ? data.prevPct : Math.max(40, Math.round((baseAnchor - 4.2) * 10) / 10);
+    const baseAnchor = attPct;
+    const prevBase =
+      periodPrevOverride != null
+        ? periodPrevOverride
+        : data?.prevPct != null
+        ? data.prevPct
+        : Math.max(0, Math.round((baseAnchor - (baseAnchor > 0 ? 4.2 : 0)) * 10) / 10);
     const attendanceSeries = [];
     for (let k = 0; k < 10; k++) {
-      if (dailyAttRates.length >= 3) {
+      if (dailyAttRates.length >= 2) {
         const pos = (k / 9) * (dailyAttRates.length - 1);
         const loIdx = Math.floor(pos);
         const hiIdx = Math.min(dailyAttRates.length - 1, loIdx + 1);
@@ -395,19 +455,24 @@ export default function AdminExecutiveDashboard({
       } else {
         const prog = k / 9;
         const ease = prog * prog * (3 - 2 * prog);
-        const wave = Math.sin(k * 1.1) * 1.1;
-        attendanceSeries.push(Math.round(Math.min(100, Math.max(30, prevBase + (baseAnchor - prevBase) * ease + wave)) * 10) / 10);
+        const wave = baseAnchor > 0 ? Math.sin(k * 1.1) * 0.9 : 0;
+        attendanceSeries.push(Math.round(Math.min(100, Math.max(0, prevBase + (baseAnchor - prevBase) * ease + wave)) * 10) / 10);
       }
     }
     attendanceSeries[0] = prevBase;
     attendanceSeries.push(baseAnchor); // index 10: current Attendance Rate at resting marker
-    attendanceSeries.push(Math.max(30, Math.round((baseAnchor - 1.4) * 10) / 10)); // index 11: future/trailing
-    attendanceSeries.push(Math.max(30, Math.round((baseAnchor - 2.6) * 10) / 10)); // index 12: trailing
-    attendanceSeries.push(Math.max(30, Math.round((baseAnchor - 3.8) * 10) / 10)); // index 13: lead-out
+    attendanceSeries.push(Math.max(0, Math.round((baseAnchor - (baseAnchor > 0 ? 1.4 : 0)) * 10) / 10)); // index 11: future/trailing
+    attendanceSeries.push(Math.max(0, Math.round((baseAnchor - (baseAnchor > 0 ? 2.6 : 0)) * 10) / 10)); // index 12: trailing
+    attendanceSeries.push(Math.max(0, Math.round((baseAnchor - (baseAnchor > 0 ? 3.8 : 0)) * 10) / 10)); // index 13: lead-out
 
-    const attDeltaLabel = data?.prevPct != null
-      ? `from previous month (${data.prevPct}%).`
-      : `across ${monthName(month) || year}.`;
+    const attDeltaLabel =
+      timeRange === 'daily'
+        ? `on ${attCardLabel.replace('Attendance · ', '')} (${prevBase}% earlier).`
+        : timeRange === 'weekly'
+        ? `across 7-day window (${prevBase}% prior).`
+        : data?.prevPct != null
+        ? `from previous month (${data.prevPct}%).`
+        : `across ${monthName(month) || year}.`;
 
     // Accurate average hours per active worker-shift in the selected timeframe
     let shiftCountDenominator = effectivePresent;
@@ -526,6 +591,7 @@ export default function AdminExecutiveDashboard({
       totalSpend,
       chartBars,
       attPct,
+      attCardLabel,
       attendanceSeries,
       attDeltaLabel,
       prevDelta,
@@ -1026,7 +1092,7 @@ export default function AdminExecutiveDashboard({
             data={metrics.attendanceSeries}
             defaultIndex={10}
             format={(v) => `${Math.round(v)}%`}
-            label="Attendance Rate"
+            label={metrics.attCardLabel}
             deltaLabel={metrics.attDeltaLabel}
             deltaMode="first"
             accent="#3b66f5"
@@ -1044,14 +1110,14 @@ export default function AdminExecutiveDashboard({
 
       {/* ROW 4 — Active Client Site Allocation & Team Leaves / UAE Holidays */}
       <div className="ad-exec-lower-row">
-        <div className="ad-white-card ad-sites-card ad-sites-v2">
-          {/* Subtle Dubai Skyline Vector Watermark */}
+        <div className="ad-white-card ad-sites-card ad-sites-v2 ad-cmd-dark">
+          {/* Illuminated Dubai Skyline Silhouette */}
           <svg className="ad-skyline-bg" viewBox="0 0 360 110" fill="none" aria-hidden="true">
             <defs>
               <linearGradient id="dubaiSkyGrad" x1="0%" y1="0%" x2="0%" y2="100%">
-                <stop offset="0%" stopColor="#0066FF" stopOpacity="0.28" />
-                <stop offset="70%" stopColor="#38BDF8" stopOpacity="0.12" />
-                <stop offset="100%" stopColor="#38BDF8" stopOpacity="0" />
+                <stop offset="0%" stopColor="#38BDF8" stopOpacity="0.42" />
+                <stop offset="65%" stopColor="#2563EB" stopOpacity="0.18" />
+                <stop offset="100%" stopColor="#0EA5E9" stopOpacity="0" />
               </linearGradient>
             </defs>
             <path
@@ -1070,8 +1136,14 @@ export default function AdminExecutiveDashboard({
                 </svg>
               </span>
               <div>
-                <h3 className="ad-wcard-title">Active Client Site Allocation</h3>
-                <p className="ad-wcard-sub">{metrics.assignedWorkersCount || metrics.scopedCount} workers deployed across {metrics.activeSitesCount} active Dubai sites</p>
+                <div className="ad-cmd-title-flex">
+                  <h3 className="ad-wcard-title">Active Client Site Allocation</h3>
+                  <span className="ad-cmd-live-pill">
+                    <i className="ad-cmd-live-dot" />
+                    {metrics.activeSitesCount} Sites
+                  </span>
+                </div>
+                <p className="ad-wcard-sub">{metrics.assignedWorkersCount || metrics.scopedCount} workers deployed across Dubai operations</p>
               </div>
             </div>
             <button type="button" className="ad-pill-cta-light" onClick={onScrollToSites}>
@@ -1082,35 +1154,40 @@ export default function AdminExecutiveDashboard({
           <div className="ad-sites-list ad-sites-list-v2">
             {metrics.siteAllocation.map((site, idx) => {
               const isHover = hoveredSiteName === site.name;
+              const isActive = site.count > 0;
               return (
                 <div
                   key={site.name}
-                  className={`ad-site-row ad-site-row-v2${isHover ? ' hovered' : ''}`}
+                  className={`ad-site-row ad-site-row-v2${isHover ? ' hovered' : ''}${isActive ? ' active-site' : ' idle-site'}`}
                   style={{ animationDelay: `${idx * 55}ms` }}
                   onMouseEnter={() => setHoveredSiteName(site.name)}
                   onMouseLeave={() => setHoveredSiteName(null)}
                 >
-                  <div className="ad-site-info">
-                    <span className="ad-site-pin-badge v2" aria-hidden="true">
-                      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round">
-                        <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z" />
-                        <circle cx="12" cy="10" r="3" />
-                      </svg>
-                    </span>
-                    <div className="ad-site-labels">
-                      <span className="ad-site-name">{site.name}</span>
-                      <span className="ad-site-trade">{site.tradeHint}</span>
+                  <div className="ad-site-tile-top">
+                    <div className="ad-site-info">
+                      <span className="ad-site-pin-badge v2" aria-hidden="true">
+                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round">
+                          <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z" />
+                          <circle cx="12" cy="10" r="3" />
+                        </svg>
+                      </span>
+                      <div className="ad-site-labels">
+                        <span className="ad-site-name">{site.name}</span>
+                        <span className="ad-site-trade">{site.tradeHint}</span>
+                      </div>
+                    </div>
+                    <div className="ad-site-count v2">
+                      <span className={`ad-site-worker-pill${isActive ? ' active' : ''}`}>
+                        {site.count} worker{site.count === 1 ? '' : 's'}
+                      </span>
+                      <span className="ad-site-pct-tag">{site.pct}%</span>
                     </div>
                   </div>
                   <div className="ad-site-bar-track v2">
                     <div
                       className="ad-site-bar-fill v2"
-                      style={{ width: `${Math.max(site.count > 0 ? 10 : 0, site.pct)}%` }}
+                      style={{ width: `${isActive ? Math.max(8, site.pct) : 0}%` }}
                     />
-                  </div>
-                  <div className="ad-site-count v2">
-                    <strong>{site.count} worker{site.count === 1 ? '' : 's'}</strong>
-                    <span className="ad-site-pct-tag">{site.pct}%</span>
                   </div>
                 </div>
               );
@@ -1126,7 +1203,7 @@ export default function AdminExecutiveDashboard({
                   <path d="M4 15v-3a8 8 0 0 1 16 0v3" />
                 </svg>
               </span>
-              <span>By Trade Allocation</span>
+              <span>By Trade</span>
             </div>
             <div className="ad-trade-bento-cols">
               {metrics.tradeMix.map(([dep, cnt]) => (
@@ -1139,13 +1216,13 @@ export default function AdminExecutiveDashboard({
           </div>
         </div>
 
-        <div className="ad-white-card ad-leaves-card ad-leaves-v2">
-          {/* Subtle Ambient Header Wave */}
+        <div className="ad-white-card ad-leaves-card ad-leaves-v2 ad-cmd-dark">
+          {/* Subtle Ambient Aurora Wave */}
           <svg className="ad-wave-bg" viewBox="0 0 320 90" fill="none" aria-hidden="true">
             <defs>
               <linearGradient id="leaveWaveGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-                <stop offset="0%" stopColor="#38BDF8" stopOpacity="0.22" />
-                <stop offset="100%" stopColor="#0066FF" stopOpacity="0.03" />
+                <stop offset="0%" stopColor="#38BDF8" stopOpacity="0.34" />
+                <stop offset="100%" stopColor="#2563EB" stopOpacity="0.04" />
               </linearGradient>
             </defs>
             <path d="M0 32C70 8 135 66 215 36C265 18 295 26 320 14V90H0V32Z" fill="url(#leaveWaveGrad)" />
@@ -1295,7 +1372,7 @@ export default function AdminExecutiveDashboard({
 
                     <div className="ad-leave-right-val">
                       <strong>{item.days}d</strong>
-                      <span className="ad-leave-pct-meta">({item.pct}% · {item.staff} staff)</span>
+                      <span className="ad-leave-pct-meta">{item.pct}% · {item.staff} staff</span>
                     </div>
                   </div>
                 );
