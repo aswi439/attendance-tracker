@@ -1501,41 +1501,6 @@ export default function AdminExecutiveDashboard({
           </div>
         </div>
       </div>
-
-      {/* ROW 5 — Slim Company, Demographics & Author Details Bar */}
-      <div className="ad-exec-author-bar">
-        <div className="ad-author-left">
-          <span className="ad-author-item">
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-              <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" />
-              <circle cx="9" cy="7" r="4" />
-            </svg>
-            Avg. Service Tenure: <strong>{metrics.avgServiceTenure}</strong>
-          </span>
-          <span className="ad-author-sep">|</span>
-          <span className="ad-author-item">
-            Avg. Age: <strong>{metrics.avgAge !== '—' ? `${metrics.avgAge} yrs` : '—'}</strong>
-          </span>
-          <span className="ad-author-sep">|</span>
-          <span className="ad-author-item">
-            <i className="ad-online-dot" />
-            <strong>{data?.activeSupervisorsCount ?? 1} Supervisor{(data?.activeSupervisorsCount ?? 1) === 1 ? '' : 's'} Online</strong>
-          </span>
-          {pendingBadgeCount > 0 && (
-            <button type="button" className="ad-pending-pill" onClick={onScrollToWorkers}>
-              🔔 {pendingBadgeCount} {pendingBadgeLabel} →
-            </button>
-          )}
-        </div>
-
-        <div className="ad-author-right">
-          <span className="ad-author-item">🏢 <strong>AL TABA Technical Services L.L.C</strong> · Dubai, UAE</span>
-          <span className="ad-author-sep">|</span>
-          <span className="ad-author-item">Owner: <strong>{metrics.ownerName}</strong></span>
-          <span className="ad-author-sep">|</span>
-          <span className="ad-author-item">&lt;/&gt; Author: <strong>WorkTrack Console</strong></span>
-        </div>
-      </div>
     </div>
   );
 }
