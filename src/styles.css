@@ -14744,18 +14744,11 @@ html[data-theme="dark"] .ad-lfoot-link {
 }
 
 /* ============================================================
-   BAR CHART GRADIENT ASCII ANIMATED BACKGROUND
+   BAR CHART GRADIENT ASCII ANIMATED BACKGROUND (BOTTOM HALF MERGE)
    ============================================================ */
-.ad-hours-card,
-html[data-theme="dark"] .ad-hours-card {
+.ad-hours-card {
   position: relative;
   overflow: hidden;
-  background: #081c54;
-  border-color: rgba(125, 211, 252, 0.55);
-  box-shadow:
-    0 20px 48px -10px rgba(0, 20, 70, 0.52),
-    0 0 34px rgba(56, 189, 248, 0.34),
-    inset 0 1px 1.5px rgba(255, 255, 255, 0.35);
 }
 
 .ad-hours-card > *:not(.ad-hours-ascii-bg) {
@@ -14765,108 +14758,56 @@ html[data-theme="dark"] .ad-hours-card {
 
 .ad-hours-ascii-bg {
   position: absolute;
-  inset: -4% 0 -22% 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 56%;
   z-index: 0;
   pointer-events: none;
-  border-radius: inherit;
+  border-radius: 0 0 22px 22px;
   overflow: hidden;
-  background: #081c54;
-  opacity: 1;
+  -webkit-mask-image: linear-gradient(180deg, transparent 0%, rgba(0, 0, 0, 0.45) 38%, rgba(0, 0, 0, 0.9) 82%, #000000 100%);
+  mask-image: linear-gradient(180deg, transparent 0%, rgba(0, 0, 0, 0.45) 38%, rgba(0, 0, 0, 0.9) 82%, #000000 100%);
+  opacity: 0.72;
 }
 
-.ad-hours-ascii-bg::after {
-  content: none;
+html[data-theme="dark"] .ad-hours-ascii-bg {
+  opacity: 0.78;
 }
 
-.ad-hours-card .ad-wcard-title {
-  color: #ffffff;
-  text-shadow: 0 2px 12px rgba(6, 20, 62, 0.85);
-}
-
-.ad-hours-card .ad-wcard-sub {
-  color: #f0f9ff;
-  text-shadow: 0 1px 8px rgba(6, 20, 62, 0.85);
-}
-
-.ad-hours-card .ad-card-title-ico {
-  background: rgba(8, 28, 84, 0.52);
-  color: #ffffff;
-  border-color: rgba(186, 230, 253, 0.65);
-  box-shadow: 0 4px 16px rgba(6, 20, 62, 0.45), 0 0 14px rgba(56, 189, 248, 0.4);
-}
-
-.ad-hours-card .ad-chart-legend {
-  color: #ffffff;
-  background: rgba(8, 28, 84, 0.48);
-  border: 1px solid rgba(255, 255, 255, 0.42);
-  padding: 5px 13px;
-  border-radius: 999px;
-  backdrop-filter: blur(8px);
-}
-
-.ad-hours-card .ad-elaborate-btn {
-  background: rgba(8, 28, 84, 0.52);
-  border-color: rgba(255, 255, 255, 0.55);
-  color: #ffffff;
-  backdrop-filter: blur(8px);
-}
-
-.ad-hours-card .ad-elaborate-btn:hover {
-  background: rgba(29, 78, 216, 0.78);
-  border-color: #ffffff;
-}
-
-.ad-hours-card .ad-bar-yaxis,
 .ad-hours-card .ad-bar-xlabel {
-  color: #ffffff;
-  text-shadow: 0 1px 8px rgba(6, 20, 62, 0.9);
+  color: #334155;
+  text-shadow: 0 1px 4px rgba(255, 255, 255, 0.9);
 }
 
-.ad-hours-card .ad-bar-gridline {
-  border-top-color: rgba(255, 255, 255, 0.24);
+html[data-theme="dark"] .ad-hours-card .ad-bar-xlabel {
+  color: #cbd5e1;
+  text-shadow: 0 1px 6px rgba(4, 11, 30, 0.85);
 }
 
-.ad-hours-card .ad-bar-col::before {
-  background: rgba(255, 255, 255, 0.08);
-}
-
-.ad-hours-card .ad-bar-zero-tick {
-  background: rgba(255, 255, 255, 0.45);
-}
-
+/* Toned-down, crisp executive bar colors (no neon glow) */
 .ad-hours-card .ad-bar-stack {
-  border: 1.5px solid rgba(255, 255, 255, 0.9);
-  box-shadow: 0 0 16px rgba(56, 189, 248, 0.65), 0 0 6px rgba(255, 255, 255, 0.45);
+  border: none;
+  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.14);
 }
 
 .ad-hours-card .ad-bar-seg.duty {
-  background: linear-gradient(180deg, #ffffff 0%, #7dd3fc 26%, #0070ff 100%);
+  background: linear-gradient(180deg, #2563eb 0%, #1d4ed8 100%);
 }
 
 .ad-hours-card .ad-bar-col.active .ad-bar-stack,
 .ad-hours-card .ad-bar-col:hover .ad-bar-stack {
-  border-color: #ffffff;
-  box-shadow: 0 0 24px rgba(56, 189, 248, 0.9), 0 0 12px rgba(255, 255, 255, 0.75);
+  border: none;
+  box-shadow: 0 4px 10px rgba(37, 99, 235, 0.24);
+  filter: brightness(1.04);
 }
 
 .ad-hours-card .ad-bar-col.active .ad-bar-seg.duty {
-  background: linear-gradient(180deg, #ffffff 0%, #bae6fd 35%, #2563eb 100%);
+  background: linear-gradient(180deg, #0284c7 0%, #0369a1 100%);
 }
 
 .ad-hours-card .ad-bar-seg.ot {
-  background: linear-gradient(180deg, #fef08a 0%, #f59e0b 100%);
-}
-
-.ad-hours-card .ad-bar-tooltip {
-  background: rgba(8, 24, 68, 0.94);
-  border: 1px solid rgba(186, 230, 253, 0.75);
-  box-shadow: 0 8px 20px rgba(0, 15, 55, 0.55), 0 0 12px rgba(56, 189, 248, 0.35);
-}
-
-.ad-hours-card .ad-bar-empty-pill {
-  background: rgba(8, 28, 84, 0.75);
-  border-color: rgba(186, 230, 253, 0.5);
-  color: #ffffff;
+  background: linear-gradient(180deg, #f59e0b 0%, #d97706 100%);
 }
 
 
