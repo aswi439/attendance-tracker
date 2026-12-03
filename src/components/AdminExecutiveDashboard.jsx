@@ -2,7 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { todayStr } from '../api.js';
 import GradientASCII from './ui/GradientASCII.jsx';
-import MicroSlats from './ui/MicroSlats.jsx';
+import { ShaderMetal } from './ui/shader-metal';
 import { MarketCard } from './ui/market-card';
 
 const MONTH_SHORT = ['', 'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -863,23 +863,16 @@ export default function AdminExecutiveDashboard({
         </div>
 
         <div className="ad-white-card ad-expense-card">
-          <div className="ad-expense-slats-bg" aria-hidden="true">
-            <MicroSlats
-              preset="swell"
-              color="#6ba3ff"
-              glintColor="#015aeb"
-              backgroundColor="#ffffff"
-              slatWidth={10}
-              slatHeight={25}
-              gap={3}
-              roundness={0.75}
+          <div className="ad-expense-metal-bg" aria-hidden="true">
+            <ShaderMetal
+              metal="chrome"
+              color="#3b82f6"
+              ribbons={3}
+              speed={0.3}
+              iridescence={0}
               interactive
-              cursorStrength={1}
-              cursorSize={40}
-              swirl={0}
-              trail={1.4}
-              lean={0}
-              intro
+              pureLight
+              theme="light"
             />
           </div>
           <div className="ad-wcard-head">
