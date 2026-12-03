@@ -14746,9 +14746,16 @@ html[data-theme="dark"] .ad-lfoot-link {
 /* ============================================================
    BAR CHART GRADIENT ASCII ANIMATED BACKGROUND
    ============================================================ */
-.ad-hours-card {
+.ad-hours-card,
+html[data-theme="dark"] .ad-hours-card {
   position: relative;
   overflow: hidden;
+  background: #040b1e;
+  border-color: rgba(56, 189, 248, 0.42);
+  box-shadow:
+    0 20px 46px -10px rgba(0, 10, 35, 0.55),
+    0 0 28px rgba(30, 63, 216, 0.28),
+    inset 0 1px 1px rgba(255, 255, 255, 0.2);
 }
 
 .ad-hours-card > *:not(.ad-hours-ascii-bg) {
@@ -14763,7 +14770,8 @@ html[data-theme="dark"] .ad-lfoot-link {
   pointer-events: none;
   border-radius: inherit;
   overflow: hidden;
-  opacity: 0.62;
+  background: #040b1e;
+  opacity: 1;
 }
 
 .ad-hours-ascii-bg::after {
@@ -14772,24 +14780,83 @@ html[data-theme="dark"] .ad-lfoot-link {
   inset: 0;
   background: linear-gradient(
     180deg,
-    rgba(255, 255, 255, 0.78) 0%,
-    rgba(255, 255, 255, 0.34) 38%,
-    rgba(255, 255, 255, 0.16) 100%
+    rgba(4, 11, 30, 0.46) 0%,
+    rgba(4, 11, 30, 0.08) 42%,
+    rgba(4, 11, 30, 0.36) 100%
   );
   pointer-events: none;
 }
 
-html[data-theme="dark"] .ad-hours-ascii-bg {
-  opacity: 0.72;
+.ad-hours-card .ad-wcard-title {
+  color: #ffffff;
+  text-shadow: 0 2px 10px rgba(4, 11, 30, 0.9);
 }
 
-html[data-theme="dark"] .ad-hours-ascii-bg::after {
-  background: linear-gradient(
-    180deg,
-    rgba(10, 18, 36, 0.72) 0%,
-    rgba(10, 18, 36, 0.28) 42%,
-    rgba(8, 16, 36, 0.12) 100%
-  );
+.ad-hours-card .ad-wcard-sub {
+  color: #e0f2fe;
+  text-shadow: 0 1px 6px rgba(4, 11, 30, 0.9);
+}
+
+.ad-hours-card .ad-card-title-ico {
+  background: rgba(4, 12, 32, 0.65);
+  color: #7dd3fc;
+  border-color: rgba(125, 211, 252, 0.45);
+  box-shadow: 0 4px 14px rgba(4, 11, 30, 0.55);
+}
+
+.ad-hours-card .ad-chart-legend {
+  color: #ffffff;
+  background: rgba(4, 12, 32, 0.55);
+  border: 1px solid rgba(165, 216, 255, 0.28);
+  padding: 5px 12px;
+  border-radius: 999px;
+  backdrop-filter: blur(8px);
+}
+
+.ad-hours-card .ad-elaborate-btn {
+  background: rgba(4, 12, 32, 0.62);
+  border-color: rgba(165, 216, 255, 0.45);
+  color: #ffffff;
+  backdrop-filter: blur(8px);
+}
+
+.ad-hours-card .ad-elaborate-btn:hover {
+  background: rgba(30, 63, 216, 0.72);
+  border-color: #7dd3fc;
+}
+
+.ad-hours-card .ad-bar-yaxis,
+.ad-hours-card .ad-bar-xlabel {
+  color: #e2e8f0;
+  text-shadow: 0 1px 6px rgba(4, 11, 30, 0.95);
+}
+
+.ad-hours-card .ad-bar-gridline {
+  border-top-color: rgba(255, 255, 255, 0.16);
+}
+
+.ad-hours-card .ad-bar-col::before {
+  background: rgba(255, 255, 255, 0.05);
+}
+
+.ad-hours-card .ad-bar-zero-tick {
+  background: rgba(226, 232, 240, 0.32);
+}
+
+.ad-hours-card .ad-bar-stack {
+  border: 1px solid rgba(255, 255, 255, 0.42);
+  box-shadow: 0 6px 16px rgba(2, 6, 23, 0.5);
+}
+
+.ad-hours-card .ad-bar-tooltip {
+  background: rgba(6, 14, 36, 0.94);
+  border: 1px solid rgba(56, 189, 248, 0.55);
+}
+
+.ad-hours-card .ad-bar-empty-pill {
+  background: rgba(6, 14, 36, 0.78);
+  border-color: rgba(125, 211, 252, 0.35);
+  color: #e0f2fe;
 }
 
 
