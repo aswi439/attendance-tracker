@@ -855,11 +855,19 @@ export default function AdminExecutiveDashboard({
         <div className="ad-white-card ad-hours-card">
           <div className="ad-hours-ascii-bg" aria-hidden="true">
             <GradientASCII
-              colors={['#1e3fd8', '#f6f8ff', '#a5d8ff', '#38bdf8']}
+              colors={['#1d4ed8', '#0ea5e9', '#bae6fd', '#ffffff']}
               shape="horizon"
               characters=" =+xX0S8#@"
               cellSize={14}
-              density={0.8}
+              density={0.85}
+              glyphOpacity={1}
+              gradientOpacity={1}
+              glow={0.55}
+              softness={0.85}
+              scale={1.38}
+              flow={0.55}
+              speed={1}
+              grain={0.04}
               lightMode={false}
               mouseInteraction={true}
               clickEffect="wave"
