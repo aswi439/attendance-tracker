@@ -1147,7 +1147,9 @@ export default function AdminExecutiveDashboard({
               amplitude={2.5}
               relief={1}
               lightAngle={120}
-              opacity={0.58}
+              brightness={1.2}
+              opacity={1}
+              grain={0.08}
               mouseInteraction
               swellOnClick
             />
@@ -1225,27 +1227,6 @@ export default function AdminExecutiveDashboard({
               );
             })}
           </div>
-
-          <div className="ad-trade-bento">
-            <div className="ad-trade-bento-head">
-              <span className="ad-trade-helmet-ico" aria-hidden="true">
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                  <path d="M2 18a1 1 0 0 0 1 1h18a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1H3a1 1 0 0 0-1 1v2z" />
-                  <path d="M10 10V5a1 1 0 0 1 1-1h2a1 1 0 0 1 1 1v5" />
-                  <path d="M4 15v-3a8 8 0 0 1 16 0v3" />
-                </svg>
-              </span>
-              <span>By Trade</span>
-            </div>
-            <div className="ad-trade-bento-cols">
-              {metrics.tradeMix.map(([dep, cnt]) => (
-                <div key={dep} className="ad-trade-bento-col">
-                  <span className="ad-trade-col-lbl">{dep}</span>
-                  <strong className="ad-trade-col-num">{cnt}</strong>
-                </div>
-              ))}
-            </div>
-          </div>
         </div>
 
         <div className="ad-white-card ad-leaves-card ad-leaves-v2">
@@ -1261,7 +1242,9 @@ export default function AdminExecutiveDashboard({
               amplitude={2.5}
               relief={1}
               lightAngle={120}
-              opacity={0.58}
+              brightness={1.2}
+              opacity={1}
+              grain={0.08}
               mouseInteraction
               swellOnClick
             />
