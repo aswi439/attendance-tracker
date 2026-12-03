@@ -1,6 +1,8 @@
 import React, { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { todayStr } from '../api.js';
+import { useTheme } from '../App.jsx';
+import GradientASCII from './ui/GradientASCII.jsx';
 
 const MONTH_SHORT = ['', 'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
@@ -122,6 +124,7 @@ export default function AdminExecutiveDashboard({
   onScrollToWorkers,
   onScrollToSites,
 }) {
+  const { dark } = useTheme();
   const [timeRange, setTimeRange] = useState('monthly'); // 'daily' | 'weekly' | 'monthly'
   const [scope, setScope] = useState('all'); // 'all' | 'company' | 'contract'
   const [hoveredBarIdx, setHoveredBarIdx] = useState(null);
@@ -852,6 +855,25 @@ export default function AdminExecutiveDashboard({
       {/* ROW 3 — 2 Analytical Cards: Daily Work Hours Bar Chart + Attendance Rate Semi-Circle Gauge */}
       <div className="ad-exec-chart-row">
         <div className="ad-white-card ad-hours-card">
+          <div className="ad-hours-ascii-bg" aria-hidden="true">
+            <GradientASCII
+              colors={dark ? ['#1e3fd8', '#38bdf8', '#a5d8ff', '#0284c7'] : ['#93c5fd', '#38bdf8', '#0284c7', '#1e3fd8']}
+              shape="horizon"
+              characters=" =+xX0S8#@"
+              cellSize={14}
+              density={0.8}
+              glyphOpacity={dark ? 0.58 : 0.42}
+              gradientOpacity={dark ? 0.48 : 0.28}
+              glow={dark ? 0.22 : 0.08}
+              speed={0.9}
+              flow={0.5}
+              grain={0.04}
+              lightMode={!dark}
+              mouseInteraction={true}
+              clickEffect="wave"
+              intro={true}
+            />
+          </div>
           <div className="ad-wcard-head wrap">
             <div className="ad-wcard-title-row">
               <span className="ad-card-title-ico">

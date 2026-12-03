@@ -14743,6 +14743,55 @@ html[data-theme="dark"] .ad-lfoot-link {
   }
 }
 
+/* ============================================================
+   BAR CHART GRADIENT ASCII ANIMATED BACKGROUND
+   ============================================================ */
+.ad-hours-card {
+  position: relative;
+  overflow: hidden;
+}
+
+.ad-hours-card > *:not(.ad-hours-ascii-bg) {
+  position: relative;
+  z-index: 2;
+}
+
+.ad-hours-ascii-bg {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  border-radius: inherit;
+  overflow: hidden;
+  opacity: 0.62;
+}
+
+.ad-hours-ascii-bg::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.78) 0%,
+    rgba(255, 255, 255, 0.34) 38%,
+    rgba(255, 255, 255, 0.16) 100%
+  );
+  pointer-events: none;
+}
+
+html[data-theme="dark"] .ad-hours-ascii-bg {
+  opacity: 0.72;
+}
+
+html[data-theme="dark"] .ad-hours-ascii-bg::after {
+  background: linear-gradient(
+    180deg,
+    rgba(10, 18, 36, 0.72) 0%,
+    rgba(10, 18, 36, 0.28) 42%,
+    rgba(8, 16, 36, 0.12) 100%
+  );
+}
+
 
 
 
