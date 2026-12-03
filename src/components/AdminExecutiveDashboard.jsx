@@ -125,6 +125,8 @@ export default function AdminExecutiveDashboard({
   const [timeRange, setTimeRange] = useState('monthly'); // 'daily' | 'weekly' | 'monthly'
   const [scope, setScope] = useState('all'); // 'all' | 'company' | 'contract'
   const [hoveredBarIdx, setHoveredBarIdx] = useState(null);
+  const [hoveredLeaveKey, setHoveredLeaveKey] = useState(null);
+  const [hoveredSiteName, setHoveredSiteName] = useState(null);
 
   const metrics = useMemo(() => {
     const allRows = data?.rows || [];
@@ -409,8 +411,15 @@ export default function AdminExecutiveDashboard({
         }
       }
     }
-    const leaveItems = Object.values(leaveMap);
-    const totalLeaveDays = leaveItems.reduce((s, l) => s + l.days, 0);
+    const rawLeaveItems = Object.values(leaveMap);
+    const totalLeaveDays = rawLeaveItems.reduce((s, l) => s + l.days, 0);
+    const leaveItems = rawLeaveItems.map((item) => ({
+      ...item,
+      pct: totalLeaveDays > 0 ? Math.round((item.days / totalLeaveDays) * 100) : 0,
+    }));
+    const leaveRatePct = sumPresent + totalLeaveDays > 0
+      ? Math.round((totalLeaveDays / (sumPresent + totalLeaveDays)) * 1000) / 10
+      : 0;
     const totalStaffWithLeaves = staffSet.size;
 
     // Active Client Sites Allocation
@@ -484,6 +493,7 @@ export default function AdminExecutiveDashboard({
       punctualityPct,
       avgHrsPerWorkerDay: avgHrsPerWorkerDay || 8.0,
       leaveItems,
+      leaveRatePct,
       leaveAnnualCount: leaveMap.annual.days,
       leaveMlCount: leaveMap.ml.days,
       leaveOtherCount: Math.max(0, totalLeaveDays - leaveMap.annual.days - leaveMap.ml.days),
@@ -516,18 +526,6 @@ export default function AdminExecutiveDashboard({
     44,
     12
   );
-
-  // Donut arcs for Leaves Breakdown
-  const leaveArcs = buildDonutArcs(
-    metrics.leaveItems.map((item) => ({ key: item.key, label: item.label, color: item.color, value: item.days })),
-    40,
-    11
-  );
-
-  // Semi-circular Attendance Gauge
-  const semiRadius = 74;
-  const semiArcLen = Math.PI * semiRadius;
-  const semiFill = (Math.min(100, Math.max(0, metrics.attPct)) / 100) * semiArcLen;
 
   // Bar Chart Geometry
   const hasAnyLoggedHours = metrics.chartBars.some((b) => (b.dutyHours || 0) + (b.overtimeHours || 0) > 0);
@@ -1051,71 +1049,119 @@ export default function AdminExecutiveDashboard({
         </div>
       </div>
 
-      {/* ROW 4 — Part 2 Upper Row: Active Client Sites & Practical Team Leaves / UAE Holidays */}
+      {/* ROW 4 — Active Client Site Allocation & Team Leaves / UAE Holidays */}
       <div className="ad-exec-lower-row">
-        <div className="ad-white-card ad-sites-card">
+        <div className="ad-white-card ad-sites-card ad-sites-v2">
+          {/* Subtle Dubai Skyline Vector Watermark */}
+          <svg className="ad-skyline-bg" viewBox="0 0 360 110" fill="none" aria-hidden="true">
+            <defs>
+              <linearGradient id="dubaiSkyGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+                <stop offset="0%" stopColor="#0066FF" stopOpacity="0.28" />
+                <stop offset="70%" stopColor="#38BDF8" stopOpacity="0.12" />
+                <stop offset="100%" stopColor="#38BDF8" stopOpacity="0" />
+              </linearGradient>
+            </defs>
+            <path
+              d="M0 110V86h16V62h14v24h10V50h12V38h8v48h12V66h16v20h8V44h10V26h6v18h8v42h10V56h12v30h10V34h7V8l3-8 3 8v26h7v52h10V52h14v34h8V42h12v44h12V60h15v26h10V46h12v40h14V68h18v42H0z"
+              fill="url(#dubaiSkyGrad)"
+            />
+          </svg>
+
           <div className="ad-wcard-head">
             <div className="ad-wcard-title-row">
-              <span className="ad-card-title-ico">
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                  <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z" />
-                  <circle cx="12" cy="10" r="3" />
+              <span className="ad-box4-ico-blue">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                  <rect x="4" y="2" width="16" height="20" rx="2" ry="2" />
+                  <path d="M9 22v-4h6v4" />
+                  <path d="M8 6h.01M16 6h.01M8 10h.01M16 10h.01M8 14h.01M16 14h.01" />
                 </svg>
               </span>
               <div>
                 <h3 className="ad-wcard-title">Active Client Site Allocation</h3>
-                <p className="ad-wcard-sub">{metrics.assignedWorkersCount || metrics.scopedCount} workers deployed across {metrics.activeSitesCount} active sites</p>
+                <p className="ad-wcard-sub">{metrics.assignedWorkersCount || metrics.scopedCount} workers deployed across {metrics.activeSitesCount} active Dubai sites</p>
               </div>
             </div>
-            <button type="button" className="ad-card-link" onClick={onScrollToSites}>
+            <button type="button" className="ad-pill-cta-light" onClick={onScrollToSites}>
               Manage Sites →
             </button>
           </div>
 
-          <div className="ad-sites-list">
-            {metrics.siteAllocation.map((site) => (
-              <div key={site.name} className="ad-site-row">
-                <div className="ad-site-info">
-                  <span className="ad-site-pin-badge" aria-hidden="true">
-                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round">
-                      <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z" />
-                      <circle cx="12" cy="10" r="3" />
-                    </svg>
-                  </span>
-                  <div className="ad-site-labels">
-                    <span className="ad-site-name">{site.name}</span>
-                    <span className="ad-site-trade">{site.tradeHint}</span>
+          <div className="ad-sites-list ad-sites-list-v2">
+            {metrics.siteAllocation.map((site, idx) => {
+              const isHover = hoveredSiteName === site.name;
+              return (
+                <div
+                  key={site.name}
+                  className={`ad-site-row ad-site-row-v2${isHover ? ' hovered' : ''}`}
+                  style={{ animationDelay: `${idx * 55}ms` }}
+                  onMouseEnter={() => setHoveredSiteName(site.name)}
+                  onMouseLeave={() => setHoveredSiteName(null)}
+                >
+                  <div className="ad-site-info">
+                    <span className="ad-site-pin-badge v2" aria-hidden="true">
+                      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round">
+                        <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z" />
+                        <circle cx="12" cy="10" r="3" />
+                      </svg>
+                    </span>
+                    <div className="ad-site-labels">
+                      <span className="ad-site-name">{site.name}</span>
+                      <span className="ad-site-trade">{site.tradeHint}</span>
+                    </div>
+                  </div>
+                  <div className="ad-site-bar-track v2">
+                    <div
+                      className="ad-site-bar-fill v2"
+                      style={{ width: `${Math.max(site.count > 0 ? 10 : 0, site.pct)}%` }}
+                    />
+                  </div>
+                  <div className="ad-site-count v2">
+                    <strong>{site.count} worker{site.count === 1 ? '' : 's'}</strong>
+                    <span className="ad-site-pct-tag">{site.pct}%</span>
                   </div>
                 </div>
-                <div className="ad-site-bar-track">
-                  <div className="ad-site-bar-fill" style={{ width: `${Math.max(site.count > 0 ? 8 : 0, site.pct)}%` }} />
-                </div>
-                <div className="ad-site-count">
-                  <strong>{site.count} worker{site.count === 1 ? '' : 's'}</strong>
-                  <span>· {site.pct}%</span>
-                </div>
-              </div>
-            ))}
+              );
+            })}
           </div>
 
-          <div className="ad-trade-strip">
-            <span className="ad-trade-lbl">By Trade:</span>
-            <div className="ad-trade-items">
-              {metrics.tradeMix.map(([dep, cnt], i) => (
-                <React.Fragment key={dep}>
-                  {i > 0 && <span className="ad-trade-sep">|</span>}
-                  <span>{dep} <strong>{cnt}</strong></span>
-                </React.Fragment>
+          <div className="ad-trade-bento">
+            <div className="ad-trade-bento-head">
+              <span className="ad-trade-helmet-ico" aria-hidden="true">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                  <path d="M2 18a1 1 0 0 0 1 1h18a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1H3a1 1 0 0 0-1 1v2z" />
+                  <path d="M10 10V5a1 1 0 0 1 1-1h2a1 1 0 0 1 1 1v5" />
+                  <path d="M4 15v-3a8 8 0 0 1 16 0v3" />
+                </svg>
+              </span>
+              <span>By Trade Allocation</span>
+            </div>
+            <div className="ad-trade-bento-cols">
+              {metrics.tradeMix.map(([dep, cnt]) => (
+                <div key={dep} className="ad-trade-bento-col">
+                  <span className="ad-trade-col-lbl">{dep}</span>
+                  <strong className="ad-trade-col-num">{cnt}</strong>
+                </div>
               ))}
             </div>
           </div>
         </div>
 
-        <div className="ad-white-card ad-leaves-card">
+        <div className="ad-white-card ad-leaves-card ad-leaves-v2">
+          {/* Subtle Ambient Header Wave */}
+          <svg className="ad-wave-bg" viewBox="0 0 320 90" fill="none" aria-hidden="true">
+            <defs>
+              <linearGradient id="leaveWaveGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+                <stop offset="0%" stopColor="#38BDF8" stopOpacity="0.22" />
+                <stop offset="100%" stopColor="#0066FF" stopOpacity="0.03" />
+              </linearGradient>
+            </defs>
+            <path d="M0 32C70 8 135 66 215 36C265 18 295 26 320 14V90H0V32Z" fill="url(#leaveWaveGrad)" />
+          </svg>
+
           <div className="ad-wcard-head">
             <div className="ad-wcard-title-row">
-              <span className="ad-card-title-ico">
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+              <span className="ad-box4-ico-blue">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                   <rect x="3" y="4" width="18" height="18" rx="2" ry="2" />
                   <line x1="16" y1="2" x2="16" y2="6" />
                   <line x1="8" y1="2" x2="8" y2="6" />
@@ -1129,83 +1175,209 @@ export default function AdminExecutiveDashboard({
                 </p>
               </div>
             </div>
-            <button type="button" className="ad-card-link" onClick={() => onNavigateTab('holidays')}>
+            <button type="button" className="ad-pill-cta-primary" onClick={() => onNavigateTab('holidays')}>
               Calendar →
             </button>
           </div>
 
-          <div className="ad-leaves-body">
-            <div className="ad-leaves-donut-wrap">
-              <svg viewBox="0 0 110 110" className="ad-leaves-donut-svg" aria-label="Team leaves donut chart">
-                <circle cx="55" cy="55" r="40" fill="none" className="ad-donut-track" strokeWidth="11" />
-                {leaveArcs.map((arc) => (
-                  <circle
-                    key={arc.key}
-                    cx="55"
-                    cy="55"
-                    r="40"
-                    fill="none"
-                    stroke={arc.color}
-                    strokeWidth="11"
-                    strokeDasharray={arc.dashArray}
-                    strokeDashoffset={arc.dashOffset}
-                    transform="rotate(-90 55 55)"
-                  />
-                ))}
-              </svg>
-              <div className="ad-donut-center">
-                <strong className="ad-leaves-total">{metrics.totalLeaveDays} Days</strong>
-                <span className="ad-leaves-staff">Across {metrics.totalStaffWithLeaves} Staff</span>
+          <div className="ad-leaves-body v2">
+            <div className="ad-leaves-donut-col">
+              <div className="ad-leaves-donut-wrap v2">
+                <svg viewBox="0 0 120 120" className="ad-leaves-donut-svg" aria-label="Team leaves donut chart">
+                  <circle cx="60" cy="60" r="45" fill="none" className="ad-donut-track" strokeWidth="11" />
+                  {buildDonutArcs(
+                    metrics.leaveItems.map((item) => ({ key: item.key, label: item.label, color: item.color, value: item.days })),
+                    45,
+                    11
+                  ).map((arc) => {
+                    const isHovered = hoveredLeaveKey === arc.key;
+                    const isDimmed = hoveredLeaveKey && !isHovered;
+                    return (
+                      <circle
+                        key={arc.key}
+                        cx="60"
+                        cy="60"
+                        r="45"
+                        fill="none"
+                        stroke={arc.color}
+                        strokeWidth={isHovered ? '13.5' : '11'}
+                        strokeLinecap="round"
+                        strokeDasharray={arc.dashArray}
+                        strokeDashoffset={arc.dashOffset}
+                        transform="rotate(-90 60 60)"
+                        style={{
+                          opacity: isDimmed ? 0.35 : 1,
+                          transition: 'opacity 0.2s ease, stroke-width 0.2s ease',
+                          cursor: 'pointer',
+                        }}
+                        onMouseEnter={() => setHoveredLeaveKey(arc.key)}
+                        onMouseLeave={() => setHoveredLeaveKey(null)}
+                      />
+                    );
+                  })}
+                </svg>
+                <div className="ad-donut-center">
+                  <span className="ad-donut-cal-ico" aria-hidden="true">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round">
+                      <rect x="3" y="4" width="18" height="18" rx="2" ry="2" />
+                      <line x1="16" y1="2" x2="16" y2="6" />
+                      <line x1="8" y1="2" x2="8" y2="6" />
+                      <line x1="3" y1="10" x2="21" y2="10" />
+                    </svg>
+                  </span>
+                  <strong className="ad-leaves-total v2">{metrics.totalLeaveDays} Days</strong>
+                  <span className="ad-leaves-staff">Across {metrics.totalStaffWithLeaves} Staff</span>
+                </div>
+              </div>
+
+              <div className="ad-leave-rate-pill" title="Missed leave days as a percentage of total scheduled attendance">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                  <line x1="18" y1="20" x2="18" y2="10" />
+                  <line x1="12" y1="20" x2="12" y2="4" />
+                  <line x1="6" y1="20" x2="6" y2="14" />
+                </svg>
+                <span><strong>{metrics.leaveRatePct}%</strong> Leave Rate</span>
               </div>
             </div>
 
-            <div className="ad-leaves-rows">
-              {metrics.leaveItems.map((item) => (
-                <div key={item.key} className="ad-leave-row">
-                  <span className="ad-leave-lbl">
-                    <i className="ad-leave-dot" style={{ background: item.color }} />
-                    {item.label}
-                  </span>
-                  <span className="ad-leave-val">
-                    <strong>{item.days}d</strong>
-                    <span className="ad-leave-staff-cnt">· {item.staff} staff</span>
-                  </span>
-                </div>
-              ))}
+            <div className="ad-leaves-rows v2">
+              {metrics.leaveItems.map((item) => {
+                const isHover = hoveredLeaveKey === item.key;
+                return (
+                  <div
+                    key={item.key}
+                    className={`ad-leave-row-v2${isHover ? ' hovered' : ''}`}
+                    onMouseEnter={() => setHoveredLeaveKey(item.key)}
+                    onMouseLeave={() => setHoveredLeaveKey(null)}
+                  >
+                    <span className={`ad-leave-cat-ico ${item.key}`} aria-hidden="true">
+                      {item.key === 'annual' && (
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round">
+                          <rect x="3" y="4" width="18" height="18" rx="2" />
+                          <line x1="16" y1="2" x2="16" y2="6" />
+                          <line x1="8" y1="2" x2="8" y2="6" />
+                          <line x1="3" y1="10" x2="21" y2="10" />
+                        </svg>
+                      )}
+                      {item.key === 'ml' && (
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                          <rect x="3" y="3" width="18" height="18" rx="3" />
+                          <line x1="12" y1="8" x2="12" y2="16" />
+                          <line x1="8" y1="12" x2="16" y2="12" />
+                        </svg>
+                      )}
+                      {item.key === 'unpaidNoWork' && (
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round">
+                          <rect x="2" y="7" width="20" height="14" rx="2" />
+                          <path d="M16 7V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v2" />
+                        </svg>
+                      )}
+                      {item.key === 'workRelated' && (
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round">
+                          <path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z" />
+                        </svg>
+                      )}
+                      {item.key === 'casualEmer' && (
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round">
+                          <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" />
+                          <circle cx="9" cy="7" r="4" />
+                          <path d="M23 21v-2a4 4 0 0 0-3-3.87" />
+                          <path d="M16 3.13a4 4 0 0 1 0 7.75" />
+                        </svg>
+                      )}
+                    </span>
+
+                    <div className="ad-leave-mid-col">
+                      <span className="ad-leave-cat-name">{item.label}</span>
+                      <div className="ad-leave-mini-track">
+                        <div
+                          className="ad-leave-mini-fill"
+                          style={{
+                            width: `${item.days > 0 ? Math.max(8, item.pct) : 0}%`,
+                            background: item.color,
+                          }}
+                        />
+                      </div>
+                    </div>
+
+                    <div className="ad-leave-right-val">
+                      <strong>{item.days}d</strong>
+                      <span className="ad-leave-pct-meta">({item.pct}% · {item.staff} staff)</span>
+                    </div>
+                  </div>
+                );
+              })}
             </div>
           </div>
 
-          <div className="ad-leaves-alerts">
-            <div className="ad-leave-alert-strip warn">
-              <span className="ad-alert-txt">
-                <strong>Absent Today ({ts.absent ?? 0}):</strong>{' '}
-                {ts.absentTodayList && ts.absentTodayList.length > 0 ? (
-                  ts.absentTodayList.slice(0, 2).map((aw, idx) => (
-                    <React.Fragment key={aw.id}>
-                      {idx > 0 && ', '}
-                      <Link to={`/admin/worker/${aw.id}`} className="ad-alert-link">{aw.name}</Link>
-                    </React.Fragment>
-                  ))
-                ) : (
-                  'None today'
-                )}
+          <div className="ad-leaves-foot-grid">
+            <div className="ad-leave-foot-seg warn">
+              <span className="ad-lfoot-ico warn" aria-hidden="true">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                  <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" />
+                  <circle cx="9" cy="7" r="4" />
+                  <path d="M23 21v-2a4 4 0 0 0-3-3.87" />
+                </svg>
               </span>
-              {metrics.topAbsentWorker && (
-                <Link to={`/admin/worker/${metrics.topAbsentWorker.id}`} className="ad-alert-top-link">
-                  Top: {metrics.topAbsentWorker.name.split(' ')[0]} ({metrics.topAbsentWorker.days}d) →
-                </Link>
-              )}
+              <div className="ad-lfoot-txt">
+                <strong>Absent Today ({ts.absent ?? 0})</strong>
+                <span>
+                  {ts.absentTodayList && ts.absentTodayList.length > 0 ? (
+                    ts.absentTodayList.slice(0, 2).map((aw, idx) => (
+                      <React.Fragment key={aw.id}>
+                        {idx > 0 && ', '}
+                        <Link to={`/admin/worker/${aw.id}`} className="ad-lfoot-link">{aw.name}</Link>
+                      </React.Fragment>
+                    ))
+                  ) : (
+                    'None today'
+                  )}
+                </span>
+              </div>
             </div>
 
-            <div className="ad-leave-alert-strip info">
-              <span className="ad-alert-txt">
-                <span className="ad-uae-flag" aria-hidden="true">🇦🇪</span>
-                <strong>Upcoming Holiday:</strong> {metrics.nextHoliday.name} — {formatShortDate(metrics.nextHoliday.date)}
+            <div className="ad-leave-foot-seg top">
+              <span className="ad-lfoot-ico top" aria-hidden="true">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                  <path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6" />
+                  <path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18" />
+                  <path d="M4 22h16" />
+                  <path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22" />
+                  <path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22" />
+                  <path d="M18 2H6v7a6 6 0 0 0 12 0V2Z" />
+                </svg>
               </span>
-              <button type="button" className="ad-alert-top-link" onClick={() => onNavigateTab('holidays')}>
-                OT Rules →
-              </button>
+              <div className="ad-lfoot-txt">
+                <strong>Top Absences</strong>
+                <span>
+                  {metrics.topAbsentWorker ? (
+                    <Link to={`/admin/worker/${metrics.topAbsentWorker.id}`} className="ad-lfoot-link">
+                      {metrics.topAbsentWorker.name.split(' ')[0]} ({metrics.topAbsentWorker.days}d) →
+                    </Link>
+                  ) : (
+                    'No absences (0d)'
+                  )}
+                </span>
+              </div>
             </div>
+
+            <button
+              type="button"
+              className="ad-leave-foot-seg holiday"
+              onClick={() => onNavigateTab('holidays')}
+            >
+              <svg className="ad-uae-flag-svg" viewBox="0 0 28 20" aria-hidden="true">
+                <rect x="0" y="0" width="8" height="20" rx="1.5" fill="#E11D48" />
+                <rect x="7" y="0" width="21" height="6.66" fill="#16A34A" />
+                <rect x="7" y="6.66" width="21" height="6.67" fill="#FFFFFF" />
+                <rect x="7" y="13.33" width="21" height="6.67" fill="#0F172A" />
+              </svg>
+              <div className="ad-lfoot-txt white">
+                <strong>UAE Holiday</strong>
+                <span>{metrics.nextHoliday.name} · {formatShortDate(metrics.nextHoliday.date)}</span>
+              </div>
+              <span className="ad-lfoot-chev">›</span>
+            </button>
           </div>
         </div>
       </div>
