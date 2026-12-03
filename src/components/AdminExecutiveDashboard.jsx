@@ -213,8 +213,13 @@ export default function AdminExecutiveDashboard({
       }
     } else {
       // Monthly (or Full Year monthly aggregation if whole year selected)
-      if (!month && rawSeries.length > 35) {
+      if (!month && rawSeries.length > 0) {
         const mBuckets = {};
+        for (let mNum = 1; mNum <= 12; mNum++) {
+          const mStr = String(mNum).padStart(2, '0');
+          const mKey = `${year}-${mStr}`;
+          mBuckets[mKey] = { key: mKey, label: MONTH_SHORT[mNum] || mKey, dutyHours: 0, overtimeHours: 0, wage: 0 };
+        }
         rawSeries.forEach((d) => {
           const mKey = d.date.slice(0, 7);
           const mNum = Number(d.date.slice(5, 7));
@@ -230,6 +235,24 @@ export default function AdminExecutiveDashboard({
           overtimeHours: Math.round(m.overtimeHours * 10) / 10,
           wage: Math.round(m.wage),
         }));
+      } else if (month && year) {
+        const byDate = {};
+        rawSeries.forEach((d) => { byDate[d.date] = d; });
+        const daysInMonth = new Date(Number(year), Number(month), 0).getDate();
+        chartBars = Array.from({ length: daysInMonth }, (_, i) => {
+          const dayStr = String(i + 1).padStart(2, '0');
+          const iso = `${year}-${month}-${dayStr}`;
+          const rec = byDate[iso];
+          const b = rec ? extractBucket(rec) : { dutyHours: 0, overtimeHours: 0, wage: 0 };
+          return {
+            key: iso,
+            dayNum: i + 1,
+            label: formatShortDate(iso),
+            dutyHours: Math.round((b.dutyHours || 0) * 10) / 10,
+            overtimeHours: Math.round((b.overtimeHours || 0) * 10) / 10,
+            wage: Math.round(b.wage || 0),
+          };
+        });
       } else {
         chartBars = rawSeries.map((d) => {
           const b = extractBucket(d);
@@ -263,6 +286,11 @@ export default function AdminExecutiveDashboard({
       otHrs = slice.reduce((s, d) => s + extractBucket(d).overtimeHours, 0);
       totalWages = slice.reduce((s, d) => s + extractBucket(d).wage, 0);
     }
+
+    const chartDutySum = chartBars.reduce((s, b) => s + (b.dutyHours || 0), 0);
+    const chartOtSum = chartBars.reduce((s, b) => s + (b.overtimeHours || 0), 0);
+    if (dutyHrs === 0 && chartDutySum > 0) dutyHrs = chartDutySum;
+    if (otHrs === 0 && chartOtSum > 0) otHrs = chartOtSum;
 
     dutyHrs = Math.round(dutyHrs * 10) / 10;
     otHrs = Math.round(otHrs * 10) / 10;
@@ -444,19 +472,21 @@ export default function AdminExecutiveDashboard({
   const semiFill = (Math.min(100, Math.max(0, metrics.attPct)) / 100) * semiArcLen;
 
   // Bar Chart Geometry
+  const hasAnyLoggedHours = metrics.chartBars.some((b) => (b.dutyHours || 0) + (b.overtimeHours || 0) > 0);
   const maxBarHours = Math.max(
-    40,
+    20,
     ...metrics.chartBars.map((b) => (b.dutyHours || 0) + (b.overtimeHours || 0))
   );
-  const yCeiling = Math.ceil(maxBarHours / 40) * 40;
+  const yStep = maxBarHours <= 40 ? 10 : maxBarHours <= 100 ? 25 : 40;
+  const yCeiling = Math.ceil(maxBarHours / yStep) * yStep;
   const yTicks = [yCeiling, Math.round(yCeiling * 0.75), Math.round(yCeiling * 0.5), Math.round(yCeiling * 0.25), 0];
   const defaultHighlightIdx = useMemo(() => {
     if (!metrics.chartBars.length) return -1;
-    let maxIdx = 0;
-    let maxVal = -1;
+    let maxIdx = -1;
+    let maxVal = 0;
     metrics.chartBars.forEach((b, i) => {
       const sum = (b.dutyHours || 0) + (b.overtimeHours || 0);
-      if (sum >= maxVal) {
+      if (sum > maxVal) {
         maxVal = sum;
         maxIdx = i;
       }
@@ -787,49 +817,59 @@ export default function AdminExecutiveDashboard({
                 ))}
               </div>
 
-              {metrics.chartBars.length === 0 ? (
-                <div className="ad-bar-empty">No attendance hours logged for this period yet.</div>
-              ) : (
-                <div className="ad-bars-flex">
-                  {metrics.chartBars.map((b, idx) => {
-                    const total = b.dutyHours + b.overtimeHours;
-                    const dutyPct = Math.min(100, (b.dutyHours / yCeiling) * 100);
-                    const otPct = Math.min(100 - dutyPct, (b.overtimeHours / yCeiling) * 100);
-                    const isActive = idx === activeBarIdx;
-                    const showLabel =
-                      metrics.chartBars.length <= 10 ||
+              <div className="ad-bars-flex">
+                {metrics.chartBars.map((b, idx) => {
+                  const total = b.dutyHours + b.overtimeHours;
+                  const stackPct = total > 0 ? Math.max(8, Math.min(100, (total / yCeiling) * 100)) : 0;
+                  const otInnerPct = total > 0 ? Math.round((b.overtimeHours / total) * 100) : 0;
+                  const dutyInnerPct = Math.max(0, 100 - otInnerPct);
+                  const isActive = idx === activeBarIdx && total > 0;
+                  const tipAlign = idx <= 1 ? ' tip-left' : idx >= metrics.chartBars.length - 2 ? ' tip-right' : '';
+                  const showLabel = b.dayNum
+                    ? b.dayNum === 1 ||
+                      idx === metrics.chartBars.length - 1 ||
+                      (b.dayNum % 5 === 0 && metrics.chartBars.length - b.dayNum >= 3)
+                    : metrics.chartBars.length <= 12 ||
                       idx === 0 ||
                       idx === metrics.chartBars.length - 1 ||
                       idx % Math.ceil(metrics.chartBars.length / 6) === 0;
-                    return (
-                      <div
-                        key={b.key}
-                        className={`ad-bar-col${isActive ? ' active' : ''}`}
-                        onMouseEnter={() => setHoveredBarIdx(idx)}
-                        onClick={() => setHoveredBarIdx(idx)}
-                      >
-                        {isActive && activeBar && (
-                          <div className="ad-bar-tooltip">
-                            {activeBar.label} · Duty {activeBar.dutyHours}h · OT {activeBar.overtimeHours}h
-                          </div>
-                        )}
-                        <div className="ad-bar-stack" style={{ height: `${Math.max(4, Math.min(100, (total / yCeiling) * 100))}%` }}>
+                  return (
+                    <div
+                      key={b.key}
+                      className={`ad-bar-col${isActive ? ' active' : ''}${total === 0 ? ' is-zero' : ''}`}
+                      onMouseEnter={() => total > 0 && setHoveredBarIdx(idx)}
+                      onClick={() => total > 0 && setHoveredBarIdx(idx)}
+                    >
+                      {isActive && activeBar && (
+                        <div className={`ad-bar-tooltip${tipAlign}`}>
+                          {activeBar.label} · Duty {activeBar.dutyHours}h · OT {activeBar.overtimeHours}h
+                        </div>
+                      )}
+                      {total > 0 ? (
+                        <div className="ad-bar-stack" style={{ height: `${stackPct}%` }}>
                           {b.overtimeHours > 0 && (
                             <div
                               className="ad-bar-seg ot"
-                              style={{ height: `${total > 0 ? (otPct / ((total / yCeiling) * 100)) * 100 : 0}%` }}
+                              style={{ height: `${Math.max(8, otInnerPct)}%` }}
                             />
                           )}
-                          <div
-                            className="ad-bar-seg duty"
-                            style={{ height: `${total > 0 ? (dutyPct / ((total / yCeiling) * 100)) * 100 : 100}%` }}
-                          />
+                          {b.dutyHours > 0 && (
+                            <div
+                              className="ad-bar-seg duty"
+                              style={{ height: `${dutyInnerPct}%` }}
+                            />
+                          )}
                         </div>
-                        <span className={`ad-bar-xlabel${showLabel ? '' : ' hidden-lbl'}`}>{b.label}</span>
-                      </div>
-                    );
-                  })}
-                </div>
+                      ) : (
+                        <div className="ad-bar-zero-tick" />
+                      )}
+                      <span className={`ad-bar-xlabel${showLabel ? '' : ' hidden-lbl'}`}>{b.label}</span>
+                    </div>
+                  );
+                })}
+              </div>
+              {!hasAnyLoggedHours && (
+                <div className="ad-bar-empty-pill">No hours logged for {monthName(month) || year} yet</div>
               )}
             </div>
           </div>

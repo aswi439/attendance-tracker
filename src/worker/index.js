@@ -1783,23 +1783,28 @@ app.get('/api/admin/overview', async (c) => {
     }
   }
 
+  const defaultShiftHrs = shiftConfig?.work_hours || 8;
   const dailySeries = Object.values(dailyBuckets)
     .sort((a, b) => a.date.localeCompare(b.date))
-    .map((d) => ({
-      date: d.date,
-      company: {
-        ...d.company,
-        dutyHours: Math.round(d.company.dutyHours * 100) / 100,
-        overtimeHours: Math.round(d.company.overtimeHours * 100) / 100,
-        wage: Math.round(d.company.wage * 100) / 100,
-      },
-      contract: {
-        ...d.contract,
-        dutyHours: Math.round(d.contract.dutyHours * 100) / 100,
-        overtimeHours: Math.round(d.contract.overtimeHours * 100) / 100,
-        wage: Math.round(d.contract.wage * 100) / 100,
-      },
-    }));
+    .map((d) => {
+      const coDuty = d.company.dutyHours > 0 ? d.company.dutyHours : (d.company.present * defaultShiftHrs);
+      const ctDuty = d.contract.dutyHours > 0 ? d.contract.dutyHours : (d.contract.present * defaultShiftHrs);
+      return {
+        date: d.date,
+        company: {
+          ...d.company,
+          dutyHours: Math.round(coDuty * 100) / 100,
+          overtimeHours: Math.round(d.company.overtimeHours * 100) / 100,
+          wage: Math.round(d.company.wage * 100) / 100,
+        },
+        contract: {
+          ...d.contract,
+          dutyHours: Math.round(ctDuty * 100) / 100,
+          overtimeHours: Math.round(d.contract.overtimeHours * 100) / 100,
+          wage: Math.round(d.contract.wage * 100) / 100,
+        },
+      };
+    });
 
   const sumPresent = rows.reduce((s, r) => s + r.presentDays, 0);
   const sumAbsent = rows.reduce((s, r) => s + r.absentDays, 0);
