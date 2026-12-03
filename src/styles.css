@@ -14744,7 +14744,7 @@ html[data-theme="dark"] .ad-lfoot-link {
 }
 
 /* ============================================================
-   BAR CHART GRADIENT ASCII ANIMATED BACKGROUND (BOTTOM HALF MERGE)
+   BAR CHART GRADIENT ASCII ANIMATED BACKGROUND (UP TO 20H LINE)
    ============================================================ */
 .ad-hours-card {
   position: relative;
@@ -14761,53 +14761,64 @@ html[data-theme="dark"] .ad-lfoot-link {
   left: 0;
   right: 0;
   bottom: 0;
-  height: 56%;
+  height: 75%;
   z-index: 0;
   pointer-events: none;
   border-radius: 0 0 22px 22px;
   overflow: hidden;
-  -webkit-mask-image: linear-gradient(180deg, transparent 0%, rgba(0, 0, 0, 0.45) 38%, rgba(0, 0, 0, 0.9) 82%, #000000 100%);
-  mask-image: linear-gradient(180deg, transparent 0%, rgba(0, 0, 0, 0.45) 38%, rgba(0, 0, 0, 0.9) 82%, #000000 100%);
-  opacity: 0.72;
+  background: linear-gradient(180deg, #2563eb 0%, #1d4ed8 48%, #102d8a 100%);
+  -webkit-mask-image: linear-gradient(180deg, transparent 0%, rgba(0, 0, 0, 0.72) 10%, #000000 22%, #000000 100%);
+  mask-image: linear-gradient(180deg, transparent 0%, rgba(0, 0, 0, 0.72) 10%, #000000 22%, #000000 100%);
+  opacity: 1;
 }
 
-html[data-theme="dark"] .ad-hours-ascii-bg {
-  opacity: 0.78;
-}
-
+.ad-hours-card .ad-bar-yaxis,
 .ad-hours-card .ad-bar-xlabel {
-  color: #334155;
-  text-shadow: 0 1px 4px rgba(255, 255, 255, 0.9);
+  color: #ffffff;
+  text-shadow: 0 1px 6px rgba(8, 24, 74, 0.9);
 }
 
-html[data-theme="dark"] .ad-hours-card .ad-bar-xlabel {
-  color: #cbd5e1;
-  text-shadow: 0 1px 6px rgba(4, 11, 30, 0.85);
+.ad-hours-card .ad-bar-gridline {
+  border-top-color: rgba(255, 255, 255, 0.24);
 }
 
-/* Toned-down, crisp executive bar colors (no neon glow) */
+.ad-hours-card .ad-bar-col::before {
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.ad-hours-card .ad-bar-zero-tick {
+  background: rgba(255, 255, 255, 0.42);
+}
+
+/* Calm, high-contrast executive bars over blue GradientASCII canvas */
 .ad-hours-card .ad-bar-stack {
-  border: none;
-  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.14);
+  border: 1px solid rgba(255, 255, 255, 0.48);
+  box-shadow: 0 4px 12px rgba(6, 20, 68, 0.35);
 }
 
 .ad-hours-card .ad-bar-seg.duty {
-  background: linear-gradient(180deg, #2563eb 0%, #1d4ed8 100%);
+  background: linear-gradient(180deg, #dbeafe 0%, #60a5fa 45%, #2563eb 100%);
 }
 
 .ad-hours-card .ad-bar-col.active .ad-bar-stack,
 .ad-hours-card .ad-bar-col:hover .ad-bar-stack {
-  border: none;
-  box-shadow: 0 4px 10px rgba(37, 99, 235, 0.24);
-  filter: brightness(1.04);
+  border-color: rgba(255, 255, 255, 0.78);
+  box-shadow: 0 6px 14px rgba(6, 20, 68, 0.45);
+  filter: none;
 }
 
 .ad-hours-card .ad-bar-col.active .ad-bar-seg.duty {
-  background: linear-gradient(180deg, #0284c7 0%, #0369a1 100%);
+  background: linear-gradient(180deg, #eff6ff 0%, #93c5fd 42%, #3b82f6 100%);
 }
 
 .ad-hours-card .ad-bar-seg.ot {
-  background: linear-gradient(180deg, #f59e0b 0%, #d97706 100%);
+  background: linear-gradient(180deg, #fcd34d 0%, #d97706 100%);
+}
+
+.ad-hours-card .ad-bar-empty-pill {
+  background: rgba(8, 28, 84, 0.78);
+  border-color: rgba(186, 230, 253, 0.45);
+  color: #ffffff;
 }
 
 
