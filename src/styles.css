@@ -12461,33 +12461,34 @@ html[data-theme="dark"] .modal.modal-annual .modal-actions {
 .ad-range-seg {
   display: inline-flex;
   align-items: center;
-  padding: 3px;
+  padding: 4px;
   border-radius: 999px;
-  background: rgba(255, 255, 255, 0.92);
-  border: 1px solid rgba(15, 23, 42, 0.1);
-  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.06);
+  background: #ffffff;
+  border: 1px solid rgba(56, 189, 248, 0.35);
+  box-shadow: 0 8px 22px -4px rgba(0, 20, 60, 0.2), 0 0 14px rgba(56, 189, 248, 0.2);
 }
 
 .ad-range-btn {
   border: none;
   background: transparent;
   color: #475569;
-  font-size: 12.5px;
-  font-weight: 600;
-  padding: 6px 15px;
+  font-family: var(--font-display);
+  font-size: 13.5px;
+  font-weight: 700;
+  padding: 7px 17px;
   border-radius: 999px;
   cursor: pointer;
   transition: background 0.18s ease, color 0.18s ease, box-shadow 0.18s ease;
 }
 
 .ad-range-btn:hover {
-  color: #0f172a;
+  color: #090d16;
 }
 
 .ad-range-btn.active {
-  background: linear-gradient(135deg, #0066ff 0%, #0050c8 100%);
+  background: linear-gradient(135deg, #0050c8 0%, #0284c7 60%, #38bdf8 100%);
   color: #ffffff;
-  box-shadow: 0 2px 8px rgba(0, 102, 255, 0.28);
+  box-shadow: 0 4px 14px rgba(2, 132, 199, 0.38);
 }
 
 .ad-pill-select-wrap {
@@ -12499,27 +12500,30 @@ html[data-theme="dark"] .modal.modal-annual .modal-actions {
 .ad-pill-select {
   appearance: none;
   -webkit-appearance: none;
-  background: rgba(255, 255, 255, 0.95)
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%23475569' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'%3E%3C/polyline%3E%3C/svg%3E")
-    no-repeat right 12px center;
-  color: #0f172a;
-  border: 1px solid rgba(15, 23, 42, 0.11);
+  background: #ffffff
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='13' height='13' viewBox='0 0 24 24' fill='none' stroke='%230284C7' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'%3E%3C/polyline%3E%3C/svg%3E")
+    no-repeat right 14px center;
+  color: #090d16;
+  border: 1px solid rgba(56, 189, 248, 0.38);
   border-radius: 999px;
-  padding: 7px 32px 7px 14px;
-  font-size: 12.5px;
-  font-weight: 600;
+  padding: 8px 36px 8px 16px;
+  font-family: var(--font-display);
+  font-size: 13.5px;
+  font-weight: 700;
   cursor: pointer;
-  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.05);
-  transition: border-color 0.18s ease, box-shadow 0.18s ease;
+  box-shadow: 0 8px 20px -4px rgba(0, 20, 60, 0.18), 0 0 14px rgba(56, 189, 248, 0.18);
+  transition: border-color 0.18s ease, box-shadow 0.18s ease, transform 0.18s ease;
 }
 
 .ad-pill-select:hover,
 .ad-pill-select:focus {
   outline: none;
-  border-color: #0066ff;
+  border-color: #38bdf8;
+  transform: translateY(-1px);
+  box-shadow: 0 10px 24px -4px rgba(0, 20, 60, 0.25), 0 0 18px rgba(56, 189, 248, 0.35);
 }
 
-/* Row 1: 4 Slim KPI Cards */
+/* Row 1: 4 Slim KPI Cards (Matched to WorkTrack Light Glass & Cyan Accent Vibe) */
 .ad-exec-kpis {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -12529,15 +12533,18 @@ html[data-theme="dark"] .modal.modal-annual .modal-actions {
 .ad-kpi-card {
   position: relative;
   overflow: hidden;
-  background: linear-gradient(180deg, #ffffff 0%, #f8fbff 100%);
-  border: 1px solid rgba(219, 228, 243, 0.95);
-  border-radius: 18px;
-  padding: 18px 20px;
+  background: #ffffff;
+  border: 1px solid rgba(56, 189, 248, 0.35);
+  border-radius: 20px;
+  padding: 20px 22px;
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
   gap: 14px;
-  box-shadow: 0 8px 22px rgba(15, 23, 42, 0.06), inset 0 1px 0 rgba(255, 255, 255, 0.95);
+  box-shadow:
+    0 16px 38px -8px rgba(0, 0, 0, 0.32),
+    0 0 22px -2px rgba(56, 189, 248, 0.22),
+    inset 0 1px 1.5px rgba(255, 255, 255, 0.95);
   transition: transform 0.22s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.22s cubic-bezier(0.16, 1, 0.3, 1), border-color 0.22s ease;
 }
 
@@ -12547,27 +12554,27 @@ html[data-theme="dark"] .modal.modal-annual .modal-actions {
   top: 0;
   left: 0;
   right: 0;
-  height: 3px;
-  background: linear-gradient(90deg, #0066ff 0%, #0ea5e9 65%, transparent 100%);
-  opacity: 0;
-  transition: opacity 0.22s ease;
+  height: 4px;
+  border-radius: 20px 20px 0 0;
+  background: linear-gradient(90deg, #0050c8, #38bdf8);
+  box-shadow: 0 0 14px #38bdf8;
 }
 
 .ad-kpi-card:hover {
-  transform: translateY(-3px);
-  border-color: rgba(0, 102, 255, 0.28);
-  box-shadow: 0 16px 34px rgba(0, 80, 200, 0.13), 0 4px 10px rgba(15, 23, 42, 0.04);
-}
-
-.ad-kpi-card:hover::before {
-  opacity: 1;
+  transform: translateY(-4px);
+  border-color: #38bdf8;
+  box-shadow:
+    0 22px 48px -8px rgba(0, 0, 0, 0.4),
+    0 0 30px rgba(56, 189, 248, 0.42),
+    inset 0 1px 1.5px rgba(255, 255, 255, 1);
 }
 
 .ad-kpi-card:hover .ad-kpi-ico-box {
   transform: scale(1.06);
-  background: linear-gradient(135deg, #0070ff 0%, #0050c8 100%);
+  background: linear-gradient(135deg, #0050c8 0%, #0284c7 100%);
   color: #ffffff;
-  box-shadow: 0 6px 14px rgba(0, 102, 255, 0.26);
+  border-color: transparent;
+  box-shadow: 0 0 20px rgba(56, 189, 248, 0.45);
 }
 
 .ad-kpi-main {
@@ -12579,7 +12586,8 @@ html[data-theme="dark"] .modal.modal-annual .modal-actions {
 }
 
 .ad-kpi-eyebrow {
-  font-size: 11px;
+  font-family: var(--font-display);
+  font-size: 12px;
   font-weight: 700;
   letter-spacing: 0.055em;
   text-transform: uppercase;
@@ -12590,15 +12598,16 @@ html[data-theme="dark"] .modal.modal-annual .modal-actions {
 }
 
 .ad-kpi-val {
-  font-size: 28px;
-  line-height: 1.12;
+  font-family: var(--font-display);
+  font-size: 32px;
+  line-height: 1.1;
   font-weight: 800;
-  letter-spacing: -0.02em;
-  color: #0f172a;
+  letter-spacing: -0.025em;
+  color: #000000;
 }
 
 .ad-kpi-slash {
-  font-size: 18px;
+  font-size: 20px;
   font-weight: 700;
   color: #64748b;
 }
@@ -12607,8 +12616,8 @@ html[data-theme="dark"] .modal.modal-annual .modal-actions {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 10px;
-  font-size: 11.5px;
+  gap: 11px;
+  font-size: 13px;
   font-weight: 600;
   color: #334155;
   margin-top: 2px;
@@ -12640,19 +12649,20 @@ html[data-theme="dark"] .modal.modal-annual .modal-actions {
 }
 
 .ad-kpi-sub {
-  font-size: 11.5px;
+  font-size: 13px;
   font-weight: 500;
-  color: #64748b;
-  line-height: 1.35;
+  color: #475569;
+  line-height: 1.38;
 }
 
 .ad-inline-link {
   border: none;
   background: transparent;
   padding: 0;
-  font-size: 12px;
+  font-family: var(--font-display);
+  font-size: 13.5px;
   font-weight: 700;
-  color: #0055cc;
+  color: #0284c7;
   cursor: pointer;
   white-space: nowrap;
 }
@@ -12662,11 +12672,13 @@ html[data-theme="dark"] .modal.modal-annual .modal-actions {
 }
 
 .ad-kpi-ico-box {
-  width: 42px;
-  height: 42px;
-  border-radius: 12px;
-  background: #edf4ff;
-  color: #0066ff;
+  width: 44px;
+  height: 44px;
+  border-radius: 13px;
+  background: rgba(56, 189, 248, 0.12);
+  color: #0284c7;
+  border: 1px solid rgba(56, 189, 248, 0.35);
+  box-shadow: 0 0 16px rgba(56, 189, 248, 0.22);
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -12674,31 +12686,49 @@ html[data-theme="dark"] .modal.modal-annual .modal-actions {
   transition: transform 0.22s ease, background 0.22s ease, color 0.22s ease, box-shadow 0.22s ease;
 }
 
-/* Shared White Card */
+/* Shared White Card (Matched to WorkTrack .ad-card & Cyan Halo) */
 .ad-white-card {
   position: relative;
-  background: linear-gradient(180deg, #ffffff 0%, #fafcff 100%);
-  border: 1px solid rgba(219, 228, 243, 0.95);
-  border-radius: 20px;
-  padding: 22px 24px;
-  box-shadow: 0 10px 28px rgba(15, 23, 42, 0.06), inset 0 1px 0 rgba(255, 255, 255, 0.95);
+  background: #ffffff;
+  border: 1px solid rgba(56, 189, 248, 0.35);
+  border-radius: 22px;
+  padding: 24px 26px;
+  box-shadow:
+    0 18px 42px -10px rgba(0, 0, 0, 0.32),
+    0 0 24px -2px rgba(56, 189, 248, 0.22),
+    inset 0 1px 1.5px rgba(255, 255, 255, 0.95);
   display: flex;
   flex-direction: column;
   transition: transform 0.22s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.22s cubic-bezier(0.16, 1, 0.3, 1), border-color 0.22s ease;
 }
 
+.ad-white-card::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 24px;
+  right: 24px;
+  height: 2px;
+  background: linear-gradient(90deg, transparent, rgba(56, 189, 248, 0.72), transparent);
+  border-radius: 999px;
+  pointer-events: none;
+}
+
 .ad-white-card:hover {
-  transform: translateY(-2px);
-  border-color: rgba(0, 102, 255, 0.24);
-  box-shadow: 0 18px 38px rgba(0, 80, 200, 0.11), 0 4px 12px rgba(15, 23, 42, 0.04);
+  transform: translateY(-3px);
+  border-color: #38bdf8;
+  box-shadow:
+    0 24px 52px -10px rgba(0, 0, 0, 0.4),
+    0 0 32px rgba(56, 189, 248, 0.38),
+    inset 0 1px 1.5px rgba(255, 255, 255, 1);
 }
 
 .ad-wcard-head {
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
-  gap: 12px;
-  margin-bottom: 14px;
+  gap: 14px;
+  margin-bottom: 18px;
 }
 
 .ad-wcard-head.wrap {
@@ -12709,15 +12739,17 @@ html[data-theme="dark"] .modal.modal-annual .modal-actions {
 .ad-wcard-title-row {
   display: flex;
   align-items: flex-start;
-  gap: 10px;
+  gap: 12px;
 }
 
 .ad-card-title-ico {
-  width: 34px;
-  height: 34px;
-  border-radius: 10px;
-  background: #eef5ff;
-  color: #0055cc;
+  width: 38px;
+  height: 38px;
+  border-radius: 11px;
+  background: rgba(56, 189, 248, 0.12);
+  color: #0284c7;
+  border: 1px solid rgba(56, 189, 248, 0.35);
+  box-shadow: 0 0 14px rgba(56, 189, 248, 0.2);
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -12726,24 +12758,26 @@ html[data-theme="dark"] .modal.modal-annual .modal-actions {
 
 .ad-wcard-title {
   margin: 0;
-  font-size: 16.5px;
+  font-family: var(--font-display);
+  font-size: 20px;
   font-weight: 800;
-  letter-spacing: -0.015em;
-  color: #0f172a;
+  letter-spacing: -0.02em;
+  color: #000000;
 }
 
 .ad-wcard-sub {
-  margin: 2px 0 0;
-  font-size: 12px;
+  margin: 3px 0 0;
+  font-size: 13.5px;
   font-weight: 500;
-  color: #64748b;
+  color: #475569;
 }
 
 .ad-card-link {
   border: none;
   background: transparent;
-  color: #0055cc;
-  font-size: 12.5px;
+  color: #0284c7;
+  font-family: var(--font-display);
+  font-size: 13.5px;
   font-weight: 700;
   cursor: pointer;
   padding: 4px 2px;
@@ -12752,7 +12786,7 @@ html[data-theme="dark"] .modal.modal-annual .modal-actions {
 }
 
 .ad-card-link:hover {
-  color: #003d99;
+  color: #0050c8;
   text-decoration: underline;
 }
 
@@ -12820,18 +12854,19 @@ html[data-theme="dark"] .modal.modal-annual .modal-actions {
 
 .ad-hero-title {
   margin: 0;
-  font-size: 26px;
+  font-family: var(--font-display);
+  font-size: 28px;
   font-weight: 800;
-  letter-spacing: -0.02em;
+  letter-spacing: -0.025em;
   line-height: 1.15;
   color: #ffffff;
 }
 
 .ad-hero-sub {
-  margin: -6px 0 0;
-  font-size: 13px;
+  margin: -4px 0 0;
+  font-size: 14px;
   font-weight: 500;
-  color: rgba(255, 255, 255, 0.9);
+  color: rgba(255, 255, 255, 0.92);
 }
 
 .ad-hero-stats-pill {
@@ -12839,12 +12874,12 @@ html[data-theme="dark"] .modal.modal-annual .modal-actions {
   align-items: center;
   gap: 18px;
   background: rgba(255, 255, 255, 0.16);
-  border: 1px solid rgba(255, 255, 255, 0.28);
-  border-radius: 15px;
-  padding: 13px 18px;
+  border: 1px solid rgba(255, 255, 255, 0.3);
+  border-radius: 16px;
+  padding: 14px 18px;
   width: 100%;
-  max-width: 400px;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.2);
+  max-width: 420px;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22);
 }
 
 .ad-hero-stat-item {
@@ -12855,10 +12890,10 @@ html[data-theme="dark"] .modal.modal-annual .modal-actions {
 }
 
 .ad-hero-stat-ico {
-  width: 34px;
-  height: 34px;
+  width: 36px;
+  height: 36px;
   border-radius: 10px;
-  background: rgba(255, 255, 255, 0.18);
+  background: rgba(255, 255, 255, 0.2);
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -12867,21 +12902,23 @@ html[data-theme="dark"] .modal.modal-annual .modal-actions {
 }
 
 .ad-hero-stat-num {
-  font-size: 22px;
+  font-family: var(--font-display);
+  font-size: 25px;
   line-height: 1.1;
   font-weight: 800;
   color: #ffffff;
 }
 
 .ad-hero-stat-lbl {
-  font-size: 11.5px;
+  font-family: var(--font-display);
+  font-size: 13px;
   font-weight: 700;
   color: rgba(255, 255, 255, 0.96);
 }
 
 .ad-hero-stat-meta {
-  font-size: 10.5px;
-  color: rgba(255, 255, 255, 0.78);
+  font-size: 11.5px;
+  color: rgba(255, 255, 255, 0.82);
   white-space: nowrap;
 }
 
@@ -12896,12 +12933,13 @@ html[data-theme="dark"] .modal.modal-annual .modal-actions {
   border: none;
   background: #ffffff;
   color: #0050c8;
-  font-size: 12.5px;
+  font-family: var(--font-display);
+  font-size: 13.5px;
   font-weight: 800;
-  padding: 8px 18px;
+  padding: 9px 20px;
   border-radius: 999px;
   cursor: pointer;
-  box-shadow: 0 4px 12px rgba(0, 28, 77, 0.18);
+  box-shadow: 0 6px 16px rgba(0, 28, 77, 0.22);
   transition: transform 0.16s ease, box-shadow 0.16s ease;
 }
 
@@ -12932,25 +12970,27 @@ html[data-theme="dark"] .modal.modal-annual .modal-actions {
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  padding: 11px 14px;
-  border-radius: 13px;
-  background: #f4f7fc;
-  border: 1px solid #e6eef9;
-  font-size: 13px;
-  color: #1e293b;
-  transition: transform 0.18s ease, background 0.18s ease, border-color 0.18s ease;
+  padding: 12px 15px;
+  border-radius: 14px;
+  background: #f4f8ff;
+  border: 1px solid rgba(56, 189, 248, 0.24);
+  font-size: 14px;
+  color: #0f172a;
+  transition: transform 0.18s ease, background 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease;
 }
 
 .ad-expense-row:hover {
   transform: translateX(3px);
-  background: #eef4ff;
-  border-color: #cfe0fc;
+  background: #eaf4ff;
+  border-color: rgba(56, 189, 248, 0.55);
+  box-shadow: 0 4px 14px rgba(56, 189, 248, 0.16);
 }
 
 .ad-expense-row strong {
-  font-size: 13px;
+  font-family: var(--font-display);
+  font-size: 15px;
   font-weight: 800;
-  color: #0f172a;
+  color: #000000;
   white-space: nowrap;
 }
 
@@ -13012,21 +13052,22 @@ html[data-theme="dark"] .modal.modal-annual .modal-actions {
 }
 
 .ad-donut-cur {
-  font-size: 10.5px;
+  font-size: 11.5px;
   font-weight: 700;
   color: #64748b;
   letter-spacing: 0.04em;
 }
 
 .ad-donut-total {
-  font-size: 20px;
+  font-family: var(--font-display);
+  font-size: 23px;
   line-height: 1.1;
   font-weight: 800;
-  color: #0f172a;
+  color: #000000;
 }
 
 .ad-donut-lbl {
-  font-size: 10.5px;
+  font-size: 11.5px;
   font-weight: 600;
   color: #64748b;
   margin-top: 2px;
@@ -13035,7 +13076,7 @@ html[data-theme="dark"] .modal.modal-annual .modal-actions {
 /* Row 3: 64% Stacked Hours Bar Chart + 36% Semi-Circle Attendance Gauge */
 .ad-exec-chart-row {
   display: grid;
-  grid-template-columns: 1.82fr 1fr;
+  grid-template-columns: 1.72fr 1fr;
   gap: 20px;
 }
 
@@ -13050,7 +13091,7 @@ html[data-theme="dark"] .modal.modal-annual .modal-actions {
   display: flex;
   align-items: center;
   gap: 14px;
-  font-size: 12px;
+  font-size: 13.5px;
   font-weight: 600;
   color: #334155;
 }
@@ -13072,20 +13113,23 @@ html[data-theme="dark"] .modal.modal-annual .modal-actions {
 .leg-dot.ot { background: #f59e0b; }
 
 .ad-elaborate-btn {
-  border: 1px solid #d5e4ff;
-  background: #eff5ff;
-  color: #0055cc;
-  font-size: 12px;
+  border: 1px solid rgba(56, 189, 248, 0.42);
+  background: rgba(56, 189, 248, 0.12);
+  color: #0284c7;
+  font-family: var(--font-display);
+  font-size: 13px;
   font-weight: 700;
-  padding: 6px 13px;
+  padding: 7px 15px;
   border-radius: 999px;
   cursor: pointer;
-  transition: background 0.16s ease, border-color 0.16s ease;
+  box-shadow: 0 0 12px rgba(56, 189, 248, 0.16);
+  transition: background 0.16s ease, border-color 0.16s ease, transform 0.16s ease;
 }
 
 .ad-elaborate-btn:hover {
-  background: #e1ecff;
-  border-color: #b4ceff;
+  background: rgba(56, 189, 248, 0.22);
+  border-color: #38bdf8;
+  transform: translateY(-1px);
 }
 
 .ad-bar-chart-shell {
@@ -13169,8 +13213,46 @@ html[data-theme="dark"] .modal.modal-annual .modal-actions {
   min-width: 6px;
 }
 
+.ad-bar-col::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  margin: 0 auto;
+  width: 100%;
+  max-width: 24px;
+  border-radius: 6px 6px 2px 2px;
+  background: rgba(226, 232, 240, 0.34);
+  z-index: 0;
+  pointer-events: none;
+}
+
 .ad-bar-col.is-zero {
   cursor: default;
+}
+
+.ad-bar-stack {
+  position: relative;
+  z-index: 2;
+  width: 100%;
+  max-width: 24px;
+  min-height: 6px;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  border-radius: 6px 6px 2px 2px;
+  overflow: hidden;
+  transition: transform 0.16s ease, filter 0.16s ease, box-shadow 0.16s ease;
+}
+
+.ad-bar-zero-tick {
+  position: relative;
+  z-index: 2;
+  width: 100%;
+  max-width: 24px;
+  height: 4px;
+  border-radius: 999px;
+  background: #cbd5e1;
+  opacity: 0.72;
 }
 
 .ad-bar-tooltip {
@@ -13272,7 +13354,7 @@ html[data-theme="dark"] .modal.modal-annual .modal-actions {
   bottom: -22px;
   left: 50%;
   transform: translateX(-50%);
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 600;
   color: #64748b;
   white-space: nowrap;
@@ -13282,7 +13364,7 @@ html[data-theme="dark"] .modal.modal-annual .modal-actions {
   display: none;
 }
 
-/* Attendance Semi-Circular Gauge */
+/* Attendance Semi-Circular Gauge + Operational Bento Strip */
 .ad-att-card {
   justify-content: space-between;
 }
@@ -13290,7 +13372,7 @@ html[data-theme="dark"] .modal.modal-annual .modal-actions {
 .ad-semi-gauge-wrap {
   position: relative;
   width: 100%;
-  max-width: 274px;
+  max-width: 288px;
   margin: 0 auto;
   display: flex;
   flex-direction: column;
@@ -13303,31 +13385,43 @@ html[data-theme="dark"] .modal.modal-annual .modal-actions {
   display: block;
 }
 
+.ad-semi-ticks {
+  stroke: rgba(2, 132, 199, 0.28);
+}
+
 .ad-semi-track {
   stroke: #e2e8f0;
 }
 
 .ad-semi-center {
-  margin-top: -54px;
+  margin-top: -66px;
   text-align: center;
 }
 
 .ad-semi-val {
-  font-size: 32px;
+  font-family: var(--font-display);
+  font-size: 38px;
   line-height: 1.05;
   font-weight: 800;
-  letter-spacing: -0.025em;
-  color: #0f172a;
+  letter-spacing: -0.03em;
+  color: #000000;
 }
 
 .ad-semi-delta {
-  margin-top: 4px;
-  font-size: 12px;
+  display: inline-block;
+  margin-top: 6px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: rgba(16, 185, 129, 0.12);
+  border: 1px solid rgba(16, 185, 129, 0.3);
+  font-size: 12.5px;
   font-weight: 700;
   color: #059669;
 }
 
 .ad-semi-delta.neg {
+  background: rgba(220, 38, 38, 0.1);
+  border-color: rgba(220, 38, 38, 0.28);
   color: #dc2626;
 }
 
@@ -13335,11 +13429,63 @@ html[data-theme="dark"] .modal.modal-annual .modal-actions {
   width: 100%;
   display: flex;
   justify-content: space-between;
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 700;
   color: #64748b;
-  padding: 0 10px;
-  margin-top: -4px;
+  padding: 0 8px;
+  margin-top: 4px;
+}
+
+.ad-att-metrics-grid {
+  margin-top: 16px;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.ad-att-mini-box {
+  background: #f4f8ff;
+  border: 1px solid rgba(56, 189, 248, 0.28);
+  border-radius: 13px;
+  padding: 10px 10px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 2px;
+  transition: transform 0.18s ease, border-color 0.18s ease, background 0.18s ease;
+}
+
+.ad-att-mini-box:hover {
+  transform: translateY(-2px);
+  background: #eaf4ff;
+  border-color: #38bdf8;
+}
+
+.ad-att-mini-lbl {
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: #64748b;
+}
+
+.ad-att-mini-val {
+  font-family: var(--font-display);
+  font-size: 19px;
+  line-height: 1.15;
+  font-weight: 800;
+  color: #000000;
+}
+
+.ad-att-mini-sub {
+  font-size: 11.5px;
+  font-weight: 500;
+  color: #475569;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
 }
 
 .ad-att-foot-pill {
@@ -13386,11 +13532,13 @@ html[data-theme="dark"] .modal.modal-annual .modal-actions {
 }
 
 .ad-site-pin-badge {
-  width: 28px;
-  height: 28px;
+  width: 30px;
+  height: 30px;
   border-radius: 50%;
-  background: #edf4ff;
-  color: #0066ff;
+  background: rgba(56, 189, 248, 0.12);
+  color: #0284c7;
+  border: 1px solid rgba(56, 189, 248, 0.35);
+  box-shadow: 0 0 10px rgba(56, 189, 248, 0.18);
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -13404,16 +13552,17 @@ html[data-theme="dark"] .modal.modal-annual .modal-actions {
 }
 
 .ad-site-name {
-  font-size: 12.5px;
+  font-family: var(--font-display);
+  font-size: 14px;
   font-weight: 700;
-  color: #0f172a;
+  color: #000000;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 
 .ad-site-trade {
-  font-size: 10.5px;
+  font-size: 12px;
   color: #64748b;
   white-space: nowrap;
   overflow: hidden;
@@ -13430,40 +13579,42 @@ html[data-theme="dark"] .modal.modal-annual .modal-actions {
 .ad-site-bar-fill {
   height: 100%;
   border-radius: 999px;
-  background: linear-gradient(90deg, #0070ff 0%, #0ea5e9 100%);
-  box-shadow: 0 2px 8px rgba(0, 112, 255, 0.25);
+  background: linear-gradient(90deg, #0050c8 0%, #38bdf8 100%);
+  box-shadow: 0 0 12px rgba(56, 189, 248, 0.35);
   transition: width 0.55s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 .ad-site-count {
-  font-size: 12px;
+  font-size: 13.5px;
   color: #475569;
   white-space: nowrap;
   text-align: right;
-  min-width: 96px;
+  min-width: 104px;
 }
 
 .ad-site-count strong {
-  color: #0f172a;
+  font-family: var(--font-display);
+  color: #000000;
 }
 
 .ad-trade-strip {
-  margin-top: 14px;
-  padding: 9px 12px;
-  border-radius: 11px;
-  background: #f4f7fc;
-  border: 1px solid #e6eef9;
+  margin-top: 16px;
+  padding: 11px 14px;
+  border-radius: 13px;
+  background: #f4f8ff;
+  border: 1px solid rgba(56, 189, 248, 0.25);
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 10px;
   flex-wrap: wrap;
-  font-size: 11.5px;
+  font-size: 13px;
   color: #475569;
 }
 
 .ad-trade-lbl {
+  font-family: var(--font-display);
   font-weight: 700;
-  color: #0f172a;
+  color: #000000;
 }
 
 .ad-trade-items {
@@ -13474,7 +13625,7 @@ html[data-theme="dark"] .modal.modal-annual .modal-actions {
 }
 
 .ad-trade-items strong {
-  color: #0055cc;
+  color: #0284c7;
 }
 
 .ad-trade-sep {
@@ -13497,14 +13648,15 @@ html[data-theme="dark"] .modal.modal-annual .modal-actions {
 }
 
 .ad-leaves-total {
-  font-size: 17px;
+  font-family: var(--font-display);
+  font-size: 20px;
   line-height: 1.15;
   font-weight: 800;
-  color: #0f172a;
+  color: #000000;
 }
 
 .ad-leaves-staff {
-  font-size: 10.5px;
+  font-size: 11.5px;
   font-weight: 600;
   color: #64748b;
   margin-top: 2px;
@@ -13522,9 +13674,9 @@ html[data-theme="dark"] .modal.modal-annual .modal-actions {
   align-items: center;
   justify-content: space-between;
   gap: 10px;
-  padding: 6.5px 0;
+  padding: 7.5px 0;
   border-bottom: 1px solid #eef2f7;
-  font-size: 12.5px;
+  font-size: 14px;
 }
 
 .ad-leave-row:last-child {
@@ -13540,8 +13692,8 @@ html[data-theme="dark"] .modal.modal-annual .modal-actions {
 }
 
 .ad-leave-dot {
-  width: 8px;
-  height: 8px;
+  width: 9px;
+  height: 9px;
   border-radius: 50%;
   flex-shrink: 0;
 }
@@ -13549,17 +13701,18 @@ html[data-theme="dark"] .modal.modal-annual .modal-actions {
 .ad-leave-val {
   display: inline-flex;
   align-items: baseline;
-  gap: 5px;
+  gap: 6px;
   white-space: nowrap;
 }
 
 .ad-leave-val strong {
-  color: #0f172a;
+  font-family: var(--font-display);
+  color: #000000;
   font-weight: 800;
 }
 
 .ad-leave-staff-cnt {
-  font-size: 11px;
+  font-size: 12px;
   color: #64748b;
   font-weight: 600;
 }
@@ -13567,7 +13720,7 @@ html[data-theme="dark"] .modal.modal-annual .modal-actions {
 .ad-leaves-alerts {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 9px;
   margin-top: auto;
 }
 
@@ -13576,9 +13729,9 @@ html[data-theme="dark"] .modal.modal-annual .modal-actions {
   align-items: center;
   justify-content: space-between;
   gap: 10px;
-  padding: 8px 12px;
-  border-radius: 11px;
-  font-size: 11.5px;
+  padding: 9px 14px;
+  border-radius: 12px;
+  font-size: 13px;
   flex-wrap: wrap;
 }
 
@@ -13630,13 +13783,13 @@ html[data-theme="dark"] .modal.modal-annual .modal-actions {
   justify-content: space-between;
   gap: 16px;
   flex-wrap: wrap;
-  padding: 13px 22px;
-  border-radius: 16px;
-  background: linear-gradient(90deg, rgba(16, 40, 88, 0.92) 0%, rgba(18, 48, 104, 0.88) 100%);
-  border: 1px solid rgba(147, 197, 253, 0.28);
-  color: rgba(241, 245, 249, 0.94);
-  font-size: 12.5px;
-  box-shadow: 0 10px 24px rgba(7, 18, 44, 0.2), inset 0 1px 0 rgba(255, 255, 255, 0.14);
+  padding: 14px 24px;
+  border-radius: 18px;
+  background: linear-gradient(90deg, rgba(10, 20, 46, 0.92) 0%, rgba(16, 36, 78, 0.9) 100%);
+  border: 1px solid rgba(56, 189, 248, 0.32);
+  color: rgba(241, 245, 249, 0.95);
+  font-size: 13.5px;
+  box-shadow: 0 14px 32px -6px rgba(0, 10, 30, 0.42), 0 0 22px rgba(56, 189, 248, 0.16), inset 0 1px 0 rgba(255, 255, 255, 0.14);
   transition: border-color 0.2s ease, box-shadow 0.2s ease;
 }
 
@@ -13717,15 +13870,42 @@ html[data-theme="dark"] .ad-range-btn:hover {
 
 html[data-theme="dark"] .ad-kpi-card,
 html[data-theme="dark"] .ad-white-card {
-  background: linear-gradient(180deg, rgba(16, 28, 58, 0.94) 0%, rgba(11, 20, 44, 0.95) 100%);
-  border-color: rgba(148, 163, 184, 0.18);
-  box-shadow: 0 12px 28px rgba(2, 6, 23, 0.46), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  background: linear-gradient(160deg, rgba(14, 25, 52, 0.92) 0%, rgba(8, 16, 36, 0.95) 100%);
+  border-color: rgba(56, 189, 248, 0.26);
+  box-shadow: 0 16px 36px -8px rgba(0, 0, 0, 0.58), 0 0 22px rgba(56, 189, 248, 0.12), inset 0 1px 0 rgba(255, 255, 255, 0.1);
 }
 
 html[data-theme="dark"] .ad-kpi-card:hover,
 html[data-theme="dark"] .ad-white-card:hover {
-  border-color: rgba(56, 189, 248, 0.36);
-  box-shadow: 0 18px 38px rgba(2, 6, 23, 0.56), 0 0 22px rgba(37, 99, 235, 0.18);
+  border-color: rgba(56, 189, 248, 0.55);
+  box-shadow: 0 22px 46px -8px rgba(0, 0, 0, 0.68), 0 0 28px rgba(56, 189, 248, 0.26);
+}
+
+html[data-theme="dark"] .ad-bar-col::before {
+  background: rgba(148, 163, 184, 0.12);
+}
+
+html[data-theme="dark"] .ad-att-mini-box {
+  background: rgba(24, 38, 72, 0.68);
+  border-color: rgba(56, 189, 248, 0.22);
+}
+
+html[data-theme="dark"] .ad-att-mini-box:hover {
+  background: rgba(30, 52, 98, 0.85);
+  border-color: rgba(56, 189, 248, 0.48);
+}
+
+html[data-theme="dark"] .ad-att-mini-lbl,
+html[data-theme="dark"] .ad-att-mini-sub {
+  color: #94a3b8;
+}
+
+html[data-theme="dark"] .ad-att-mini-val {
+  color: #ffffff;
+}
+
+html[data-theme="dark"] .ad-semi-ticks {
+  stroke: rgba(56, 189, 248, 0.35);
 }
 
 html[data-theme="dark"] .ad-expense-row:hover {
@@ -13913,6 +14093,17 @@ html[data-theme="dark"] .ad-bar-tooltip {
   .ad-exec-author-bar {
     flex-direction: column;
     align-items: flex-start;
+  }
+
+  .ad-att-metrics-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+  }
+}
+
+@media (max-width: 480px) {
+  .ad-att-metrics-grid {
+    grid-template-columns: 1fr;
   }
 }
 

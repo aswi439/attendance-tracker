@@ -164,30 +164,60 @@ export default function AdminExecutiveDashboard({
       const targetDay = rawSeries.find((d) => d.date === todayIso) || rawSeries[rawSeries.length - 1];
       rangeScaleFactor = rawSeries.length > 0 ? 1 / rawSeries.length : 1 / 26;
       rangeBadgeText = targetDay ? formatShortDate(targetDay.date).toUpperCase() : 'TODAY';
-      // Show breakdown of latest active 7 days ending on targetDay with target day highlighted
-      const slice = rawSeries.slice(-7);
-      chartBars = slice.map((d) => {
-        const b = extractBucket(d);
-        return {
-          key: d.date,
-          label: formatShortDate(d.date),
-          dutyHours: Math.round(b.dutyHours * 10) / 10,
-          overtimeHours: Math.round(b.overtimeHours * 10) / 10,
-          wage: Math.round(b.wage),
-        };
-      });
+
+      // Build a full 7-day window so Daily view never collapses into 1 lonely bar
+      const byDate = {};
+      rawSeries.forEach((d) => { byDate[d.date] = d; });
+      if (month && year) {
+        const daysInMonth = new Date(Number(year), Number(month), 0).getDate();
+        const todayParts = todayIso.startsWith(`${year}-${month}-`) ? Number(todayIso.slice(8, 10)) : null;
+        const latestDataDay = rawSeries.length > 0 ? Number(rawSeries[rawSeries.length - 1].date.slice(8, 10)) : 7;
+        const anchorDay = todayParts || latestDataDay || 7;
+        const endDay = Math.min(daysInMonth, Math.max(7, anchorDay));
+        const startDay = Math.max(1, endDay - 6);
+        chartBars = [];
+        for (let dNum = startDay; dNum <= endDay; dNum++) {
+          const iso = `${year}-${month}-${String(dNum).padStart(2, '0')}`;
+          const rec = byDate[iso];
+          const b = rec ? extractBucket(rec) : { dutyHours: 0, overtimeHours: 0, wage: 0 };
+          chartBars.push({
+            key: iso,
+            label: formatShortDate(iso),
+            dutyHours: Math.round((b.dutyHours || 0) * 10) / 10,
+            overtimeHours: Math.round((b.overtimeHours || 0) * 10) / 10,
+            wage: Math.round(b.wage || 0),
+          });
+        }
+      } else {
+        const slice = rawSeries.slice(-7);
+        chartBars = slice.map((d) => {
+          const b = extractBucket(d);
+          return {
+            key: d.date,
+            label: formatShortDate(d.date),
+            dutyHours: Math.round(b.dutyHours * 10) / 10,
+            overtimeHours: Math.round(b.overtimeHours * 10) / 10,
+            wage: Math.round(b.wage),
+          };
+        });
+      }
     } else if (timeRange === 'weekly') {
       const slice = rawSeries.slice(-7);
       rangeScaleFactor = rawSeries.length > 0 ? Math.min(1, slice.length / rawSeries.length) : 0.25;
       rangeBadgeText = 'THIS WEEK';
-      // Group month series into weeks W1..W5 for clean overview if > 7 days exist
-      if (rawSeries.length > 7) {
+      // Always show W1..W4/W5 across the selected month so Weekly view stays crisp even early in the month
+      if (month && year) {
+        const daysInMonth = new Date(Number(year), Number(month), 0).getDate();
+        const totalWeeks = daysInMonth > 28 ? 5 : 4;
         const weekBuckets = {};
+        for (let wIdx = 1; wIdx <= totalWeeks; wIdx++) {
+          const wk = `W${wIdx}`;
+          weekBuckets[wk] = { key: wk, label: `Week ${wIdx}`, dutyHours: 0, overtimeHours: 0, wage: 0 };
+        }
         rawSeries.forEach((d) => {
           const dayNum = Number(d.date.split('-')[2]) || 1;
-          const wIdx = Math.min(5, Math.ceil(dayNum / 7));
+          const wIdx = Math.min(totalWeeks, Math.ceil(dayNum / 7));
           const wk = `W${wIdx}`;
-          if (!weekBuckets[wk]) weekBuckets[wk] = { key: wk, label: `Week ${wIdx}`, dutyHours: 0, overtimeHours: 0, wage: 0 };
           const b = extractBucket(d);
           weekBuckets[wk].dutyHours += b.dutyHours;
           weekBuckets[wk].overtimeHours += b.overtimeHours;
@@ -200,16 +230,24 @@ export default function AdminExecutiveDashboard({
           wage: Math.round(w.wage),
         }));
       } else {
-        chartBars = slice.map((d) => {
+        const weekBuckets = {};
+        rawSeries.forEach((d) => {
+          const mNum = Number(d.date.slice(5, 7)) || 1;
+          const dayNum = Number(d.date.split('-')[2]) || 1;
+          const wIdx = Math.min(5, Math.ceil(dayNum / 7));
+          const wk = `${MONTH_SHORT[mNum]} W${wIdx}`;
+          if (!weekBuckets[wk]) weekBuckets[wk] = { key: wk, label: wk, dutyHours: 0, overtimeHours: 0, wage: 0 };
           const b = extractBucket(d);
-          return {
-            key: d.date,
-            label: formatShortDate(d.date),
-            dutyHours: Math.round(b.dutyHours * 10) / 10,
-            overtimeHours: Math.round(b.overtimeHours * 10) / 10,
-            wage: Math.round(b.wage),
-          };
+          weekBuckets[wk].dutyHours += b.dutyHours;
+          weekBuckets[wk].overtimeHours += b.overtimeHours;
+          weekBuckets[wk].wage += b.wage;
         });
+        chartBars = Object.values(weekBuckets).slice(-8).map((w) => ({
+          ...w,
+          dutyHours: Math.round(w.dutyHours * 10) / 10,
+          overtimeHours: Math.round(w.overtimeHours * 10) / 10,
+          wage: Math.round(w.wage),
+        }));
       }
     } else {
       // Monthly (or Full Year monthly aggregation if whole year selected)
@@ -320,11 +358,26 @@ export default function AdminExecutiveDashboard({
     const displayWages = Math.round(totalWages);
     const totalSpend = companyWages + extWages + fixedOverheads;
 
-    // Attendance Compliance
+    // Attendance Compliance & Punctuality
     const sumPresent = scopedRows.reduce((s, r) => s + (r.presentDays || 0), 0);
+    const sumLate = scopedRows.reduce((s, r) => s + (r.lateDays || 0), 0);
     const sumAbsent = scopedRows.reduce((s, r) => s + (r.absentDays || 0), 0);
+    const onTimeTotal = Math.max(0, sumPresent - sumLate);
+    const punctualityPct = sumPresent > 0 ? Math.round((onTimeTotal / sumPresent) * 100) : 100;
     const attPct = sumPresent + sumAbsent > 0 ? Math.round((sumPresent / (sumPresent + sumAbsent)) * 1000) / 10 : 0;
-    const avgHrsPerWorkerDay = sumPresent > 0 ? Math.round(((dutyHrs + otHrs) / (timeRange === 'monthly' ? sumPresent : Math.max(1, chartBars.length * Math.max(1, scopedRows.length * 0.85)))) * 10) / 10 : 8.0;
+
+    // Accurate average hours per active worker-shift in the selected timeframe
+    let shiftCountDenominator = sumPresent;
+    if (timeRange === 'daily' && rawSeries.length > 0) {
+      const targetDay = rawSeries.find((d) => d.date === todayStr()) || rawSeries[rawSeries.length - 1];
+      const tb = targetDay ? extractBucket(targetDay) : null;
+      shiftCountDenominator = tb && tb.present > 0 ? tb.present : (data?.todayStats?.present || sumPresent);
+    } else if (timeRange === 'weekly' && rawSeries.length > 0) {
+      const weekPresent = rawSeries.slice(-7).reduce((s, d) => s + (extractBucket(d).present || 0), 0);
+      shiftCountDenominator = weekPresent > 0 ? weekPresent : sumPresent;
+    }
+    const rawAvgShift = shiftCountDenominator > 0 ? (dutyHrs + otHrs) / shiftCountDenominator : 8.0;
+    const avgHrsPerWorkerDay = Math.round(Math.min(16, Math.max(0, rawAvgShift)) * 10) / 10;
     const prevDelta = data?.prevPct != null ? Math.round((attPct - data.prevPct) * 10) / 10 : null;
 
     // Leaves & Staff Counts per Leave Type
@@ -424,7 +477,12 @@ export default function AdminExecutiveDashboard({
       chartBars,
       attPct,
       prevDelta,
-      avgHrsPerWorkerDay: Math.min(16, Math.max(1, avgHrsPerWorkerDay)),
+      sumPresent,
+      sumAbsent,
+      sumLate,
+      onTimeTotal,
+      punctualityPct,
+      avgHrsPerWorkerDay: avgHrsPerWorkerDay || 8.0,
       leaveItems,
       leaveAnnualCount: leaveMap.annual.days,
       leaveMlCount: leaveMap.ml.days,
@@ -701,11 +759,20 @@ export default function AdminExecutiveDashboard({
 
         <div className="ad-white-card ad-expense-card">
           <div className="ad-wcard-head">
-            <div>
-              <h3 className="ad-wcard-title">Total Company Expense</h3>
-              <p className="ad-wcard-sub">
-                {timeRange === 'daily' ? 'Estimated daily' : timeRange === 'weekly' ? 'Weekly' : 'All monthly'} wages &amp; fixed overheads
-              </p>
+            <div className="ad-wcard-title-row">
+              <span className="ad-card-title-ico">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round">
+                  <rect x="2" y="6" width="20" height="12" rx="2" />
+                  <circle cx="12" cy="12" r="2" />
+                  <path d="M6 12h.01M18 12h.01" />
+                </svg>
+              </span>
+              <div>
+                <h3 className="ad-wcard-title">Total Company Expense</h3>
+                <p className="ad-wcard-sub">
+                  {timeRange === 'daily' ? 'Estimated daily' : timeRange === 'weekly' ? 'Weekly' : 'All monthly'} wages &amp; fixed overheads
+                </p>
+              </div>
             </div>
             <button type="button" className="ad-card-link" onClick={() => onNavigateTab('payroll')}>
               Open Payroll →
@@ -788,10 +855,22 @@ export default function AdminExecutiveDashboard({
       <div className="ad-exec-chart-row">
         <div className="ad-white-card ad-hours-card">
           <div className="ad-wcard-head wrap">
-            <div>
-              <h3 className="ad-wcard-title">
-                {timeRange === 'weekly' ? 'Weekly Work Hours Breakdown' : timeRange === 'daily' ? 'Recent Daily Work Hours' : 'Daily Work Hours Breakdown'}
-              </h3>
+            <div className="ad-wcard-title-row">
+              <span className="ad-card-title-ico">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round">
+                  <line x1="18" y1="20" x2="18" y2="10" />
+                  <line x1="12" y1="20" x2="12" y2="4" />
+                  <line x1="6" y1="20" x2="6" y2="14" />
+                </svg>
+              </span>
+              <div>
+                <h3 className="ad-wcard-title">
+                  {timeRange === 'weekly' ? 'Weekly Work Hours Breakdown' : timeRange === 'daily' ? 'Recent Daily Work Hours' : 'Daily Work Hours Breakdown'}
+                </h3>
+                <p className="ad-wcard-sub">
+                  {timeRange === 'daily' ? '7-day attendance hours window' : timeRange === 'weekly' ? 'Weekly cumulative duty & OT' : `Daily logged hours · ${monthName(month) || year}`}
+                </p>
+              </div>
             </div>
             <div className="ad-hours-head-right">
               <div className="ad-chart-legend">
@@ -824,7 +903,12 @@ export default function AdminExecutiveDashboard({
                   const otInnerPct = total > 0 ? Math.round((b.overtimeHours / total) * 100) : 0;
                   const dutyInnerPct = Math.max(0, 100 - otInnerPct);
                   const isActive = idx === activeBarIdx && total > 0;
-                  const tipAlign = idx <= 1 ? ' tip-left' : idx >= metrics.chartBars.length - 2 ? ' tip-right' : '';
+                  const tipAlign =
+                    metrics.chartBars.length > 3 && idx <= 1
+                      ? ' tip-left'
+                      : metrics.chartBars.length > 3 && idx >= metrics.chartBars.length - 2
+                      ? ' tip-right'
+                      : '';
                   const showLabel = b.dayNum
                     ? b.dayNum === 1 ||
                       idx === metrics.chartBars.length - 1 ||
@@ -877,9 +961,16 @@ export default function AdminExecutiveDashboard({
 
         <div className="ad-white-card ad-att-card">
           <div className="ad-wcard-head">
-            <div>
-              <h3 className="ad-wcard-title">Attendance Rate</h3>
-              <p className="ad-wcard-sub">{timeRange === 'daily' ? 'Today / Latest' : timeRange === 'weekly' ? 'Weekly Avg' : 'Monthly Avg'} · {monthName(month) || 'Year'} {year}</p>
+            <div className="ad-wcard-title-row">
+              <span className="ad-card-title-ico">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round">
+                  <path d="M22 12h-4l-3 9L9 3l-3 9H2" />
+                </svg>
+              </span>
+              <div>
+                <h3 className="ad-wcard-title">Attendance Rate</h3>
+                <p className="ad-wcard-sub">{timeRange === 'daily' ? 'Today / Latest' : timeRange === 'weekly' ? 'Weekly Avg' : 'Monthly Avg'} · {monthName(month) || 'Year'} {year}</p>
+              </div>
             </div>
             <button type="button" className="ad-card-link" onClick={onScrollToWorkers}>
               Details →
@@ -887,27 +978,40 @@ export default function AdminExecutiveDashboard({
           </div>
 
           <div className="ad-semi-gauge-wrap">
-            <svg viewBox="0 0 180 105" className="ad-semi-svg" aria-label="Attendance rate gauge">
+            <svg viewBox="0 0 200 116" className="ad-semi-svg" aria-label="Attendance rate gauge">
               <defs>
                 <linearGradient id="attSemiGrad" x1="0%" y1="0%" x2="100%" y2="0%">
                   <stop offset="0%" stopColor="#0050C8" />
-                  <stop offset="100%" stopColor="#0EA5E9" />
+                  <stop offset="55%" stopColor="#0284C7" />
+                  <stop offset="100%" stopColor="#38BDF8" />
                 </linearGradient>
+                <filter id="attArcGlow" x="-15%" y="-15%" width="130%" height="140%">
+                  <feDropShadow dx="0" dy="3" stdDeviation="4" floodColor="#38BDF8" floodOpacity="0.38" />
+                </filter>
               </defs>
+              {/* Decorative inner scale ticks arc */}
               <path
-                d="M 16 90 A 74 74 0 0 1 164 90"
+                d="M 38 98 A 62 62 0 0 1 162 98"
+                fill="none"
+                className="ad-semi-ticks"
+                strokeWidth="2.5"
+                strokeDasharray="2 7"
+              />
+              <path
+                d="M 22 98 A 78 78 0 0 1 178 98"
                 fill="none"
                 className="ad-semi-track"
-                strokeWidth="14"
+                strokeWidth="15"
                 strokeLinecap="round"
               />
               <path
-                d="M 16 90 A 74 74 0 0 1 164 90"
+                d="M 22 98 A 78 78 0 0 1 178 98"
                 fill="none"
                 stroke="url(#attSemiGrad)"
-                strokeWidth="14"
+                strokeWidth="15"
                 strokeLinecap="round"
-                strokeDasharray={`${semiFill} ${semiArcLen}`}
+                filter="url(#attArcGlow)"
+                strokeDasharray={`${(Math.min(100, Math.max(0, metrics.attPct)) / 100) * (Math.PI * 78)} ${Math.PI * 78}`}
               />
             </svg>
             <div className="ad-semi-center">
@@ -915,21 +1019,34 @@ export default function AdminExecutiveDashboard({
               <div className={`ad-semi-delta${metrics.prevDelta != null && metrics.prevDelta < 0 ? ' neg' : ''}`}>
                 {metrics.prevDelta != null
                   ? `${metrics.prevDelta >= 0 ? '↗ +' : '↘ '}${metrics.prevDelta}% vs previous month`
-                  : 'Target ≥ 90% compliance'}
+                  : metrics.attPct >= 90
+                  ? '✓ Target ≥ 90% Compliance'
+                  : 'Below 90% Target'}
               </div>
             </div>
             <div className="ad-semi-bounds">
               <span>0%</span>
+              <span>Target 90%</span>
               <span>100%</span>
             </div>
           </div>
 
-          <div className="ad-att-foot-pill">
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-              <circle cx="12" cy="12" r="10" />
-              <polyline points="12 6 12 12 16 14" />
-            </svg>
-            <span>Avg {metrics.avgHrsPerWorkerDay}h worked / worker / day</span>
+          <div className="ad-att-metrics-grid">
+            <div className="ad-att-mini-box">
+              <span className="ad-att-mini-lbl">Punctuality</span>
+              <strong className="ad-att-mini-val">{metrics.punctualityPct}%</strong>
+              <span className="ad-att-mini-sub">{metrics.onTimeTotal} On-Time · {metrics.lateTotal} Late</span>
+            </div>
+            <div className="ad-att-mini-box">
+              <span className="ad-att-mini-lbl">Avg Shift</span>
+              <strong className="ad-att-mini-val">{metrics.avgHrsPerWorkerDay}h</strong>
+              <span className="ad-att-mini-sub">Per worker / day</span>
+            </div>
+            <div className="ad-att-mini-box">
+              <span className="ad-att-mini-lbl">Attendance</span>
+              <strong className="ad-att-mini-val">{metrics.sumPresent}d</strong>
+              <span className="ad-att-mini-sub">{metrics.sumAbsent} Abs · {metrics.scopedCount} Staff</span>
+            </div>
           </div>
         </div>
       </div>
