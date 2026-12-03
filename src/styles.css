@@ -13073,10 +13073,10 @@ html[data-theme="dark"] .modal.modal-annual .modal-actions {
   margin-top: 2px;
 }
 
-/* Row 3: 64% Stacked Hours Bar Chart + 36% Semi-Circle Attendance Gauge */
+/* Row 3: Stacked Hours Bar Chart + Attendance Rate MarketCard */
 .ad-exec-chart-row {
   display: grid;
-  grid-template-columns: 1.72fr 1fr;
+  grid-template-columns: 1.48fr 1fr;
   gap: 20px;
 }
 
@@ -14829,6 +14829,29 @@ html[data-theme="dark"] .ad-hours-card .ad-bar-yaxis span:first-child {
   background: rgba(8, 28, 84, 0.78);
   border-color: rgba(186, 230, 253, 0.45);
   color: #ffffff;
+}
+
+/* Attendance Rate MarketCard Shell */
+.ad-att-market-shell {
+  position: relative;
+  border-radius: 22px;
+  overflow: hidden;
+  border: 1px solid rgba(56, 189, 248, 0.35);
+  box-shadow:
+    0 18px 42px -10px rgba(0, 0, 0, 0.42),
+    0 0 24px -2px rgba(56, 189, 248, 0.22);
+  background: #0c0c0c;
+  min-height: 356px;
+  display: flex;
+  transition: transform 0.22s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.22s cubic-bezier(0.16, 1, 0.3, 1), border-color 0.22s ease;
+}
+
+.ad-att-market-shell:hover {
+  transform: translateY(-3px);
+  border-color: #38bdf8;
+  box-shadow:
+    0 24px 52px -10px rgba(0, 0, 0, 0.5),
+    0 0 32px rgba(56, 189, 248, 0.38);
 }
 
 
