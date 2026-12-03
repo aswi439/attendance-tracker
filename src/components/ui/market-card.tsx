@@ -49,6 +49,8 @@ export interface MarketCardProps {
   deltaLabel?: string;
   /** What the chip and caption compare the marked point against: the previous point or the first one. */
   deltaMode?: "previous" | "first";
+  /** How the delta badge compares values: relative "percent" change or direct "points" difference (for percentage series). */
+  deltaUnit?: "percent" | "points";
   /** Controlled marker position, a point index into `data`. Pair it with `onIndexChange`. */
   index?: number;
   /** Where the marker rests when uncontrolled. Defaults to the point six tenths along the series. */
@@ -885,10 +887,12 @@ function usePrefersReducedMotion() {
   return r;
 }
 
-function deltaOf(data: number[], i: number, mode: "previous" | "first") {
+function deltaOf(data: number[], i: number, mode: "previous" | "first", unit: "percent" | "points" = "percent") {
   const ref = mode === "first" ? data[0] : data[Math.max(0, i - 1)];
   const v = data[i];
-  if (!isFinite(ref) || ref === 0 || !isFinite(v)) return 0;
+  if (!isFinite(ref) || !isFinite(v)) return 0;
+  if (unit === "points") return v - ref;
+  if (ref === 0) return 0;
   return ((v - ref) / Math.abs(ref)) * 100;
 }
 
@@ -935,6 +939,7 @@ export function MarketCard({
   label = "Market Size",
   deltaLabel,
   deltaMode = "previous",
+  deltaUnit = "percent",
   index,
   defaultIndex,
   onIndexChange,
@@ -991,7 +996,7 @@ export function MarketCard({
   const downRgb = parseColor(downColor, [230, 90, 58]); // ls:keep
   const upRgb = parseColor(upColor, [62, 207, 142]); // ls:keep
 
-  const delta = deltaOf(series, shown, deltaMode);
+  const delta = deltaOf(series, shown, deltaMode, deltaUnit);
   const deltaText = fmtDelta(delta);
   const negative = Math.round(delta * 10) < 0;
   const deltaRgb = negative ? downRgb : upRgb;
