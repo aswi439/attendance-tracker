@@ -377,10 +377,6 @@ export default function AdminExecutiveDashboard({
       .map((d) => {
         const b = extractBucket(d);
         if (b.present + b.absent > 0) return Math.round((b.present / (b.present + b.absent)) * 1000) / 10;
-        if (b.dutyHours > 0) {
-          const activeEst = Math.min(Math.max(1, scopedRows.length), Math.max(1, Math.round(b.dutyHours / 8)));
-          return Math.min(100, Math.round((activeEst / Math.max(1, scopedRows.length)) * 1000) / 10);
-        }
         return null;
       })
       .filter((v) => v !== null);
@@ -389,7 +385,7 @@ export default function AdminExecutiveDashboard({
     const prevBase = data?.prevPct != null ? data.prevPct : Math.max(40, Math.round((baseAnchor - 4.2) * 10) / 10);
     const attendanceSeries = [];
     for (let k = 0; k < 10; k++) {
-      if (dailyAttRates.length >= 2) {
+      if (dailyAttRates.length >= 3) {
         const pos = (k / 9) * (dailyAttRates.length - 1);
         const loIdx = Math.floor(pos);
         const hiIdx = Math.min(dailyAttRates.length - 1, loIdx + 1);
@@ -749,7 +745,7 @@ export default function AdminExecutiveDashboard({
       <div className="ad-exec-mid-row">
         <div className="ad-hero-banner">
           <img
-            src="/admin-hero-engineer.jpg"
+            src="/admin-hero-banner.jpg"
             alt="AL TABA Site Engineer"
             className="ad-hero-engineer-img"
             loading="eager"
@@ -1035,12 +1031,13 @@ export default function AdminExecutiveDashboard({
             deltaMode="first"
             accent="#3b66f5"
             cardColor="#111111"
-            background="#0c0c0c"
-            grid={true}
-            fill={0.93}
+            background="transparent"
+            grid={false}
+            fill={1}
+            fullBleed={true}
             onMenu={onScrollToWorkers}
             font="'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif"
-            style={{ width: '100%', height: '100%', minHeight: 356 }}
+            style={{ width: '100%', height: '100%' }}
           />
         </div>
       </div>

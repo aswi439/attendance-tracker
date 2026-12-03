@@ -89,6 +89,8 @@ export interface MarketCardProps {
   className?: string;
   /** Inline style for the root element. */
   style?: React.CSSProperties;
+  /** When true, the card expands to 100% of the container width and height instead of keeping a fixed outer letterbox. */
+  fullBleed?: boolean;
 }
 
 /* ------------------------------------------------------------------------------------------ */
@@ -258,13 +260,13 @@ interface Curve {
   hi: number; // last index the marker may use
 }
 
-function buildCurve(data: number[]): Curve {
+function buildCurve(data: number[], cardH = CH): Curve {
   const n = data.length;
   const inner = n > 3 ? data.slice(1, -1) : data;
   let mn = Math.min(...inner), mx = Math.max(...inner);
   if (!(mx > mn)) { mn -= 1; mx += 1; }
   const x0 = X0F * CW, x1 = X1F * CW;
-  const yt = YTOPF * CH, yb = YBOTF * CH;
+  const yt = YTOPF * cardH, yb = YBOTF * cardH;
   const pts = data.map((v, i) => ({
     x: n > 1 ? x0 + ((x1 - x0) * i) / (n - 1) : (x0 + x1) / 2,
     y: yb - ((v - mn) / (mx - mn)) * (yb - yt),
@@ -290,7 +292,7 @@ function buildCurve(data: number[]): Curve {
   }
   const margin = RING_R + RING_W / 2 + 2;
   let lo = 0, hi = n - 1;
-  const inside = (p: { x: number; y: number }) => p.x >= margin && p.x <= CW - margin && p.y >= margin && p.y <= CH - margin;
+  const inside = (p: { x: number; y: number }) => p.x >= margin && p.x <= CW - margin && p.y >= margin && p.y <= cardH - margin;
   while (lo < n - 1 && !inside(pts[lo])) lo++;
   while (hi > lo && !inside(pts[hi])) hi--;
   return { pts, bez, lens, total: lens[n - 1] || 0, lo, hi };
@@ -953,15 +955,23 @@ export function MarketCard({
   children,
   className,
   style,
+  fullBleed = false,
 }: MarketCardProps) {
   const reduced = usePrefersReducedMotion();
   const series = React.useMemo(() => (Array.isArray(data) && data.length >= 2 ? data.map((v) => (isFinite(v) ? v : 0)) : DEFAULT_DATA), [data]);
-  const curve = React.useMemo(() => buildCurve(series), [series]);
+  const [size, setSize] = React.useState({ w: 0, h: 0 });
+  const f = clamp(fill, 0.3, 1);
+  const availW = Math.max(0, size.w - 24);
+  const cw = fullBleed
+    ? Math.max(0, size.w)
+    : Math.max(0, Math.min(size.w * f, availW, size.h * Math.min(f, FILL_TALL) * (CW / CH)));
+  const ch = fullBleed ? Math.max(0, size.h) : (cw * CH) / CW;
+  const cardH = fullBleed && cw > 0 ? CW * (ch / cw) : CH;
+  const curve = React.useMemo(() => buildCurve(series, cardH), [series, cardH]);
   const restDefault = defaultIndex ?? Math.round((series.length - 1) * 0.6);
   const [selfIndex, setSelfIndex] = React.useState(() => clamp(Math.round(restDefault), curve.lo, curve.hi));
   const selected = clamp(Math.round(index ?? selfIndex), curve.lo, curve.hi);
   const [shown, setShown] = React.useState(selected);
-  const [size, setSize] = React.useState({ w: 0, h: 0 });
   const [focusVisible, setFocusVisible] = React.useState(false);
 
   const rootRef = React.useRef<HTMLDivElement>(null);
@@ -991,11 +1001,11 @@ export function MarketCard({
 
   const live = React.useRef({
     curve, series, selected, hover: null as number | null, reduced, revealed, interactive,
-    accentRgb, cardRgb, textRgb, lineRgb, deltaRgb, figure, deltaText, focusVisible, size, font, menu,
+    accentRgb, cardRgb, textRgb, lineRgb, deltaRgb, figure, deltaText, focusVisible, size, font, menu, fullBleed,
   });
   live.current = {
     ...live.current, curve, series, selected, reduced, revealed, interactive,
-    accentRgb, cardRgb, textRgb, lineRgb, deltaRgb, figure, deltaText, focusVisible, size, font, menu,
+    accentRgb, cardRgb, textRgb, lineRgb, deltaRgb, figure, deltaText, focusVisible, size, font, menu, fullBleed,
   };
 
   React.useLayoutEffect(() => {
@@ -1015,13 +1025,13 @@ export function MarketCard({
     return () => ro.disconnect();
   }, []);
 
-  const f = clamp(fill, 0.3, 1);
-  const availW = Math.max(0, size.w - 24);
-  const cw = Math.max(0, Math.min(size.w * f, availW, size.h * Math.min(f, FILL_TALL) * (CW / CH)));
-  const ch = (cw * CH) / CW;
   const s = cw / CW;
-  const left = (size.w - cw) / 2;
-  const top = (size.h - ch) / 2;
+  const left = fullBleed ? 0 : (size.w - cw) / 2;
+  const top = fullBleed ? 0 : (size.h - ch) / 2;
+  const extraH = fullBleed ? Math.max(0, cardH - CH) : 0;
+  const labelBase = LABEL_BASE + extraH * 0.08;
+  const figBase = FIG_BASE + extraH * 0.48;
+  const capBase = CAP_BASE + extraH * 0.88;
   const labelPx = Math.max(11, LABEL_SIZE * s);
   const figPx = FIG_SIZE * s;
   const capPx = Math.max(11, CAP_SIZE * s);
@@ -1086,13 +1096,17 @@ export function MarketCard({
 
       const { w: W, h: H } = L.size;
       const f2 = clamp(fill, 0.3, 1);
-      const cw = Math.max(0, Math.min(W * f2, Math.max(0, W - 24), H * Math.min(f2, FILL_TALL) * (CW / CH)));
-      if (cw < 10) return;
+      const cw = L.fullBleed
+        ? Math.max(0, W)
+        : Math.max(0, Math.min(W * f2, Math.max(0, W - 24), H * Math.min(f2, FILL_TALL) * (CW / CH)));
+      const ch = L.fullBleed ? Math.max(0, H) : (cw * CH) / CW;
+      const cardHNow = L.fullBleed && cw > 0 ? CW * (ch / cw) : CH;
+      if (cw < 10 || ch < 10) return;
       const s = cw / CW;
       const dpr = Math.min(3, Math.max(1, window.devicePixelRatio || 1));
-      const pw = Math.round(cw * dpr), ph = Math.round(((cw * CH) / CW) * dpr);
+      const pw = Math.round(cw * dpr), ph = Math.round(ch * dpr);
       if (mainCv.width !== pw || mainCv.height !== ph) { mainCv.width = pw; mainCv.height = ph; }
-      const fw = clamp(Math.round(cw / 2), 100, 340), fh = Math.max(8, Math.round((fw * CH) / CW));
+      const fw = clamp(Math.round(cw / 2), 100, 340), fh = Math.max(8, Math.round((fw * cardHNow) / CW));
       if (fieldCv.width !== fw || fieldCv.height !== fh) { fieldCv.width = fw; fieldCv.height = fh; }
       field.resize(fw, fh);
       field.palette(L.accentRgb, L.cardRgb);
@@ -1123,8 +1137,8 @@ export function MarketCard({
       const tx = L.textRgb;
 
       if (shownLen > 0.5) {
-        const pastClip = () => { ctx.beginPath(); ctx.rect(-50, -50, mxu + 50, CH + 100); ctx.clip(); };
-        const futureClip = () => { ctx.beginPath(); ctx.rect(mxu, -50, CW + 100, CH + 100); ctx.clip(); };
+        const pastClip = () => { ctx.beginPath(); ctx.rect(-50, -50, mxu + 50, cardHNow + 100); ctx.clip(); };
+        const futureClip = () => { ctx.beginPath(); ctx.rect(mxu, -50, CW + 100, cardHNow + 100); ctx.clip(); };
 
         const ux0 = UNDER_FROM * mxu;
         const dark = mixRgb([0, 0, 0], L.accentRgb, 0.06); // ls:keep
@@ -1132,12 +1146,12 @@ export function MarketCard({
           ctx.save();
           pastClip();
           ctx.beginPath();
-          ctx.rect(-10, -10, Math.min(mxu, 1e4) + 10, CH + 20);
+          ctx.rect(-10, -10, Math.min(mxu, 1e4) + 10, cardHNow + 20);
           ctx.clip();
           tracePath(ctx, c);
           const last = c.pts[c.pts.length - 1];
-          ctx.lineTo(last.x, CH + 40);
-          ctx.lineTo(c.pts[0].x, CH + 40);
+          ctx.lineTo(last.x, cardHNow + 40);
+          ctx.lineTo(c.pts[0].x, cardHNow + 40);
           ctx.closePath();
           const g = ctx.createLinearGradient(ux0, 0, mxu, 0);
           for (let i = 0; i <= 8; i++) {
@@ -1181,10 +1195,10 @@ export function MarketCard({
 
       if (guideIn > 0.001 && ringIn > 0.01) {
         const y0 = myu + RING_R + RING_W / 2 + 3.4;
-        const y1 = y0 + (CH - y0) * guideIn;
+        const y1 = y0 + (cardHNow - y0) * guideIn;
         if (y1 > y0) {
           ctx.save();
-          const g = ctx.createLinearGradient(0, y0, 0, CH);
+          const g = ctx.createLinearGradient(0, y0, 0, cardHNow);
           g.addColorStop(0, css(tx, 0.2));
           g.addColorStop(1, css(tx, 0.3));
           ctx.strokeStyle = g;
@@ -1246,7 +1260,7 @@ export function MarketCard({
         const cardBox = mainCv.getBoundingClientRect();
         const figBox = figEl.getBoundingClientRect();
         if (figBox.width > 0) avoid.push({ l: figBox.left - cardBox.left - 4, t: figBox.top - cardBox.top, r: figBox.right - cardBox.left + 6, b: figBox.bottom - cardBox.top });
-        if (L.menu) avoid.push({ l: (470.5 - 10) * s, t: 12 * s, r: (470.5 + 10) * s, b: 50 * s });
+        if (L.menu) avoid.push({ l: (470.5 - 10) * s, t: 12 * s, r: (470.5 + 10) * s, b: (L.fullBleed ? 70 : 50) * s });
         const hits = (x: number, y: number) => avoid.some((a) => x < a.r && x + chipW > a.l && y < a.b && y + chipH > a.t);
         const cxFor = (dx: number) => clamp(mxu * s - chipW / 2 + dx, 6, cw - chipW - 6);
         const reach = Math.max(0, chipW / 2 - 9);
@@ -1396,9 +1410,9 @@ export function MarketCard({
   const cell = Math.min(size.w, size.h) * 0.0761;
   const m = Math.min(size.w, size.h);
   const hitLeft = (curve.pts[curve.lo].x - 16) * s;
-  const labelTop = (LABEL_BASE * s) - BASE * labelPx;
-  const figTop = FIG_BASE * s - BASE * figPx;
-  const capTop = CAP_BASE * s - capLh / 2 - 0.3555 * capPx;
+  const labelTop = (labelBase * s) - BASE * labelPx;
+  const figTop = figBase * s - BASE * figPx;
+  const capTop = capBase * s - capLh / 2 - 0.3555 * capPx;
   const valueText = `${label} ${figure}, ${deltaText} ${word} ${tail}`;
 
   return (
@@ -1407,7 +1421,7 @@ export function MarketCard({
       className={className}
       style={{ position: "relative", width: "100%", height: "100%", minHeight: 360, overflow: "hidden", background, fontFamily: fontStack, ...style }}
     >
-      {grid && size.w > 0 ? (
+      {grid && !fullBleed && size.w > 0 ? (
         <>
           <div aria-hidden style={{ position: "absolute", inset: 0, pointerEvents: "none", background: `radial-gradient(${m * 0.36}px ${m * 0.26}px at 100% 0%, rgba(255, 255, 255, 0.085), rgba(255, 255, 255, 0.018) 55%, rgba(255, 255, 255, 0) 100%), radial-gradient(${m * 0.26}px ${m * 0.19}px at 0% 100%, rgba(255, 255, 255, 0.08), rgba(255, 255, 255, 0.012) 55%, rgba(255, 255, 255, 0) 100%), radial-gradient(${m * 0.5}px ${m * 0.4}px at 0% 100%, rgba(0, 0, 0, 0) 22%, rgba(0, 0, 0, 0.28) 45%, rgba(0, 0, 0, 0.2) 62%, rgba(0, 0, 0, 0) 100%)` }} />
           <div
@@ -1426,9 +1440,9 @@ export function MarketCard({
 
       <div
         style={{
-          position: "absolute", left, top, width: cw, height: ch, borderRadius: RADIUS * s, overflow: "hidden",
+          position: "absolute", left, top, width: cw, height: ch, borderRadius: fullBleed ? "inherit" : RADIUS * s, overflow: "hidden",
           background: cardColor,
-          boxShadow: `0 0 0 1px rgba(0, 0, 0, 0.85), 0 ${18 * s}px ${48 * s}px rgba(0, 0, 0, 0.45)`,
+          boxShadow: fullBleed ? "none" : `0 0 0 1px rgba(0, 0, 0, 0.85), 0 ${18 * s}px ${48 * s}px rgba(0, 0, 0, 0.45)`,
           isolation: "isolate", visibility: cw > 0 ? "visible" : "hidden",
         }}
       >
@@ -1454,12 +1468,12 @@ export function MarketCard({
               type="button"
               aria-label="More options"
               onClick={onMenu}
-              style={{ position: "absolute", left: (470.5 - 12) * s, top: (31.3 - 18) * s, width: 24 * s, height: 36 * s, padding: 0, border: 0, background: "transparent", cursor: "pointer", borderRadius: 8 * s, outlineColor: css(mixRgb(accentRgb, [255, 255, 255], 0.45), 1) }}
+              style={{ position: "absolute", left: (470.5 - 12) * s, top: (labelBase - 19.7) * s, width: 24 * s, height: 36 * s, padding: 0, border: 0, background: "transparent", cursor: "pointer", borderRadius: 8 * s, outlineColor: css(mixRgb(accentRgb, [255, 255, 255], 0.45), 1) }}
             >
               <Dots s={s} color={css(tx, 1)} offsetX={12} offsetY={18} />
             </button>
           ) : (
-            <div aria-hidden style={{ position: "absolute", left: (470.5 - 12) * s, top: (31.3 - 18) * s, width: 24 * s, height: 36 * s, pointerEvents: "none" }}>
+            <div aria-hidden style={{ position: "absolute", left: (470.5 - 12) * s, top: (labelBase - 19.7) * s, width: 24 * s, height: 36 * s, pointerEvents: "none" }}>
               <Dots s={s} color={css(tx, 1)} offsetX={12} offsetY={18} />
             </div>
           )
