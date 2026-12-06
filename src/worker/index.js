@@ -1831,6 +1831,259 @@ app.get('/api/admin/overview', async (c) => {
   });
 });
 
+function buildIsoDateRange(startIso, endIso) {
+  const out = [];
+  const [sy, sm, sd] = startIso.split('-').map(Number);
+  const [ey, em, ed] = endIso.split('-').map(Number);
+  let cur = Date.UTC(sy, sm - 1, sd);
+  const stop = Date.UTC(ey, em - 1, ed);
+  while (cur <= stop && out.length < 35) {
+    out.push(new Date(cur).toISOString().slice(0, 10));
+    cur += 86400000;
+  }
+  return out;
+}
+
+app.get('/api/admin/attendance-details', async (c) => {
+  const sb = c.get('sb');
+  const fallbackToday = new Date().toISOString().slice(0, 10);
+  const todayParam = validDate(c.req.query('today')) ? c.req.query('today') : fallbackToday;
+  let start = validDate(c.req.query('start')) ? c.req.query('start') : todayParam;
+  let end = validDate(c.req.query('end')) ? c.req.query('end') : start;
+  if (start > end) [start, end] = [end, start];
+
+  const dates = buildIsoDateRange(start, end);
+  const effectiveEnd = dates[dates.length - 1] || end;
+
+  const [{ data: workers }, { data: records }, { data: holidayRows }, { data: extraMeta }, { data: timeMeta }, shiftConfig] = await Promise.all([
+    sb.from('workers').select('id, name, department').eq('active', true).order('name'),
+    sb.from('attendance').select('worker_id, date, status, leave_type, is_late, notes').gte('date', start).lte('date', effectiveEnd),
+    sb.from('holidays').select('date, name, type').gte('date', start).lte('date', effectiveEnd),
+    sb.from('meta').select('key, value').like('key', 'worker_extra:%'),
+    sb.from('meta').select('key, value').like('key', 'time:%'),
+    getShiftConfig(sb),
+  ]);
+
+  const extraMap = {};
+  for (const e of extraMeta || []) {
+    const wid = e.key.replace('worker_extra:', '');
+    try {
+      const parsed = JSON.parse(e.value);
+      if (parsed.designation && String(parsed.designation).trim().toLowerCase() === 'oner') {
+        parsed.designation = 'Owner';
+      }
+      extraMap[wid] = parsed;
+    } catch {}
+  }
+
+  const timeMap = {};
+  for (const t of timeMeta || []) {
+    const parts = t.key.split(':');
+    const wid = parts[1];
+    const date = parts[2];
+    if (!wid || !date || date < start || date > effectiveEnd) continue;
+    try {
+      timeMap[`${wid}:${date}`] = JSON.parse(t.value);
+    } catch {}
+  }
+
+  const holidayMap = {};
+  for (const h of holidayRows || []) {
+    if (h.date) holidayMap[h.date] = { name: h.name, type: h.type || 'public' };
+  }
+
+  const recordMap = {};
+  for (const r of records || []) {
+    if (!r.worker_id || !r.date) continue;
+    const isNoWork = r.leave_type === 'no_work' || r.status === 'no_work';
+    const normStatus = isNoWork
+      ? 'no_work'
+      : (r.status === 'present' ? (r.is_late ? 'late' : 'present') : 'absent');
+    const normLeave = isNoWork ? null : (r.status === 'absent' ? (r.leave_type || 'unspecified') : null);
+    recordMap[`${r.worker_id}:${r.date}`] = {
+      status: normStatus,
+      leaveType: normLeave,
+      isLate: Boolean(r.is_late && normStatus === 'late'),
+      notes: r.notes || '',
+    };
+  }
+
+  const defaultShiftHrs = shiftConfig?.work_hours || 8;
+  const dailyMap = {};
+  for (const d of dates) {
+    const [yy, mm, dd] = d.split('-').map(Number);
+    const dow = new Date(Date.UTC(yy, mm - 1, dd)).getUTCDay();
+    dailyMap[d] = {
+      date: d,
+      dow,
+      isSunday: dow === 0,
+      holiday: holidayMap[d] || null,
+      present: 0,
+      onTime: 0,
+      late: 0,
+      absent: 0,
+      noWork: 0,
+      unmarked: 0,
+    };
+  }
+
+  const workerRows = (workers || []).map((w) => {
+    const ex = extraMap[w.id] || {};
+    const workerType = ex.worker_type === 'contract' || w.department === 'Ext. Manpower' ? 'contract' : 'company';
+    let desig = ex.designation || null;
+    if (desig && String(desig).trim().toLowerCase() === 'oner') desig = 'Owner';
+
+    let present = 0;
+    let onTime = 0;
+    let late = 0;
+    let absent = 0;
+    let noWork = 0;
+    let unmarked = 0;
+    let totalDutyHours = 0;
+    let totalOvertimeHours = 0;
+    const leaves = { ml: 0, annual: 0, emergency: 0, work_related: 0, casual: 0, unpaid: 0, unspecified: 0 };
+    const siteCounts = {};
+    const recordsByDate = {};
+
+    for (const d of dates) {
+      const rec = recordMap[`${w.id}:${d}`];
+      const tv = timeMap[`${w.id}:${d}`];
+      const dm = dailyMap[d];
+
+      if (!rec) {
+        unmarked++;
+        dm.unmarked++;
+        continue;
+      }
+
+      const dHrs = tv?.duty_hours != null
+        ? Number(tv.duty_hours)
+        : ((rec.status === 'present' || rec.status === 'late') ? defaultShiftHrs : 0);
+      const oHrs = Number(tv?.overtime_hours || 0);
+      const site = tv?.site && typeof tv.site === 'string' ? tv.site.trim() : null;
+
+      if (site) siteCounts[site] = (siteCounts[site] || 0) + 1;
+
+      if (rec.status === 'present') {
+        present++;
+        onTime++;
+        dm.present++;
+        dm.onTime++;
+        totalDutyHours += dHrs;
+        totalOvertimeHours += oHrs;
+      } else if (rec.status === 'late') {
+        present++;
+        late++;
+        dm.present++;
+        dm.late++;
+        totalDutyHours += dHrs;
+        totalOvertimeHours += oHrs;
+      } else if (rec.status === 'no_work') {
+        noWork++;
+        dm.noWork++;
+      } else {
+        absent++;
+        dm.absent++;
+        const lk = rec.leaveType || 'unspecified';
+        if (lk in leaves) leaves[lk]++;
+        else leaves.unspecified++;
+      }
+
+      recordsByDate[d] = {
+        status: rec.status,
+        leaveType: rec.leaveType,
+        timeIn: tv?.time_in || null,
+        timeOut: tv?.time_out || null,
+        dutyHours: Math.round(dHrs * 100) / 100,
+        overtimeHours: Math.round(oHrs * 100) / 100,
+        site,
+        otType: tv?.ot_type || null,
+        notes: rec.notes || '',
+      };
+    }
+
+    let primarySite = null;
+    let maxSiteDays = 0;
+    for (const [sName, cnt] of Object.entries(siteCounts)) {
+      if (cnt > maxSiteDays) {
+        maxSiteDays = cnt;
+        primarySite = sName;
+      }
+    }
+
+    const totalMarked = present + absent;
+    return {
+      id: w.id,
+      name: w.name,
+      department: w.department,
+      worker_type: workerType,
+      designation: desig,
+      primarySite,
+      summary: {
+        present,
+        onTime,
+        late,
+        absent,
+        noWork,
+        unmarked,
+        totalMarked,
+        attendancePct: totalMarked > 0 ? Math.round((present / totalMarked) * 1000) / 10 : null,
+        totalDutyHours: Math.round(totalDutyHours * 10) / 10,
+        totalOvertimeHours: Math.round(totalOvertimeHours * 10) / 10,
+      },
+      leaves,
+      recordsByDate,
+    };
+  });
+
+  const totals = workerRows.reduce(
+    (acc, w) => {
+      acc.presentMarks += w.summary.present;
+      acc.onTimeMarks += w.summary.onTime;
+      acc.lateMarks += w.summary.late;
+      acc.absentMarks += w.summary.absent;
+      acc.noWorkMarks += w.summary.noWork;
+      acc.unmarkedSlots += w.summary.unmarked;
+      acc.dutyHours += w.summary.totalDutyHours;
+      acc.overtimeHours += w.summary.totalOvertimeHours;
+      acc.ml += w.leaves.ml;
+      acc.annual += w.leaves.annual;
+      acc.otherLeaves += w.leaves.emergency + w.leaves.work_related + w.leaves.casual + w.leaves.unpaid + w.leaves.unspecified;
+      return acc;
+    },
+    {
+      totalWorkers: workerRows.length,
+      presentMarks: 0,
+      onTimeMarks: 0,
+      lateMarks: 0,
+      absentMarks: 0,
+      noWorkMarks: 0,
+      unmarkedSlots: 0,
+      dutyHours: 0,
+      overtimeHours: 0,
+      ml: 0,
+      annual: 0,
+      otherLeaves: 0,
+    }
+  );
+  totals.dutyHours = Math.round(totals.dutyHours * 10) / 10;
+  totals.overtimeHours = Math.round(totals.overtimeHours * 10) / 10;
+  totals.overallPct = totals.presentMarks + totals.absentMarks > 0
+    ? Math.round((totals.presentMarks / (totals.presentMarks + totals.absentMarks)) * 1000) / 10
+    : null;
+
+  return c.json({
+    start,
+    end: effectiveEnd,
+    dates,
+    dailyTotals: dates.map((d) => dailyMap[d]),
+    holidays: holidayRows || [],
+    shiftConfig,
+    totals,
+    workers: workerRows,
+  });
+});
+
 app.get('/api/admin/worker/:id', async (c) => {
   const sb = c.get('sb');
   const id = c.req.param('id');

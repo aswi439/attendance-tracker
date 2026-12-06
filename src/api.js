@@ -27,6 +27,8 @@ export const api = {
   updateShiftConfig: (payload) => request('/api/shift-config', { method: 'PATCH', body: payload }),
   overview: (year, month, today) =>
     request(`/api/admin/overview?year=${year}${month ? `&month=${month}` : ''}${today ? `&today=${today}` : ''}`),
+  attendanceDetails: (start, end, today) =>
+    request(`/api/admin/attendance-details?start=${start}&end=${end}${today ? `&today=${today}` : ''}`),
   worker: (id, year) => request(`/api/admin/worker/${id}?year=${year}`),
   payslip: (id, year, month) => request(`/api/admin/worker/${id}/payslip?year=${year}&month=${month}`),
   holidays: (year) => request(`/api/holidays?year=${year}`),

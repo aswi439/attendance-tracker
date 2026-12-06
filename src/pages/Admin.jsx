@@ -1,4 +1,4 @@
-import React, { useEffect, useState, useCallback, useMemo, useRef } from 'react';
+import React, { useEffect, useState, useCallback, useMemo, useRef, lazy, Suspense } from 'react';
 import { Link } from 'react-router-dom';
 import { api, todayStr, formatExperience, calcAge, cleanDesignation } from '../api.js';
 import { useTheme, useIntro } from '../App.jsx';
@@ -8,6 +8,8 @@ import TeamLanyardRail from '@/components/ui/team-lanyard-rail';
 import { BrandLogoHeader } from '../components/BrandIntro.jsx';
 import GradualBlur from '@/components/ui/GradualBlur';
 import AdminExecutiveDashboard from '../components/AdminExecutiveDashboard.jsx';
+
+const AdminPresentAbsentPage = lazy(() => import('../components/AdminPresentAbsentPage.jsx'));
 
 async function loadPdfTools() {
   const [{ default: jsPDF }, { default: autoTable }] = await Promise.all([
@@ -40,7 +42,7 @@ const DEFAULT_16_WORKERS = [
   { id: 'W016', name: 'Michael Kumarimannan', department: 'Masonry', worker_type: 'company', designation: 'Brick Layer', doj: '2022-05-21', dob: '1990-11-23', presentDays: 26, totalDutyHours: 208, totalOvertimeHours: 20, totalWage: 1200, duty_rate_hr: 0 },
 ];
 
-const ADMIN_NAV_KEYS = ['dashboard', 'employees', 'payroll', 'manage', 'holidays', 'supervisors'];
+const ADMIN_NAV_KEYS = ['dashboard', 'presence', 'employees', 'payroll', 'manage', 'holidays', 'supervisors'];
 
 const ADMIN_NAV_ITEMS = [
   {
@@ -52,6 +54,16 @@ const ADMIN_NAV_ITEMS = [
         <rect x="14" y="3" width="7" height="7" rx="1.5" />
         <rect x="14" y="14" width="7" height="7" rx="1.5" />
         <rect x="3" y="14" width="7" height="7" rx="1.5" />
+      </svg>
+    ),
+  },
+  {
+    label: 'Present / Absent',
+    fx: 'drop',
+    icon: (
+      <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        <path d="M9 11l3 3L22 4" />
+        <path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11" />
       </svg>
     ),
   },
@@ -555,7 +567,7 @@ async function downloadWorkersReport(fmt, sortedRows, period, year, filterLabel)
   }
 }
 
-export default function Admin({ me, onSignOut }) {
+export default function Admin({ me, onSignOut, initialTab = 'dashboard' }) {
   const { dark, toggleTheme } = useTheme();
   const { replayIntro, introActive } = useIntro() || {};
   const now = new Date();
@@ -569,7 +581,11 @@ export default function Admin({ me, onSignOut }) {
   const [sortDir, setSortDir] = useState('asc');
   const [holidays, setHolidays] = useState([]);
   const [holErr, setHolErr] = useState('');
-  const [activeTab, setActiveTab] = useState('dashboard');
+  const [activeTab, setActiveTab] = useState(initialTab);
+
+  useEffect(() => {
+    setActiveTab(initialTab);
+  }, [initialTab]);
   const [empTypeFilter, setEmpTypeFilter] = useState('all');
   const [lanyardActive, setLanyardActive] = useState(0);
   const [lanyardFlipped, setLanyardFlipped] = useState(null);
@@ -999,6 +1015,12 @@ export default function Admin({ me, onSignOut }) {
       </div>
 
       </>}
+
+      {activeTab === 'presence' && (
+        <Suspense fallback={<div className="spin" />}>
+          <AdminPresentAbsentPage yearsList={years()} />
+        </Suspense>
+      )}
 
       {activeTab === 'employees' && (() => {
         const mp = month ? 1 : 12;
