@@ -7315,7 +7315,11 @@ html[data-theme="light"] .age-pill {
     overflow-x: auto !important;
     overflow-y: hidden !important;
     scrollbar-width: none !important;
-    justify-content: center !important;
+    -webkit-overflow-scrolling: touch !important;
+    justify-content: flex-start !important;
+  }
+  .ad-sticky-topbar .admin-liquid-nav {
+    margin: 0 auto !important;
   }
   .ad-sticky-topbar .admin-liquid-nav-container::-webkit-scrollbar {
     display: none !important;
@@ -15658,6 +15662,436 @@ html[data-theme="light"] .pa-cell-pill.status-no_work {
   }
   .pa-col-worker {
     min-width: 145px;
+  }
+}
+
+/* ============================================================================
+   COMPREHENSIVE MOBILE & TABLET RESPONSIVE LAYOUT SUITE
+   Covers Landing, Login, Admin (all 7 tabs), Executive Charts, Supervisor,
+   Worker Detail, Public Verify, Sticky Navbar, Tables & Modals cleanly.
+   ============================================================================ */
+
+html,
+body {
+  max-width: 100%;
+  overflow-x: clip;
+}
+
+.ad-table-container,
+.pa-matrix-scroll {
+  -webkit-overflow-scrolling: touch;
+}
+
+@media (max-width: 1120px) {
+  .ad-exec-kpis {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px;
+  }
+  .ad-kpi-card {
+    padding: 18px;
+  }
+}
+
+@media (max-width: 860px) {
+  .sv-page {
+    padding: 96px 16px 56px !important;
+  }
+  .ad-page {
+    padding: 152px 16px 60px !important;
+  }
+  .ad-sticky-topbar {
+    gap: 6px;
+    padding: 10px 14px !important;
+  }
+  .ad-sticky-topbar .admin-liquid-nav-container {
+    transform: none !important;
+  }
+  .sv-page .sv-welcome {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+}
+
+@media (max-width: 760px) {
+  .ad-exec-topbar {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 14px;
+  }
+  .ad-exec-controls {
+    width: 100%;
+    justify-content: flex-start;
+    gap: 8px;
+  }
+  .ad-range-seg {
+    max-width: 100%;
+  }
+  .ad-pill-select-wrap {
+    max-width: 100%;
+  }
+  .ad-kpi-val {
+    font-size: 27px;
+  }
+  .ad-hero-banner {
+    min-height: 240px;
+    padding: 20px 18px;
+  }
+  .ad-hero-engineer-img {
+    opacity: 0.28;
+    height: 90%;
+    max-width: 58%;
+  }
+  .ad-hero-stats-pill {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+    padding: 10px 12px;
+  }
+  .ad-hero-stat-divider {
+    display: none;
+  }
+  .ad-hero-stat-meta {
+    white-space: normal;
+  }
+  .ad-site-row.ad-site-row-v2 {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 8px 10px;
+    padding: 10px 12px;
+  }
+  .ad-site-row.ad-site-row-v2 .ad-site-bar-track.v2 {
+    grid-column: 1 / -1;
+    order: 3;
+  }
+  .ad-site-count.v2 {
+    min-width: 0;
+  }
+  .ad-expense-row {
+    padding: 10px 12px;
+    font-size: 13px;
+  }
+  .ad-donut-wrap {
+    width: 136px;
+    height: 136px;
+  }
+  .pa-page-root {
+    gap: 18px;
+  }
+  .pa-period-stepper {
+    flex-wrap: wrap;
+    max-width: 100%;
+  }
+  .pa-date-capsule {
+    max-width: 100%;
+    flex-wrap: nowrap;
+  }
+}
+
+@media (max-width: 640px) {
+  .ad-page {
+    padding: 142px 12px 52px !important;
+  }
+  .sv-page {
+    padding: 88px 12px 52px !important;
+  }
+  .track-page {
+    padding: 84px 12px 56px !important;
+  }
+  .ad-sticky-topbar {
+    padding: 8px 12px !important;
+  }
+  .ad-sticky-topbar .bi-docked-logo-img {
+    width: 34px;
+    height: 24px;
+  }
+  .ad-sticky-topbar .bi-docked-name {
+    font-size: 14px;
+  }
+  .ad-sticky-topbar .bi-docked-sub {
+    font-size: 9px;
+  }
+  .ad-white-card {
+    padding: 18px 15px;
+    border-radius: 18px;
+  }
+  .ad-wcard-head {
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-bottom: 14px;
+  }
+  .ad-wcard-title {
+    font-size: 17px;
+  }
+  .ad-wcard-sub {
+    font-size: 12.5px;
+  }
+  .ad-bars-flex {
+    gap: 2px;
+  }
+  .ad-bar-col {
+    min-width: 2px;
+  }
+  .ad-bar-yaxis {
+    min-width: 28px;
+    font-size: 10px;
+  }
+  .ad-bar-xlabel {
+    font-size: 9px;
+  }
+  .ad-bar-empty-pill {
+    font-size: 11px;
+    padding: 5px 10px;
+    max-width: 90%;
+    white-space: normal;
+    text-align: center;
+  }
+  .ad-att-market-shell {
+    min-height: 310px;
+  }
+  .ad-card-head {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .ad-card-head .ad-header-actions,
+  .ad-table-toolbar,
+  .ad-toolbar-actions {
+    margin-left: 0 !important;
+    width: 100%;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+  }
+  .ad-date-selects {
+    display: flex;
+    gap: 8px;
+    width: 100%;
+  }
+  .ad-date-selects .ad-select,
+  .ad-toolbar-actions .ad-select {
+    flex: 1 1 0;
+    min-width: 0;
+    width: 100%;
+  }
+  .ad-export-btns {
+    width: 100%;
+    flex-wrap: wrap;
+  }
+  .ad-export-btns .ad-btn {
+    flex: 1 1 auto;
+    justify-content: center;
+    text-align: center;
+  }
+  .ad-chips {
+    display: flex;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    gap: 8px;
+    padding-bottom: 4px;
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+  }
+  .ad-chips::-webkit-scrollbar,
+  .pa-status-pills::-webkit-scrollbar,
+  .sv-chips::-webkit-scrollbar {
+    display: none;
+  }
+  .ad-chip {
+    flex: 0 0 auto;
+    white-space: nowrap;
+  }
+  .pa-status-pills {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    width: 100%;
+    padding-bottom: 4px;
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+  }
+  .pa-status-filter {
+    flex: 0 0 auto;
+    white-space: nowrap;
+  }
+  .pa-legend-row {
+    gap: 8px 12px;
+    font-size: 11px;
+  }
+  .pa-legend-hint {
+    margin-left: 0;
+    width: 100%;
+  }
+  .pa-inspector-bar {
+    flex-direction: column;
+    align-items: flex-start;
+    padding: 10px 12px;
+    gap: 10px;
+  }
+  .pa-col-idx {
+    display: none;
+  }
+  .pa-col-worker {
+    left: 0;
+    min-width: 124px;
+    max-width: 142px;
+  }
+  .pa-col-sum {
+    right: 64px;
+    width: 30px;
+    min-width: 30px;
+  }
+  .pa-col-sum2 {
+    right: 34px;
+    width: 30px;
+    min-width: 30px;
+  }
+  .pa-col-pct {
+    right: 0;
+    width: 34px;
+    min-width: 34px;
+  }
+  .tbl .rowlink {
+    margin-left: 0 !important;
+    margin-right: 0 !important;
+  }
+  .ad-leaves-donut-wrap.v2 {
+    width: 124px;
+    height: 124px;
+  }
+  .ad-leave-row-v2 {
+    gap: 8px;
+    padding: 8px 9px;
+  }
+  .ad-leave-pct-meta {
+    font-size: 11px;
+  }
+  .sv-page .sv-stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 10px !important;
+  }
+  .sv-page .sv-roster-head {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .sv-page .sv-roster-actions {
+    width: 100%;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .sv-page .sv-roster-actions .sv-btn {
+    flex: 1 1 auto;
+    justify-content: center;
+  }
+  .sv-page .sv-search-wrap {
+    max-width: 100%;
+    width: 100%;
+  }
+  .sv-page .sv-chips {
+    display: flex;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    padding-bottom: 4px;
+    scrollbar-width: none;
+  }
+  .sv-page .sv-chip {
+    flex: 0 0 auto;
+    white-space: nowrap;
+  }
+  .sv-salary-grid,
+  .sv-tmodal-time-grid {
+    grid-template-columns: 1fr !important;
+  }
+  .overlay {
+    padding: 12px !important;
+    align-items: flex-end !important;
+  }
+  .overlay .modal {
+    width: 100% !important;
+    max-width: 100% !important;
+    max-height: 90dvh;
+    overflow-y: auto;
+    border-radius: 20px 20px 14px 14px;
+    padding: 20px 16px;
+  }
+  .track-avg-banner {
+    flex-wrap: wrap;
+    padding: 12px 14px;
+    gap: 10px;
+  }
+  .track-info-grid {
+    grid-template-columns: 1fr;
+    padding: 12px;
+  }
+}
+
+@media (max-width: 640px), (max-height: 700px) {
+  .landing-premium {
+    min-height: 100dvh;
+    height: auto;
+    overflow-y: auto;
+    padding: 78px 16px 32px;
+  }
+  .landing-top-bar {
+    left: 12px !important;
+    right: 12px !important;
+    top: 12px !important;
+  }
+  .landing-login-wrap {
+    width: 100%;
+    max-width: 420px;
+    margin: auto;
+  }
+  .landing-glass-card {
+    padding: 24px 18px 20px;
+    border-radius: 22px;
+  }
+  .hero-cta {
+    flex-direction: column;
+    width: 100%;
+    max-width: 320px;
+    margin-left: auto;
+    margin-right: auto;
+  }
+  .hero-cta .cta-btn {
+    width: 100%;
+    justify-content: center;
+  }
+}
+
+@media (max-width: 440px) {
+  .ad-exec-kpis {
+    grid-template-columns: 1fr;
+    gap: 12px;
+  }
+  .ad-hero-stats-pill {
+    grid-template-columns: 1fr;
+    gap: 8px;
+  }
+  .ad-range-seg {
+    width: 100%;
+  }
+  .ad-range-btn {
+    flex: 1;
+    padding: 7px 8px;
+    font-size: 12.5px;
+    text-align: center;
+  }
+  .pa-date-capsule {
+    width: 100%;
+    justify-content: space-between;
+  }
+  .pa-capsule-date {
+    font-size: 12.5px;
+    padding: 4px;
+    min-width: 0;
+  }
+  .pa-capsule-select {
+    font-size: 12.5px;
+    padding: 4px 2px;
+  }
+  .ad-sticky-topbar .top-signout-btn span {
+    display: none;
+  }
+  .ad-sticky-topbar .top-signout-btn {
+    padding: 7px 10px !important;
   }
 }
 
