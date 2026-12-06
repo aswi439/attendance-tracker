@@ -405,18 +405,19 @@ export default function AdminPresentAbsentPage({ yearsList }) {
 
   return (
     <div className="ad-exec-root pa-page-root">
-      {/* Page Header & Period Controls */}
-      <div className="ad-exec-head">
-        <div>
-          <span className="ad-exec-eyebrow">DAILY · WEEKLY · MONTHLY ATTENDANCE LEDGER</span>
-          <h1 className="ad-exec-title">Present &amp; Absent Details</h1>
-          <div className="ad-exec-sub">
-            {activeRange.title} · Individual presence, clock-in timings, leave types &amp; attendance ratios
-          </div>
+      {/* Page Header & Period Controls (Exact match to Dashboard .ad-exec-topbar) */}
+      <div className="ad-exec-topbar">
+        <div className="ad-welcome">
+          <h1 className="ad-greeting">
+            Present &amp; <span className="ad-user-highlight">Absent Details</span>
+          </h1>
+          <p className="ad-period">
+            {activeRange.title} &nbsp;·&nbsp; Individual presence, clock-in timings &amp; leave breakdown
+          </p>
         </div>
 
         <div className="ad-exec-controls">
-          <div className="ad-pill-group" role="tablist" aria-label="Attendance time range">
+          <div className="ad-range-seg" role="tablist" aria-label="Attendance time range">
             {[
               ['today', 'Today'],
               ['week', 'Week'],
@@ -427,7 +428,7 @@ export default function AdminPresentAbsentPage({ yearsList }) {
                 type="button"
                 role="tab"
                 aria-selected={mode === key}
-                className={`ad-pill-tab${mode === key ? ' active' : ''}`}
+                className={`ad-range-btn${mode === key ? ' active' : ''}`}
                 onClick={() => {
                   setMode(key);
                   setStatusFilter('all');
@@ -440,15 +441,17 @@ export default function AdminPresentAbsentPage({ yearsList }) {
 
           {mode === 'today' && (
             <div className="pa-period-stepper">
-              <button type="button" className="pa-step-btn" onClick={() => shiftPeriod(-1)} title="Previous day" aria-label="Previous day">‹</button>
-              <input
-                type="date"
-                className="ad-pill-select pa-date-input"
-                value={selectedDay}
-                onChange={(e) => e.target.value && setSelectedDay(e.target.value)}
-                aria-label="Select date"
-              />
-              <button type="button" className="pa-step-btn" onClick={() => shiftPeriod(1)} title="Next day" aria-label="Next day">›</button>
+              <div className="pa-date-capsule">
+                <button type="button" className="pa-capsule-step" onClick={() => shiftPeriod(-1)} title="Previous day" aria-label="Previous day">‹</button>
+                <input
+                  type="date"
+                  className="pa-capsule-date"
+                  value={selectedDay}
+                  onChange={(e) => e.target.value && setSelectedDay(e.target.value)}
+                  aria-label="Select date"
+                />
+                <button type="button" className="pa-capsule-step" onClick={() => shiftPeriod(1)} title="Next day" aria-label="Next day">›</button>
+              </div>
               {selectedDay !== today && (
                 <button type="button" className="pa-today-reset" onClick={resetToCurrent}>Today</button>
               )}
@@ -457,11 +460,13 @@ export default function AdminPresentAbsentPage({ yearsList }) {
 
           {mode === 'week' && (
             <div className="pa-period-stepper">
-              <button type="button" className="pa-step-btn" onClick={() => shiftPeriod(-1)} title="Previous week" aria-label="Previous week">‹</button>
-              <span className="ad-pill-select pa-week-pill">
-                {formatShortDate(activeRange.start)} – {formatShortDate(activeRange.end)}
-              </span>
-              <button type="button" className="pa-step-btn" onClick={() => shiftPeriod(1)} title="Next week" aria-label="Next week">›</button>
+              <div className="pa-date-capsule">
+                <button type="button" className="pa-capsule-step" onClick={() => shiftPeriod(-1)} title="Previous week" aria-label="Previous week">‹</button>
+                <span className="pa-capsule-label">
+                  {formatShortDate(activeRange.start)} – {formatShortDate(activeRange.end)}
+                </span>
+                <button type="button" className="pa-capsule-step" onClick={() => shiftPeriod(1)} title="Next week" aria-label="Next week">›</button>
+              </div>
               {getWeekRange(weekAnchor).start !== getWeekRange(today).start && (
                 <button type="button" className="pa-today-reset" onClick={resetToCurrent}>This Week</button>
               )}
@@ -470,10 +475,10 @@ export default function AdminPresentAbsentPage({ yearsList }) {
 
           {mode === 'month' && (
             <div className="pa-period-stepper">
-              <button type="button" className="pa-step-btn" onClick={() => shiftPeriod(-1)} title="Previous month" aria-label="Previous month">‹</button>
-              <div className="ad-pill-select-wrap">
+              <div className="pa-date-capsule">
+                <button type="button" className="pa-capsule-step" onClick={() => shiftPeriod(-1)} title="Previous month" aria-label="Previous month">‹</button>
                 <select
-                  className="ad-pill-select"
+                  className="pa-capsule-select"
                   value={monthNum}
                   onChange={(e) => setMonthNum(e.target.value)}
                   aria-label="Select month"
@@ -483,18 +488,17 @@ export default function AdminPresentAbsentPage({ yearsList }) {
                     return <option key={m} value={m}>{MONTH_NAMES[i + 1]}</option>;
                   })}
                 </select>
-              </div>
-              <div className="ad-pill-select-wrap">
+                <span className="pa-capsule-divider" aria-hidden="true" />
                 <select
-                  className="ad-pill-select"
+                  className="pa-capsule-select"
                   value={monthYear}
                   onChange={(e) => setMonthYear(e.target.value)}
                   aria-label="Select year"
                 >
                   {yearChoices.map((y) => <option key={y} value={y}>{y}</option>)}
                 </select>
+                <button type="button" className="pa-capsule-step" onClick={() => shiftPeriod(1)} title="Next month" aria-label="Next month">›</button>
               </div>
-              <button type="button" className="pa-step-btn" onClick={() => shiftPeriod(1)} title="Next month" aria-label="Next month">›</button>
             </div>
           )}
         </div>
