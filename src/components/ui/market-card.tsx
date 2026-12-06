@@ -1060,12 +1060,18 @@ export function MarketCard({
       vel: 0,
       rt: live.current.reduced ? T_END : 0,
       last: -1,
+      lastDraw: 0,
       start: performance.now(),
       raf: 0,
       visible: true,
       frame: 0,
       cw: 0,
       lastShown: shownRef.current,
+      layoutKey: "",
+      chipW: 0,
+      chipH: 0,
+      tailH: 6,
+      figAvoid: null as { l: number; t: number; r: number; b: number } | null,
     };
 
     const frame = () => {
@@ -1074,7 +1080,6 @@ export function MarketCard({
       const now = performance.now();
       const dt = st.last < 0 ? 0 : clamp((now - st.last) / 1000, 0, 0.05);
       st.last = now;
-      st.frame++;
       const reduced = L.reduced;
       const time = (now - st.start) / 1000;
 
@@ -1099,6 +1104,14 @@ export function MarketCard({
         setShown(di);
       }
 
+      const settledIdle = rt >= T_END && st.vel === 0 && L.hover == null && Math.abs(st.idx - target) < 1e-4;
+      if (settledIdle && st.lastDraw > 0 && now - st.lastDraw < 85) {
+        if (st.visible && !document.hidden) st.raf = requestAnimationFrame(frame);
+        return;
+      }
+      st.lastDraw = now;
+      st.frame++;
+
       const { w: W, h: H } = L.size;
       const f2 = clamp(fill, 0.3, 1);
       const cw = L.fullBleed
@@ -1108,10 +1121,10 @@ export function MarketCard({
       const cardHNow = L.fullBleed && cw > 0 ? CW * (ch / cw) : CH;
       if (cw < 10 || ch < 10) return;
       const s = cw / CW;
-      const dpr = Math.min(3, Math.max(1, window.devicePixelRatio || 1));
+      const dpr = Math.min(2, Math.max(1, window.devicePixelRatio || 1));
       const pw = Math.round(cw * dpr), ph = Math.round(ch * dpr);
       if (mainCv.width !== pw || mainCv.height !== ph) { mainCv.width = pw; mainCv.height = ph; }
-      const fw = clamp(Math.round(cw / 2), 100, 340), fh = Math.max(8, Math.round((fw * cardHNow) / CW));
+      const fw = clamp(Math.round(cw / 2), 100, 320), fh = Math.max(8, Math.round((fw * cardHNow) / CW));
       if (fieldCv.width !== fw || fieldCv.height !== fh) { fieldCv.width = fw; fieldCv.height = fh; }
       field.resize(fw, fh);
       field.palette(L.accentRgb, L.cardRgb);
@@ -1260,11 +1273,24 @@ export function MarketCard({
       }
 
       {
-        const chipW = chipEl.offsetWidth, chipH = chipEl.offsetHeight;
+        const nextKey = `${Math.round(cw)}:${Math.round(ch)}:${L.deltaText}:${L.figure}`;
+        if (st.layoutKey !== nextKey) {
+          st.layoutKey = nextKey;
+          st.chipW = chipEl.offsetWidth;
+          st.chipH = chipEl.offsetHeight;
+          const cardBox = mainCv.getBoundingClientRect();
+          const figBox = figEl.getBoundingClientRect();
+          st.figAvoid = figBox.width > 0
+            ? { l: figBox.left - cardBox.left - 4, t: figBox.top - cardBox.top, r: figBox.right - cardBox.left + 6, b: figBox.bottom - cardBox.top }
+            : null;
+          const tailMeasure = chipEl.querySelector("svg");
+          if (tailMeasure) {
+            st.tailH = tailMeasure.clientHeight || tailMeasure.getBoundingClientRect().height || 6;
+          }
+        }
+        const chipW = st.chipW, chipH = st.chipH;
         const avoid: { l: number; t: number; r: number; b: number }[] = [];
-        const cardBox = mainCv.getBoundingClientRect();
-        const figBox = figEl.getBoundingClientRect();
-        if (figBox.width > 0) avoid.push({ l: figBox.left - cardBox.left - 4, t: figBox.top - cardBox.top, r: figBox.right - cardBox.left + 6, b: figBox.bottom - cardBox.top });
+        if (st.figAvoid) avoid.push(st.figAvoid);
         if (L.menu) avoid.push({ l: (470.5 - 10) * s, t: 12 * s, r: (470.5 + 10) * s, b: (L.fullBleed ? 70 : 50) * s });
         const hits = (x: number, y: number) => avoid.some((a) => x < a.r && x + chipW > a.l && y < a.b && y + chipH > a.t);
         const cxFor = (dx: number) => clamp(mxu * s - chipW / 2 + dx, 6, cw - chipW - 6);
@@ -1289,7 +1315,7 @@ export function MarketCard({
         chipEl.style.opacity = String(clamp01(chipIn * 1.8));
         const tailEl = chipEl.querySelector("svg");
         if (tailEl) {
-          const th = tailEl.getBoundingClientRect().height / Math.max(0.001, 0.6 + 0.4 * pop);
+          const th = st.tailH;
           tailEl.style.bottom = below ? "auto" : `${(-th + 1.5).toFixed(2)}px`;
           tailEl.style.top = below ? `${(-th + 1.5).toFixed(2)}px` : "auto";
           tailEl.style.transform = below ? "translateX(-50%) rotate(180deg)" : "translateX(-50%)";

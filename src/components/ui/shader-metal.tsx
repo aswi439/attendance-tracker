@@ -333,7 +333,7 @@ function compile(gl: WebGLRenderingContext, type: number, source: string) {
 }
 
 /** Most pixels we'll shade per frame; past this the canvas renders softer. */
-const MAX_PIXELS = 2_400_000
+const MAX_PIXELS = 750_000
 /** Where the key light rests when the pointer is away: up and to the left. */
 const REST_LIGHT = { x: -0.45, y: 0.55 }
 
@@ -464,7 +464,7 @@ export function createShaderMetal(
     if (w <= 0 || h <= 0) return false
     const ratio = Math.min(
       window.devicePixelRatio || 1,
-      2,
+      1.35,
       Math.sqrt(MAX_PIXELS / (w * h))
     )
     const width = Math.max(1, Math.floor(w * ratio))
@@ -495,7 +495,10 @@ export function createShaderMetal(
   let destroyed = false
   let lost = false
   let last = 0
+  let lastDraw = 0
   let clock = 0
+  let cachedRect: DOMRect | null = null
+  let rectDirty = true
 
   const visible = () => onScreen && document.visibilityState !== "hidden"
 
@@ -536,25 +539,29 @@ export function createShaderMetal(
 
     syncMetal()
     const speed = numberOr(options.speed, DEFAULT_SPEED, 0, 4)
-    gl.uniform2f(uResolution, canvas.width, canvas.height)
-    gl.uniform1f(uTime, clock * speed * 3 + 11)
-    gl.uniform1f(
-      uCount,
-      Math.round(numberOr(options.ribbons, DEFAULT_RIBBONS, 1, 5))
-    )
-    gl.uniform1f(
-      uIridescence,
-      numberOr(options.iridescence, DEFAULT_IRIDESCENCE, 0, 1)
-    )
-    gl.uniform1f(uPull, options.interactive === false ? 0 : pull)
-    gl.uniform1f(uDark, darkMix)
-    gl.uniform1f(uPureLight, options.pureLight ? 1 : 0)
-    gl.uniform1f(uTilt, typeof options.tilt === "number" && Number.isFinite(options.tilt) ? options.tilt : -0.32)
-    gl.uniform2f(uMouse, mouse.x, mouse.y)
-    gl.uniform2f(uLight, light.x, light.y)
-    gl.clearColor(0, 0, 0, 0)
-    gl.clear(gl.COLOR_BUFFER_BIT)
-    gl.drawArrays(gl.TRIANGLES, 0, 6)
+    const activeInteractive = pull > 0.01 || pullTarget > 0.01 || settling()
+    if (activeInteractive || now - lastDraw >= 32 || lastDraw === 0) {
+      lastDraw = now
+      gl.uniform2f(uResolution, canvas.width, canvas.height)
+      gl.uniform1f(uTime, clock * speed * 3 + 11)
+      gl.uniform1f(
+        uCount,
+        Math.round(numberOr(options.ribbons, DEFAULT_RIBBONS, 1, 5))
+      )
+      gl.uniform1f(
+        uIridescence,
+        numberOr(options.iridescence, DEFAULT_IRIDESCENCE, 0, 1)
+      )
+      gl.uniform1f(uPull, options.interactive === false ? 0 : pull)
+      gl.uniform1f(uDark, darkMix)
+      gl.uniform1f(uPureLight, options.pureLight ? 1 : 0)
+      gl.uniform1f(uTilt, typeof options.tilt === "number" && Number.isFinite(options.tilt) ? options.tilt : -0.32)
+      gl.uniform2f(uMouse, mouse.x, mouse.y)
+      gl.uniform2f(uLight, light.x, light.y)
+      gl.clearColor(0, 0, 0, 0)
+      gl.clear(gl.COLOR_BUFFER_BIT)
+      gl.drawArrays(gl.TRIANGLES, 0, 6)
+    }
 
     if (flowing || settling()) raf = requestAnimationFrame(tick)
   }
@@ -568,18 +575,25 @@ export function createShaderMetal(
     cancelAnimationFrame(raf)
     raf = 0
     last = performance.now()
+    lastDraw = 0
     tick(last)
   }
 
   const ro = new ResizeObserver(() => {
+    rectDirty = true
     if (resize()) redraw()
   })
   if (canvas.parentElement) ro.observe(canvas.parentElement)
   const io = new IntersectionObserver(([entry]) => {
     onScreen = entry?.isIntersecting ?? true
+    rectDirty = true
     wake()
   })
   io.observe(canvas)
+  const onScroll = () => {
+    rectDirty = true
+  }
+  window.addEventListener("scroll", onScroll, { passive: true })
   const onVisibility = () => wake()
   document.addEventListener("visibilitychange", onVisibility)
   const onReduce = () => wake()
@@ -601,8 +615,12 @@ export function createShaderMetal(
   mqDark.addEventListener("change", syncTheme)
 
   const onMove = (e: PointerEvent) => {
-    if (options.interactive === false) return
-    const rect = canvas.getBoundingClientRect()
+    if (options.interactive === false || !visible()) return
+    if (rectDirty || !cachedRect) {
+      cachedRect = canvas.getBoundingClientRect()
+      rectDirty = false
+    }
+    const rect = cachedRect
     if (rect.width <= 0 || rect.height <= 0) return
     const x = (e.clientX - rect.left) / rect.width
     const y = 1 - (e.clientY - rect.top) / rect.height
@@ -659,6 +677,7 @@ export function createShaderMetal(
       ro.disconnect()
       io.disconnect()
       mo.disconnect()
+      window.removeEventListener("scroll", onScroll)
       document.removeEventListener("visibilitychange", onVisibility)
       mqReduce.removeEventListener("change", onReduce)
       mqDark.removeEventListener("change", syncTheme)

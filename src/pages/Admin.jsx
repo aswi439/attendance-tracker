@@ -8,9 +8,18 @@ import TeamLanyardRail from '@/components/ui/team-lanyard-rail';
 import { BrandLogoHeader } from '../components/BrandIntro.jsx';
 import GradualBlur from '@/components/ui/GradualBlur';
 import AdminExecutiveDashboard from '../components/AdminExecutiveDashboard.jsx';
-import jsPDF from 'jspdf';
-import autoTable from 'jspdf-autotable';
-import * as XLSX from 'xlsx';
+
+async function loadPdfTools() {
+  const [{ default: jsPDF }, { default: autoTable }] = await Promise.all([
+    import('jspdf'),
+    import('jspdf-autotable'),
+  ]);
+  return { jsPDF, autoTable };
+}
+
+async function loadXlsx() {
+  return import('xlsx');
+}
 
 const DEFAULT_16_WORKERS = [
   { id: 'W001', name: 'Shahed Ahmed Siraj', department: 'Ext. Manpower', worker_type: 'contract', designation: 'External Contractor', doj: null, dob: '1992-04-10', presentDays: 24, totalDutyHours: 192, totalOvertimeHours: 28, totalWage: 1870, duty_rate_hr: 8.5 },
@@ -140,7 +149,7 @@ function buildExpenseRows(eRows, mp) {
 }
 const EXP_COLS = ['#', 'Worker', 'Type', 'Site (most freq.)', 'Designation', 'Present', 'Duty Hrs', 'OT Hrs', 'Duty Pay/Hr', 'OT Pay/Hr', 'Duty Pay', 'OT Pay', 'Total Wages', 'Room/Office/Visa', 'Transport', 'Other Expense', 'Addl. Allowance', 'Total Cost'];
 
-function downloadExpense(fmt, eRows, mp, period, year, filterLabel) {
+async function downloadExpense(fmt, eRows, mp, period, year, filterLabel) {
   const rows = buildExpenseRows(eRows, mp);
   const tag = filterLabel === 'all' ? 'All' : filterLabel === 'company' ? 'Company' : 'ExtWorkers';
   const fname = `Expense_${tag}_${period}_${year}`;
@@ -153,6 +162,7 @@ function downloadExpense(fmt, eRows, mp, period, year, filterLabel) {
   });
 
   if (fmt === 'pdf') {
+    const { jsPDF, autoTable } = await loadPdfTools();
     const doc = new jsPDF({ orientation: 'landscape' });
     doc.setFontSize(14);
     doc.text(`Employee Expense — ${tag} — ${period} ${year}`, 14, 16);
@@ -175,6 +185,7 @@ function downloadExpense(fmt, eRows, mp, period, year, filterLabel) {
     a.click();
     URL.revokeObjectURL(a.href);
   } else {
+    const XLSX = await loadXlsx();
     const ws = XLSX.utils.aoa_to_sheet([EXP_COLS, ...rows, totals]);
     const wb = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(wb, ws, 'Expenses');
@@ -184,7 +195,7 @@ function downloadExpense(fmt, eRows, mp, period, year, filterLabel) {
 
 const PAYROLL_EXPORT_COLS = ['#', 'Employee', 'ID', 'Department', 'Type', 'Designation', 'Duty Hrs', 'OT Hrs', 'Base Pay (AED)', 'OT Pay (AED)', 'Allowances (AED)', 'Net Pay (AED)'];
 
-function downloadPayrollReport(fmt, payrollWorkers, period, year, filterLabel) {
+async function downloadPayrollReport(fmt, payrollWorkers, period, year, filterLabel) {
   const tag = filterLabel === 'all' ? 'All' : filterLabel === 'company' ? 'Company' : 'ExtWorkers';
   const fname = `Payroll_${tag}_${period}_${year}`;
   const rows = payrollWorkers.map((w, idx) => {
@@ -228,6 +239,7 @@ function downloadPayrollReport(fmt, payrollWorkers, period, year, filterLabel) {
   ];
 
   if (fmt === 'pdf') {
+    const { jsPDF, autoTable } = await loadPdfTools();
     const doc = new jsPDF({ orientation: 'landscape' });
     doc.setFontSize(14);
     doc.text(`Payroll Summary Report — ${tag} — ${period} ${year}`, 14, 16);
@@ -250,6 +262,7 @@ function downloadPayrollReport(fmt, payrollWorkers, period, year, filterLabel) {
     a.click();
     URL.revokeObjectURL(a.href);
   } else {
+    const XLSX = await loadXlsx();
     const ws = XLSX.utils.aoa_to_sheet([PAYROLL_EXPORT_COLS, ...rows, totals]);
     const wb = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(wb, ws, 'Payroll Summary');
@@ -440,7 +453,7 @@ function generatePayslipPage(doc, w, monthLabel, year, mp, isFirst, tplImg) {
 }
 
 async function downloadAllPayslips(workers, monthNum, year, mp) {
-  const tplImg = await loadPayslipTemplate();
+  const [{ jsPDF }, tplImg] = await Promise.all([loadPdfTools(), loadPayslipTemplate()]);
   const doc = new jsPDF();
   workers.forEach((w, i) => generatePayslipPage(doc, w, monthNum, year, mp, i === 0, tplImg));
   const MONTHS = ['','January','February','March','April','May','June','July','August','September','October','November','December'];
@@ -449,7 +462,7 @@ async function downloadAllPayslips(workers, monthNum, year, mp) {
 }
 
 async function downloadSinglePayslip(w, monthNum, year, mp) {
-  const tplImg = await loadPayslipTemplate();
+  const [{ jsPDF }, tplImg] = await Promise.all([loadPdfTools(), loadPayslipTemplate()]);
   const doc = new jsPDF();
   generatePayslipPage(doc, w, monthNum, year, mp, true, tplImg);
   const MONTHS = ['','January','February','March','April','May','June','July','August','September','October','November','December'];
@@ -459,7 +472,7 @@ async function downloadSinglePayslip(w, monthNum, year, mp) {
 
 const WORKER_REPORT_COLS = ['#', 'Worker', 'ID', 'Department', 'Type', 'Site (most freq.)', 'Service', 'Present', 'Late', 'Absent', 'No Work', 'ML', 'Annual', 'Emer.', 'Work', 'Casual', 'Unpaid', 'Unspec.', 'Avg %'];
 
-function downloadWorkersReport(fmt, sortedRows, period, year, filterLabel) {
+async function downloadWorkersReport(fmt, sortedRows, period, year, filterLabel) {
   const tag = filterLabel === 'All' ? 'All' : filterLabel === 'Workers' ? 'Workers' : 'ExtWorkers';
   const fname = `Workers_Attendance_${tag}_${period}_${year}`;
   const rows = (sortedRows || []).map((r, idx) => [
@@ -507,6 +520,7 @@ function downloadWorkersReport(fmt, sortedRows, period, year, filterLabel) {
   ];
 
   if (fmt === 'pdf') {
+    const { jsPDF, autoTable } = await loadPdfTools();
     const doc = new jsPDF({ orientation: 'landscape' });
     doc.setFontSize(14);
     doc.text(`Workers Attendance Report — ${tag} — ${period} ${year}`, 14, 16);
@@ -533,6 +547,7 @@ function downloadWorkersReport(fmt, sortedRows, period, year, filterLabel) {
     a.click();
     URL.revokeObjectURL(a.href);
   } else {
+    const XLSX = await loadXlsx();
     const ws = XLSX.utils.aoa_to_sheet([WORKER_REPORT_COLS, ...rows, totals]);
     const wb = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(wb, ws, 'Workers Attendance');
@@ -774,8 +789,8 @@ export default function Admin({ me, onSignOut }) {
         target="page"
         position="top"
         height="165px"
-        strength={2.2}
-        divCount={3}
+        strength={1.8}
+        divCount={2}
         curve="bezier"
         tint={dark
           ? 'linear-gradient(180deg, rgba(6, 16, 40, 0.82) 0%, rgba(8, 24, 60, 0.70) 45%, rgba(0, 85, 220, 0.22) 75%, transparent 100%)'

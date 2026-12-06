@@ -182,11 +182,11 @@ export function GlassFold({
       resolution: uniform("u_resolution"),
     }
 
-    // Render smooth gradient backdrop at 0.75x pixel density (no forced layout reads in rAF)
+    // Render soft ambient glass backdrop at 0.5x density (no forced layout reads in rAF)
     const applySize = (w: number, h: number) => {
-      const renderScale = 0.75
-      const width = Math.max(1, Math.min(1440, Math.round(w * renderScale)))
-      const height = Math.max(1, Math.min(900, Math.round(h * renderScale)))
+      const renderScale = 0.5
+      const width = Math.max(1, Math.min(960, Math.round(w * renderScale)))
+      const height = Math.max(1, Math.min(600, Math.round(h * renderScale)))
       if (canvas.width !== width || canvas.height !== height) {
         canvas.width = width
         canvas.height = height
@@ -221,13 +221,13 @@ export function GlassFold({
     // Draw initial frame once so background is ready under any reveal curtain
     draw(performance.now())
 
-    // Cap slow ambient fold shader to ~30fps so scroll & blur compositing remain 120fps smooth
+    // Cap soft ambient fold shader to ~22fps so scroll & dashboard WebGL shaders stay silky smooth
     const loop = (now: number) => {
       if (still || tabHidden) {
         frame = 0
         return
       }
-      if (!props.current.paused && now - lastDraw >= 32) {
+      if (!props.current.paused && now - lastDraw >= 45) {
         lastDraw = now
         draw(now)
       }

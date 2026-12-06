@@ -443,8 +443,8 @@ export default function Supervisor({ me, onSignOut }) {
         target="page"
         position="top"
         height="165px"
-        strength={2.2}
-        divCount={3}
+        strength={1.8}
+        divCount={2}
         curve="bezier"
         backgroundWash={dark
           ? 'linear-gradient(180deg, rgba(6, 12, 28, 0.58) 0%, rgba(14, 28, 64, 0.38) 45%, rgba(2, 6, 23, 0.12) 85%, transparent 100%)'

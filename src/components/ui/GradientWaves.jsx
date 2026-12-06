@@ -12,7 +12,7 @@ const SWELL_GAIN = 2.8;
 const SWELL_WIDTH = 8;
 const INTRO_SECONDS = 2.6;
 const CAMERA_HEIGHT = 30;
-const QUALITY = { low: 56, medium: 84, high: 120 };
+const QUALITY = { low: 28, medium: 40, high: 56 };
 
 const VERTEX = `#version 300 es
 in vec2 aPosition;
@@ -267,7 +267,7 @@ export default function GradientWaves({
   mouseStrength = 0.6,
   swellOnClick = true,
   paused = false,
-  dpr = 2,
+  dpr = 1.1,
   className = '',
   style
 }) {
@@ -406,6 +406,7 @@ export default function GradientWaves({
       time: 0,
       clock: 0,
       last: 0,
+      lastDraw: 0,
       raf: 0,
       visible: false,
       introAt: -1,
@@ -415,7 +416,9 @@ export default function GradientWaves({
       steer: [0, 0],
       swells: [],
       quiet: 0,
-      seen: null
+      seen: null,
+      rect: null,
+      rectDirty: true
     };
 
     const fit = () => {
@@ -434,6 +437,7 @@ export default function GradientWaves({
     const measure = () => {
       state.cssWidth = container.clientWidth;
       state.cssHeight = container.clientHeight;
+      state.rectDirty = true;
       state.quiet = 0;
       wake();
     };
@@ -537,15 +541,18 @@ export default function GradientWaves({
       state.swells = state.swells.filter(swell => state.clock - swell.at < SWELL_SECONDS);
 
       const still = s.paused || reduced;
-      const transient = moving || turning || state.swells.length > 0 || introProgress(s, reduced) < 1;
-      if (state.seen !== s || transient || !still) state.quiet = 0;
+      const interactiveActive = moving || turning || state.swells.length > 0 || introProgress(s, reduced) < 1;
+      if (state.seen !== s || interactiveActive || !still) state.quiet = 0;
       else state.quiet += 1;
       state.seen = s;
       if (state.quiet > 3) return;
 
       state.raf = requestAnimationFrame(tick);
-      fit();
-      render(reduced);
+      if (interactiveActive || now - state.lastDraw >= 32 || state.lastDraw === 0) {
+        state.lastDraw = now;
+        fit();
+        render(reduced);
+      }
     };
 
     const wake = () => {
@@ -556,7 +563,11 @@ export default function GradientWaves({
     wakeRef.current = wake;
 
     const local = event => {
-      const rect = container.getBoundingClientRect();
+      if (state.rectDirty || !state.rect) {
+        state.rect = container.getBoundingClientRect();
+        state.rectDirty = false;
+      }
+      const rect = state.rect;
       return {
         x: (event.clientX - rect.left) / Math.max(rect.width, 1),
         y: (event.clientY - rect.top) / Math.max(rect.height, 1),
@@ -568,7 +579,12 @@ export default function GradientWaves({
       };
     };
 
+    const onScrollInvalidate = () => {
+      state.rectDirty = true;
+    };
+
     const onMove = event => {
+      if (!state.visible) return;
       const point = local(event);
       const was = state.inside;
       state.inside = point.inside;
@@ -582,6 +598,7 @@ export default function GradientWaves({
     };
 
     const onDown = event => {
+      if (!state.visible) return;
       const s = settingsRef.current;
       if (!s.swellOnClick || event.button !== 0 || prefersReduced()) return;
       if (
@@ -589,6 +606,7 @@ export default function GradientWaves({
         event.target.closest('a, button, input, textarea, select, label, [role="button"]')
       )
         return;
+      state.rectDirty = true;
       const point = local(event);
       if (!point.inside) return;
       const ground = groundAt([point.x, point.y], state.width / Math.max(state.height, 1), s, state.look);
@@ -600,6 +618,7 @@ export default function GradientWaves({
 
     const visibility = new IntersectionObserver(entries => {
       state.visible = entries.some(entry => entry.isIntersecting);
+      state.rectDirty = true;
       wake();
     });
     visibility.observe(container);
@@ -607,6 +626,7 @@ export default function GradientWaves({
     sizes.observe(container);
     measure();
     document.addEventListener('visibilitychange', wake);
+    window.addEventListener('scroll', onScrollInvalidate, { passive: true });
     window.addEventListener('pointermove', onMove, { passive: true });
     window.addEventListener('pointerdown', onDown);
     document.documentElement.addEventListener('pointerleave', onLeave);
@@ -616,6 +636,7 @@ export default function GradientWaves({
       cancelAnimationFrame(state.raf);
       wakeRef.current = null;
       document.removeEventListener('visibilitychange', wake);
+      window.removeEventListener('scroll', onScrollInvalidate);
       visibility.disconnect();
       sizes.disconnect();
       window.removeEventListener('pointermove', onMove);

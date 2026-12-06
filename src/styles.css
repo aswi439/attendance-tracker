@@ -12689,6 +12689,7 @@ html[data-theme="dark"] .modal.modal-annual .modal-actions {
 /* Shared White Card (Matched to WorkTrack .ad-card & Cyan Halo) */
 .ad-white-card {
   position: relative;
+  contain: layout paint;
   background: #ffffff;
   border: 1px solid rgba(56, 189, 248, 0.35);
   border-radius: 22px;
@@ -13010,9 +13011,7 @@ html[data-theme="dark"] .modal.modal-annual .modal-actions {
   gap: 12px;
   padding: 12px 15px;
   border-radius: 14px;
-  background: rgba(244, 248, 255, 0.88);
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
+  background: rgba(244, 248, 255, 0.94);
   border: 1px solid rgba(56, 189, 248, 0.28);
   font-size: 14px;
   color: #0f172a;
@@ -13069,9 +13068,7 @@ html[data-theme="dark"] .modal.modal-annual .modal-actions {
   height: 146px;
   flex-shrink: 0;
   border-radius: 50%;
-  background: rgba(255, 255, 255, 0.78);
-  backdrop-filter: blur(6px);
-  -webkit-backdrop-filter: blur(6px);
+  background: rgba(255, 255, 255, 0.92);
   box-shadow: 0 4px 18px rgba(2, 132, 199, 0.1);
 }
 
@@ -14438,9 +14435,7 @@ html[data-theme="dark"] .ad-bar-tooltip {
   margin-top: 12px;
   padding: 10px 13px;
   border-radius: 15px;
-  background: rgba(255, 255, 255, 0.88);
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
+  background: rgba(255, 255, 255, 0.94);
   border: 1px solid #bfdbfe;
   box-shadow: 0 4px 14px rgba(10, 100, 247, 0.08);
   display: flex;

@@ -5,9 +5,14 @@ import { useTheme, useIntro } from '../App.jsx';
 import Ring from '../Ring.jsx';
 import { GlassFold } from '@/components/ui/glass-fold';
 import TeamLanyardRail from '@/components/ui/team-lanyard-rail';
-import jsPDF from 'jspdf';
-import autoTable from 'jspdf-autotable';
-import * as XLSX from 'xlsx';
+
+async function loadWorkerPdfTools() {
+  const [{ default: jsPDF }, { default: autoTable }] = await Promise.all([
+    import('jspdf'),
+    import('jspdf-autotable'),
+  ]);
+  return { jsPDF, autoTable };
+}
 
 const LEAVE_META = {
   ml: ['Medical Leave', '#E45863'],
@@ -30,7 +35,8 @@ function csvEscape(v) {
   return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
 }
 
-function generateFilteredPDF(data, year, id, periodInfo) {
+async function generateFilteredPDF(data, year, id, periodInfo) {
+  const { jsPDF, autoTable } = await loadWorkerPdfTools();
   const { label, slug, summaryRows, dailyRows, totals } = periodInfo;
   const doc = new jsPDF();
   const worker = data?.worker || {};
@@ -142,7 +148,8 @@ function generateFilteredPDF(data, year, id, periodInfo) {
   doc.save(`attendance-${id}-${slug}.pdf`);
 }
 
-function generateFilteredXLSX(data, year, id, periodInfo) {
+async function generateFilteredXLSX(data, year, id, periodInfo) {
+  const XLSX = await import('xlsx');
   const { label, slug, summaryRows, dailyRows, totals } = periodInfo;
   const wb = XLSX.utils.book_new();
 
@@ -332,7 +339,7 @@ function numToWords(n) {
 }
 
 async function generatePaySlip(id, year, month) {
-  const data = await api.payslip(id, year, month);
+  const [data, { jsPDF }] = await Promise.all([api.payslip(id, year, month), loadWorkerPdfTools()]);
   const doc = new jsPDF();
   const w = data.worker;
   const s = data.salary;

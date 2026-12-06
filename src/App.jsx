@@ -1,13 +1,14 @@
-import React, { useEffect, useState, createContext, useContext } from 'react';
-import { Routes, Route, Navigate, useLocation } from 'react-router-dom';
+import React, { useEffect, useState, createContext, useContext, lazy, Suspense } from 'react';
+import { Routes, Route, Navigate } from 'react-router-dom';
 import { api } from './api.js';
-import Landing from './pages/Landing.jsx';
-import Login from './pages/Login.jsx';
-import Supervisor from './pages/Supervisor.jsx';
-import Admin from './pages/Admin.jsx';
-import WorkerDetail from './pages/WorkerDetail.jsx';
-import WorkerPublicVerify from './pages/WorkerPublicVerify.jsx';
 import BrandIntro from './components/BrandIntro.jsx';
+
+const Landing = lazy(() => import('./pages/Landing.jsx'));
+const Login = lazy(() => import('./pages/Login.jsx'));
+const Supervisor = lazy(() => import('./pages/Supervisor.jsx'));
+const Admin = lazy(() => import('./pages/Admin.jsx'));
+const WorkerDetail = lazy(() => import('./pages/WorkerDetail.jsx'));
+const WorkerPublicVerify = lazy(() => import('./pages/WorkerPublicVerify.jsx'));
 
 const ThemeContext = createContext();
 export function useTheme() { return useContext(ThemeContext); }
@@ -36,11 +37,13 @@ function Guard({ role, me, children }) {
 export default function App() {
   const { me, setMe, signOut } = useAuth();
   const [introKey, setIntroKey] = useState(0);
-  const [showIntro, setShowIntro] = useState(true);
-  const [introActive, setIntroActive] = useState(true);
+  const [showIntro, setShowIntro] = useState(() => {
+    try { return !sessionStorage.getItem('al_taba_intro_seen'); } catch { return true; }
+  });
+  const [introActive, setIntroActive] = useState(() => showIntro);
 
   const replayIntro = () => {
-    sessionStorage.removeItem('al_taba_intro_seen');
+    try { sessionStorage.removeItem('al_taba_intro_seen'); } catch {}
     setIntroKey((k) => k + 1);
     setShowIntro(true);
     setIntroActive(true);
@@ -67,22 +70,28 @@ export default function App() {
           <BrandIntro
             key={introKey}
             forcePlay={introKey > 0}
-            onRevealStart={() => setIntroActive(false)}
+            onRevealStart={() => {
+              try { sessionStorage.setItem('al_taba_intro_seen', '1'); } catch {}
+              setIntroActive(false);
+            }}
             onComplete={() => {
+              try { sessionStorage.setItem('al_taba_intro_seen', '1'); } catch {}
               setIntroActive(false);
               setShowIntro(false);
             }}
           />
         )}
-        <Routes>
-          <Route path="/" element={<Landing me={me} setMe={setMe} />} />
-          <Route path="/login/:portal" element={<Login me={me} setMe={setMe} />} />
-          <Route path="/supervisor" element={<Guard role="supervisor" me={me}><Supervisor me={me} onSignOut={signOut} /></Guard>} />
-          <Route path="/admin" element={<Guard role="admin" me={me}><Admin me={me} onSignOut={signOut} /></Guard>} />
-          <Route path="/admin/worker/:id" element={<Guard role="admin" me={me}><WorkerDetail me={me} onSignOut={signOut} /></Guard>} />
-          <Route path="/verify/worker/:id" element={<WorkerPublicVerify />} />
-          <Route path="*" element={<Navigate to="/" replace />} />
-        </Routes>
+        <Suspense fallback={<div className="spin" />}>
+          <Routes>
+            <Route path="/" element={<Landing me={me} setMe={setMe} />} />
+            <Route path="/login/:portal" element={<Login me={me} setMe={setMe} />} />
+            <Route path="/supervisor" element={<Guard role="supervisor" me={me}><Supervisor me={me} onSignOut={signOut} /></Guard>} />
+            <Route path="/admin" element={<Guard role="admin" me={me}><Admin me={me} onSignOut={signOut} /></Guard>} />
+            <Route path="/admin/worker/:id" element={<Guard role="admin" me={me}><WorkerDetail me={me} onSignOut={signOut} /></Guard>} />
+            <Route path="/verify/worker/:id" element={<WorkerPublicVerify />} />
+            <Route path="*" element={<Navigate to="/" replace />} />
+          </Routes>
+        </Suspense>
       </IntroContext.Provider>
     </ThemeContext.Provider>
   );

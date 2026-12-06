@@ -543,6 +543,9 @@ const GradientASCII = ({
     let grainClock = 0;
     let raf = 0;
     let last = 0;
+    let lastDraw = 0;
+    let cachedRect = null;
+    let rectDirty = true;
     let visible = true;
     let disposed = false;
     let ready = !parallel;
@@ -691,7 +694,8 @@ const GradientASCII = ({
       const s = settingsRef.current;
       view.width = Math.max(1, container.clientWidth);
       view.height = Math.max(1, container.clientHeight);
-      view.ratio = Math.min(s.dpr || window.devicePixelRatio || 1, 2);
+      view.ratio = Math.min(s.dpr || window.devicePixelRatio || 1, 1.25);
+      rectDirty = true;
       canvas.width = Math.max(1, Math.round(view.width * view.ratio));
       canvas.height = Math.max(1, Math.round(view.height * view.ratio));
       sizeTarget(
@@ -766,8 +770,12 @@ const GradientASCII = ({
         frameSeed = (frameSeed + 1) % 97;
       }
       updateInput(dt);
-      draw();
-      const busy = !reduce || introClock < 1 || clicks.length > 0 || trail.length > 0;
+      const activeFx = clicks.length > 0 || trail.length > 0 || introClock < 1;
+      if (activeFx || now - lastDraw >= 33 || lastDraw === 0) {
+        lastDraw = now;
+        draw();
+      }
+      const busy = !reduce || activeFx;
       if (busy) raf = requestAnimationFrame(frame);
       else last = 0;
     };
@@ -777,7 +785,11 @@ const GradientASCII = ({
     }
 
     const locate = event => {
-      const rect = container.getBoundingClientRect();
+      if (rectDirty || !cachedRect) {
+        cachedRect = container.getBoundingClientRect();
+        rectDirty = false;
+      }
+      const rect = cachedRect;
       const x = (event.clientX - rect.left) / Math.max(1, rect.width);
       const y = 1 - (event.clientY - rect.top) / Math.max(1, rect.height);
       const aspect = rect.width / Math.max(1, rect.height);
@@ -823,12 +835,17 @@ const GradientASCII = ({
     resizeObserver.observe(container);
     const intersection = new IntersectionObserver(entries => {
       visible = entries.some(entry => entry.isIntersecting);
+      rectDirty = true;
       if (visible) {
         last = 0;
         wake();
       }
     });
+    const onScrollInvalidate = () => {
+      rectDirty = true;
+    };
     intersection.observe(container);
+    window.addEventListener('scroll', onScrollInvalidate, { passive: true });
     window.addEventListener('pointermove', onPointerMove, { passive: true });
     window.addEventListener('pointerdown', onPointerDown, { passive: true });
     document.addEventListener('visibilitychange', onVisibility);
@@ -842,6 +859,7 @@ const GradientASCII = ({
       wakeRef.current = null;
       resizeObserver.disconnect();
       intersection.disconnect();
+      window.removeEventListener('scroll', onScrollInvalidate);
       window.removeEventListener('pointermove', onPointerMove);
       window.removeEventListener('pointerdown', onPointerDown);
       document.removeEventListener('visibilitychange', onVisibility);
