@@ -233,10 +233,16 @@ export function drawPayslipPage(doc, assets, w, monthLabel, year, mp = 1, isFirs
   doc.text(`AED ${netSalary.toFixed(2)}`, x(604), rSum, { align: 'center', baseline: 'middle' });
 
   // ── 5. Amount in Words (pill y = 736..772 -> center 754.0, label ends at x = 203) ──
+  const wordsText = numToWords(netSalary);
   doc.setTextColor(...NAVY);
-  setFont('semibold');
-  doc.setFontSize(8.6);
-  doc.text(numToWords(netSalary), x(213), y(754.0), { maxWidth: x(477), baseline: 'middle' });
+  setFont('bold');
+  let wordsFontSize = 10.5;
+  doc.setFontSize(wordsFontSize);
+  while (doc.getTextWidth(wordsText) > x(470) && wordsFontSize > 8.5) {
+    wordsFontSize -= 0.4;
+    doc.setFontSize(wordsFontSize);
+  }
+  doc.text(wordsText, x(218), y(754.5), { maxWidth: x(474), baseline: 'middle' });
 
   // ── 6. Payment Information Bar (y = 785..843; value row midpoint y = 824.5) ──
   const rPay = y(824.5);
