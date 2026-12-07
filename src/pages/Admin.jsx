@@ -6,7 +6,6 @@ import { GlassFold } from '@/components/ui/glass-fold';
 import { LiquidNavbar } from '@/components/ui/liquid-glass-navbar';
 import TeamLanyardRail from '@/components/ui/team-lanyard-rail';
 import { BrandLogoHeader } from '../components/BrandIntro.jsx';
-import GradualBlur from '@/components/ui/GradualBlur';
 import AdminExecutiveDashboard from '../components/AdminExecutiveDashboard.jsx';
 
 const AdminPresentAbsentPage = lazy(() => import('../components/AdminPresentAbsentPage.jsx'));
@@ -440,13 +439,14 @@ export default function Admin({ me, onSignOut, initialTab = 'dashboard' }) {
 
   useEffect(() => {
     let rafId = 0;
-    let lastScrolled = window.scrollY > 10;
+    const getScrollY = () => window.scrollY ?? window.pageYOffset ?? document.documentElement.scrollTop ?? document.body.scrollTop ?? 0;
+    let lastScrolled = getScrollY() > 10;
     setScrolled(lastScrolled);
     const handleScroll = () => {
       if (rafId) return;
       rafId = requestAnimationFrame(() => {
         rafId = 0;
-        const next = window.scrollY > 10;
+        const next = getScrollY() > 10;
         if (next !== lastScrolled) {
           lastScrolled = next;
           setScrolled(next);
@@ -625,26 +625,6 @@ export default function Admin({ me, onSignOut, initialTab = 'dashboard' }) {
         <div className="ad-orb ad-orb-5" />
         <div className="ad-orb ad-orb-6" />
       </div>
-
-      {/* Progressive Gradual Blur Overlay at Top of Page (Extended with subtle light blue wash) */}
-      <GradualBlur
-        target="page"
-        position="top"
-        height="165px"
-        strength={1.8}
-        divCount={2}
-        curve="bezier"
-        tint={dark
-          ? 'linear-gradient(180deg, rgba(6, 16, 40, 0.82) 0%, rgba(8, 24, 60, 0.70) 45%, rgba(0, 85, 220, 0.22) 75%, transparent 100%)'
-          : 'linear-gradient(180deg, rgba(14, 165, 233, 0.28) 0%, rgba(56, 189, 248, 0.16) 45%, rgba(186, 230, 253, 0.05) 85%, transparent 100%)'}
-        opacity={scrolled ? 0.92 : 0}
-        zIndex={35}
-        style={{
-          transition: 'opacity 0.35s cubic-bezier(0.16, 1, 0.3, 1), visibility 0.35s',
-          visibility: scrolled ? 'visible' : 'hidden',
-          pointerEvents: 'none',
-        }}
-      />
 
       {/* Fixed Sticky Topbar Strip: Company Logo + Center Menu + Theme & Sign Out */}
       <header className={`ad-sticky-topbar ${scrolled ? 'is-scrolled' : ''}`}>
