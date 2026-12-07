@@ -282,201 +282,27 @@ async function downloadPayrollReport(fmt, payrollWorkers, period, year, filterLa
   }
 }
 
-function numToWords(n) {
-  if (n === 0) return 'Zero';
-  const ones = ['','One','Two','Three','Four','Five','Six','Seven','Eight','Nine','Ten','Eleven','Twelve','Thirteen','Fourteen','Fifteen','Sixteen','Seventeen','Eighteen','Nineteen'];
-  const tens = ['','','Twenty','Thirty','Forty','Fifty','Sixty','Seventy','Eighty','Ninety'];
-  function convert(num) {
-    if (num < 20) return ones[num];
-    if (num < 100) return tens[Math.floor(num / 10)] + (num % 10 ? ' ' + ones[num % 10] : '');
-    if (num < 1000) return ones[Math.floor(num / 100)] + ' Hundred' + (num % 100 ? ' and ' + convert(num % 100) : '');
-    if (num < 100000) return convert(Math.floor(num / 1000)) + ' Thousand' + (num % 1000 ? ' ' + convert(num % 1000) : '');
-    if (num < 10000000) return convert(Math.floor(num / 100000)) + ' Lakh' + (num % 100000 ? ' ' + convert(num % 100000) : '');
-    return convert(Math.floor(num / 10000000)) + ' Crore' + (num % 10000000 ? ' ' + convert(num % 10000000) : '');
-  }
-  const whole = Math.floor(Math.abs(n));
-  const fils = Math.round((Math.abs(n) - whole) * 100);
-  let result = 'AED ' + convert(whole);
-  if (fils > 0) result += ' and ' + convert(fils) + ' Fils';
-  return result + ' Only';
-}
-
-let _tplCache = null;
-async function loadPayslipTemplate() {
-  if (_tplCache) return _tplCache;
-  const resp = await fetch('/payslip-template.png');
-  const blob = await resp.blob();
-  return new Promise((resolve) => {
-    const reader = new FileReader();
-    reader.onload = () => { _tplCache = reader.result; resolve(reader.result); };
-    reader.readAsDataURL(blob);
-  });
-}
-
-const P = 210 / 1055;
-const IMG_H = 1491 * P;
-
-function generatePayslipPage(doc, w, monthLabel, year, mp, isFirst, tplImg) {
-  if (!isFirst) doc.addPage();
-
-  doc.addImage(tplImg, 'PNG', 0, 0, 210, IMG_H);
-
-  const dutyHrs = w.totalDutyHours || 0;
-  const otHrs = w.totalOvertimeHours || 0;
-  const dutyPay = w.totalDailyWage || 0;
-  const otPay = w.totalOvertimeWage || 0;
-  const isContract = w.worker_type === 'contract';
-  const dutyRate = dutyHrs > 0 ? dutyPay / dutyHrs : Number(w.duty_rate_hr || 0);
-  const otRate = otHrs > 0 ? otPay / otHrs : Number(w.ot_rate || 0);
-  const basic = Number(w.basic_salary || 0);
-  const allowance = Number(w.allowance || 0);
-  const addlAllow = Number(w.additional_allowance || 0);
-  const absent = w.absentDays || 0;
-  const doj = w.doj ? String(w.doj).slice(0, 10) : '–';
-
-  const totalEarnings = isContract
-    ? dutyPay + otPay + addlAllow
-    : basic + allowance + addlAllow + otPay;
-  const totalDeductions = 0;
-  const netSalary = totalEarnings - totalDeductions;
-
-  const MONTHS = ['','January','February','March','April','May','June','July','August','September','October','November','December'];
-  const mName = mp === 1 ? (MONTHS[Number(monthLabel)] || monthLabel) : monthLabel;
-
-  // px helper: converts image pixel x,y to PDF mm (P = 210 / 1055)
-  const x = px => px * P;
-  const y = px => px * P;
-
-  doc.setTextColor(51, 33, 0);
-
-  // ── 1. Month (centered inside the Month pill box at top right) ──
-  // Pill interior: x = 860..1019 -> center = 939.5; y = 231..279 -> center = 255.0
-  doc.setFont('helvetica', 'bold');
-  doc.setFontSize(8);
-  doc.text(`${mName} ${year}`, x(939.5), y(255), { align: 'center', baseline: 'middle' });
-
-  // ── 2. Employee Info Box (y = 307..400, vertical center of icon/value row = 362.5) ──
-  // Employee Name: aligned with "Employee Name" label (x = 162), dynamically adjusted if long
-  const nameFontSize = doc.getTextWidth(w.name) > 55 ? 7.5 : 8.5;
-  doc.setFont('helvetica', 'bold');
-  doc.setFontSize(nameFontSize);
-  doc.text(w.name, x(162), y(362.5), { baseline: 'middle', maxWidth: x(280) });
-
-  // Designation: centered directly under "Designation" label (label x = 459..546 -> center = 502.5)
-  doc.setFont('helvetica', 'normal');
-  doc.setFontSize(8.5);
-  doc.text(w.designation || '–', x(502.5), y(362.5), { align: 'center', baseline: 'middle', maxWidth: x(190) });
-
-  // DOJ: placed to the right of the calendar icon (icon: x = 663..688, y = 349..376)
-  // At x = 705, leaving a generous 17px (~3.4 mm) margin past the calendar icon
-  doc.setFont('helvetica', 'normal');
-  doc.setFontSize(8.5);
-  doc.text(doj, x(705), y(362.5), { baseline: 'middle' });
-
-  // Absent Days: placed to the right of the person icon (icon: x = 875..901)
-  doc.setFont('helvetica', 'bold');
-  doc.setFontSize(9);
-  doc.text(String(absent), x(945), y(362.5), { align: 'center', baseline: 'middle' });
-
-  // ── 3. Table Column Centers ──
-  // Details column: x = 383..582 -> Center = 482.5 px
-  // Rate / Amount column: x = 582..845 -> Center = 713.5 px
-  // Amount column: x = 845..1026 -> Center = 935.5 px
-  const cDet  = x(482.5);
-  const cRate = x(713.5);
-  const cAmt  = x(935.5);
-
-  doc.setFont('helvetica', 'normal');
-  doc.setFontSize(8);
-
-  // ── Row 1: Working Hours (y = 488..531, midpoint = 509.5) ──
-  const rWork = y(509.5);
-  doc.text(`${dutyHrs.toFixed(1)} hrs`, cDet, rWork, { align: 'center', baseline: 'middle' });
-  doc.text(`${dutyRate.toFixed(2)} /hr`, cRate, rWork, { align: 'center', baseline: 'middle' });
-  doc.text(dutyPay.toFixed(2), cAmt, rWork, { align: 'center', baseline: 'middle' });
-
-  // ── Row 2: Overtime Hours (y = 531..573, midpoint = 552.0) ──
-  const rOt = y(552.0);
-  doc.text(`${otHrs.toFixed(1)} hrs`, cDet, rOt, { align: 'center', baseline: 'middle' });
-  doc.text(`${otRate.toFixed(2)} /hr`, cRate, rOt, { align: 'center', baseline: 'middle' });
-  doc.text(otPay.toFixed(2), cAmt, rOt, { align: 'center', baseline: 'middle' });
-
-  // ── Row 3: Leave (y = 573..615, midpoint = 594.0) ──
-  const rLeave = y(594.0);
-  doc.text(`${absent} days`, cDet, rLeave, { align: 'center', baseline: 'middle' });
-  doc.text('–', cRate, rLeave, { align: 'center', baseline: 'middle' });
-  doc.text('–', cAmt, rLeave, { align: 'center', baseline: 'middle' });
-
-  // ── Row 5: EARNINGS Basic (y = 657..697, midpoint = 677.0) ──
-  const rBasic = y(677.0);
-  doc.text('Monthly', cDet, rBasic, { align: 'center', baseline: 'middle' });
-  doc.text(basic.toFixed(2), cRate, rBasic, { align: 'center', baseline: 'middle' });
-  doc.text(basic.toFixed(2), cAmt, rBasic, { align: 'center', baseline: 'middle' });
-
-  // ── Row 6: EARNINGS Allowance (y = 697..736, midpoint = 716.5) ──
-  const rAllow = y(716.5);
-  doc.text('Monthly', cDet, rAllow, { align: 'center', baseline: 'middle' });
-  doc.text(allowance.toFixed(2), cRate, rAllow, { align: 'center', baseline: 'middle' });
-  doc.text(allowance.toFixed(2), cAmt, rAllow, { align: 'center', baseline: 'middle' });
-
-  // ── Row 7: EARNINGS Additional Allowance (y = 736..778, midpoint = 757.0) ──
-  const rAddl = y(757.0);
-  doc.text('Monthly', cDet, rAddl, { align: 'center', baseline: 'middle' });
-  doc.text(addlAllow.toFixed(2), cRate, rAddl, { align: 'center', baseline: 'middle' });
-  doc.text(addlAllow.toFixed(2), cAmt, rAddl, { align: 'center', baseline: 'middle' });
-
-  // ── Row 8: EARNINGS Overtime ( __ Hrs ) (y = 778..821, midpoint = 799.5) ──
-  // In the first column: parenthesis gap is x = 240..303 -> center = 271.5 px
-  const rOtE = y(799.5);
-  doc.text(`${otHrs.toFixed(1)}`, x(271.5), rOtE, { align: 'center', baseline: 'middle' });
-  doc.text(`${otHrs.toFixed(1)} hrs`, cDet, rOtE, { align: 'center', baseline: 'middle' });
-  doc.text(`${otRate.toFixed(2)} /hr`, cRate, rOtE, { align: 'center', baseline: 'middle' });
-  doc.text(otPay.toFixed(2), cAmt, rOtE, { align: 'center', baseline: 'middle' });
-
-  // ── Row 10: DEDUCTIONS Deduction (y = 865..912, midpoint = 888.5) ──
-  const rDed = y(888.5);
-  doc.text('–', cDet, rDed, { align: 'center', baseline: 'middle' });
-  doc.text('–', cRate, rDed, { align: 'center', baseline: 'middle' });
-  doc.text('0.00', cAmt, rDed, { align: 'center', baseline: 'middle' });
-
-  // ── 4. Summary Bar (vertical midpoint of space below labels = 1023.5 px) ──
-  // Label centers: Total Earnings = 214.5 px, Total Deductions = 560.5 px, Net Salary = 849.5 px
-  const rSum = y(1023.5);
-  doc.setFont('helvetica', 'bold');
-  doc.setFontSize(8.5);
-  doc.text(`AED ${totalEarnings.toFixed(2)}`, x(214.5), rSum, { align: 'center', baseline: 'middle' });
-  doc.text(`AED ${totalDeductions.toFixed(2)}`, x(560.5), rSum, { align: 'center', baseline: 'middle' });
-  doc.setFontSize(9.5);
-  doc.text(`AED ${netSalary.toFixed(2)}`, x(849.5), rSum, { align: 'center', baseline: 'middle' });
-
-  // ── 5. Amount in Words (pill y = 1085..1125, midpoint = 1105.0) ──
-  doc.setFontSize(7.5);
-  doc.setFont('helvetica', 'normal');
-  doc.text(numToWords(netSalary), x(295), y(1105.0), { maxWidth: 143, baseline: 'middle' });
-
-  // ── 6. Payment Information (vertical midpoint of space below labels = 1201.5 px) ──
-  // Label centers: Paid in = 180.0 px, WPS = 492.5 px, Reference No. = 854.5 px
-  doc.setFont('helvetica', 'bold');
-  doc.setFontSize(8);
-  const rPay = y(1201.5);
-  doc.text('Cash / WPS', x(180.0), rPay, { align: 'center', baseline: 'middle' });
-  doc.text('–', x(492.5), rPay, { align: 'center', baseline: 'middle' });
-  doc.text('–', x(854.5), rPay, { align: 'center', baseline: 'middle' });
-}
-
 async function downloadAllPayslips(workers, monthNum, year, mp) {
-  const [{ jsPDF }, tplImg] = await Promise.all([loadPdfTools(), loadPayslipTemplate()]);
+  const [{ jsPDF }, { loadPayslipAssets, drawPayslipPage }] = await Promise.all([
+    loadPdfTools(),
+    import('../utils/payslipPdf.js'),
+  ]);
+  const assets = await loadPayslipAssets();
   const doc = new jsPDF();
-  workers.forEach((w, i) => generatePayslipPage(doc, w, monthNum, year, mp, i === 0, tplImg));
+  workers.forEach((w, i) => drawPayslipPage(doc, assets, w, monthNum, year, mp, i === 0));
   const MONTHS = ['','January','February','March','April','May','June','July','August','September','October','November','December'];
   const mName = mp === 1 ? (MONTHS[Number(monthNum)] || monthNum) : monthNum;
   doc.save(`Payslips_All_${mName}_${year}.pdf`);
 }
 
 async function downloadSinglePayslip(w, monthNum, year, mp) {
-  const [{ jsPDF }, tplImg] = await Promise.all([loadPdfTools(), loadPayslipTemplate()]);
+  const [{ jsPDF }, { loadPayslipAssets, drawPayslipPage }] = await Promise.all([
+    loadPdfTools(),
+    import('../utils/payslipPdf.js'),
+  ]);
+  const assets = await loadPayslipAssets();
   const doc = new jsPDF();
-  generatePayslipPage(doc, w, monthNum, year, mp, true, tplImg);
+  drawPayslipPage(doc, assets, w, monthNum, year, mp, true);
   const MONTHS = ['','January','February','March','April','May','June','July','August','September','October','November','December'];
   const mName = mp === 1 ? (MONTHS[Number(monthNum)] || monthNum) : monthNum;
   doc.save(`Payslip_${w.name.replace(/\s+/g, '_')}_${mName}_${year}.pdf`);

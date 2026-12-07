@@ -339,128 +339,30 @@ function numToWords(n) {
 }
 
 async function generatePaySlip(id, year, month) {
-  const [data, { jsPDF }] = await Promise.all([api.payslip(id, year, month), loadWorkerPdfTools()]);
+  const [data, { jsPDF }, { loadPayslipAssets, drawPayslipPage }] = await Promise.all([
+    api.payslip(id, year, month),
+    loadWorkerPdfTools(),
+    import('../utils/payslipPdf.js'),
+  ]);
+  const assets = await loadPayslipAssets();
   const doc = new jsPDF();
-  const w = data.worker;
-  const s = data.salary;
-  const monthName = MONTHS[Number(month) - 1];
-  const pageW = doc.internal.pageSize.getWidth();
-
-  // Header background
-  doc.setFillColor(12, 22, 42);
-  doc.rect(0, 0, pageW, 42, 'F');
-  doc.setFillColor(0, 147, 184);
-  doc.rect(0, 42, pageW, 2, 'F');
-
-  doc.setTextColor(255, 255, 255);
-  doc.setFontSize(16);
-  doc.setFont('helvetica', 'bold');
-  doc.text('AL TABA TECHNICAL SERVICES L.L.C', 14, 16);
-  doc.setFontSize(8);
-  doc.setFont('helvetica', 'normal');
-  doc.setTextColor(180, 200, 220);
-  doc.text('P.O. Box: 410634 · Deira Murar Building No. 14, Flat 204, Frij Al Murra · Deira Dubai, UAE', 14, 24);
-  doc.text('Tel: +971 4 3470252 · Cell: +971 0563442009 · Email: altabadubai@gmail.com', 14, 30);
-
-  // Title bar
-  doc.setFillColor(240, 244, 248);
-  doc.rect(14, 50, pageW - 28, 12, 'F');
-  doc.setTextColor(12, 22, 42);
-  doc.setFontSize(12);
-  doc.setFont('helvetica', 'bold');
-  doc.text('SALARY PAY SLIP', pageW / 2, 58, { align: 'center' });
-
-  // Employee info grid
-  let y = 70;
-  doc.setFontSize(9);
-  const drawField = (label, val, x, yPos, w2) => {
-    doc.setFont('helvetica', 'normal');
-    doc.setTextColor(100, 100, 100);
-    doc.text(label, x, yPos);
-    doc.setFont('helvetica', 'bold');
-    doc.setTextColor(12, 22, 42);
-    doc.text(String(val || '—'), x + w2, yPos);
+  const w = data.worker || {};
+  const s = data.salary || {};
+  const monthName = MONTHS[Number(month) - 1] || month;
+  const normalized = {
+    ...w,
+    basic_salary: s.basic || 0,
+    allowance: s.allowance || 0,
+    additional_allowance: Number(w.additional_allowance || 0),
+    duty_rate_hr: s.hourlyRate || 0,
+    ot_rate: s.otRate || 0,
+    absentDays: s.absentDays || 0,
+    totalDutyHours: s.totalDutyHours || 0,
+    totalOvertimeHours: s.totalOvertimeHours || 0,
+    totalDailyWage: s.dutyWage || 0,
+    totalOvertimeWage: s.overtimeWage || 0,
   };
-
-  drawField('Name:', w.name, 14, y, 30);
-  drawField('Month:', `${monthName} ${year}`, 120, y, 25);
-  y += 8;
-  drawField('Designation:', w.designation || w.department || '—', 14, y, 30);
-  drawField('DOJ:', w.doj || '—', 120, y, 25);
-  y += 8;
-  drawField('Worker ID:', w.id, 14, y, 30);
-  drawField('Absent:', String(s.absentDays), 120, y, 25);
-  y += 8;
-  drawField('Type:', w.worker_type === 'contract' ? 'Contract' : 'Company', 14, y, 30);
-  drawField('Working Days:', String(s.presentDays), 120, y, 25);
-
-  // Divider
-  y += 10;
-  doc.setDrawColor(200, 210, 220);
-  doc.line(14, y, pageW - 14, y);
-
-  // Salary breakdown table
-  y += 8;
-  doc.setFillColor(12, 22, 42);
-  doc.rect(14, y, pageW - 28, 9, 'F');
-  doc.setTextColor(255, 255, 255);
-  doc.setFontSize(9);
-  doc.setFont('helvetica', 'bold');
-  doc.text('DESCRIPTION', 18, y + 6.5);
-  doc.text('AMOUNT (AED)', pageW - 18, y + 6.5, { align: 'right' });
-  y += 9;
-
-  const rows = [];
-  if (w.worker_type !== 'contract' && s.basic > 0) {
-    rows.push(['Basic Salary', s.basic.toFixed(2)]);
-    rows.push(['Allowance', s.allowance.toFixed(2)]);
-  }
-  rows.push(['Duty Wages (' + s.totalDutyHours + ' hrs)', s.dutyWage.toFixed(2)]);
-  if (s.totalOvertimeHours > 0) rows.push(['Overtime Wages (' + s.totalOvertimeHours + ' hrs)', s.overtimeWage.toFixed(2)]);
-
-  doc.setTextColor(12, 22, 42);
-  for (let i = 0; i < rows.length; i++) {
-    if (i % 2 === 0) { doc.setFillColor(248, 250, 252); doc.rect(14, y, pageW - 28, 9, 'F'); }
-    doc.setFont('helvetica', 'normal');
-    doc.setFontSize(9);
-    doc.text(rows[i][0], 18, y + 6.5);
-    doc.text(rows[i][1], pageW - 18, y + 6.5, { align: 'right' });
-    y += 9;
-  }
-
-  // Total row
-  doc.setFillColor(0, 147, 184);
-  doc.rect(14, y, pageW - 28, 10, 'F');
-  doc.setTextColor(255, 255, 255);
-  doc.setFontSize(10);
-  doc.setFont('helvetica', 'bold');
-  doc.text('TOTAL SALARY', 18, y + 7);
-  doc.text('AED ' + s.totalSalary.toFixed(2), pageW - 18, y + 7, { align: 'right' });
-  y += 16;
-
-  // Amount in words
-  doc.setTextColor(12, 22, 42);
-  doc.setFontSize(9);
-  doc.setFont('helvetica', 'bold');
-  doc.text('Amount in Words:', 14, y);
-  doc.setFont('helvetica', 'italic');
-  doc.text(numToWords(Math.round(s.totalSalary)) + ' Dirhams Only', 50, y);
-  y += 14;
-
-  // Signature section
-  doc.setDrawColor(180, 190, 200);
-  doc.line(14, y + 10, 80, y + 10);
-  doc.line(pageW - 80, y + 10, pageW - 14, y + 10);
-  doc.setFont('helvetica', 'normal');
-  doc.setFontSize(8);
-  doc.setTextColor(100, 100, 100);
-  doc.text('Manager Signature', 14, y + 16);
-  doc.text('Employee Signature', pageW - 80, y + 16);
-
-  // Footer line
-  doc.setFillColor(0, 147, 184);
-  doc.rect(0, doc.internal.pageSize.getHeight() - 4, pageW, 4, 'F');
-
+  drawPayslipPage(doc, assets, normalized, month, year, 1, true);
   doc.save(`payslip-${w.id}-${monthName}-${year}.pdf`);
 }
 
