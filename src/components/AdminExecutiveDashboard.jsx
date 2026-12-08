@@ -42,7 +42,8 @@ function computeAvgTenure(rows) {
     if (!r.doj || r.worker_type === 'contract' || r.department === 'Ext. Manpower') continue;
     const d = new Date(r.doj.includes('T') ? r.doj : r.doj + 'T00:00:00');
     if (isNaN(d.getTime()) || d > now) continue;
-    const m = (now.getFullYear() - d.getFullYear()) * 12 + (now.getMonth() - d.getMonth());
+    let m = (now.getFullYear() - d.getFullYear()) * 12 + (now.getMonth() - d.getMonth());
+    if (now.getDate() < d.getDate()) m -= 1;
     if (m >= 0) {
       totalMonths += m;
       count++;
@@ -160,15 +161,13 @@ export default function AdminExecutiveDashboard({
       };
     };
 
-    // Determine chart bars & range scaling based on Daily / Weekly / Monthly toggle
+    // Determine chart bars & badge based on Daily / Weekly / Monthly toggle
     let chartBars = [];
-    let rangeScaleFactor = 1;
     let rangeBadgeText = month ? `${monthName(month).slice(0, 3).toUpperCase()} ${year}` : year;
 
     if (timeRange === 'daily') {
       const todayIso = todayStr();
       const targetDay = rawSeries.find((d) => d.date === todayIso) || rawSeries[rawSeries.length - 1];
-      rangeScaleFactor = rawSeries.length > 0 ? 1 / rawSeries.length : 1 / 26;
       rangeBadgeText = targetDay ? formatShortDate(targetDay.date).toUpperCase() : 'TODAY';
 
       // Build a full 7-day window so Daily view never collapses into 1 lonely bar
@@ -208,8 +207,6 @@ export default function AdminExecutiveDashboard({
         });
       }
     } else if (timeRange === 'weekly') {
-      const slice = rawSeries.slice(-7);
-      rangeScaleFactor = rawSeries.length > 0 ? Math.min(1, slice.length / rawSeries.length) : 0.25;
       rangeBadgeText = 'THIS WEEK';
       // Always show W1..W4/W5 across the selected month so Weekly view stays crisp even early in the month
       if (month && year) {

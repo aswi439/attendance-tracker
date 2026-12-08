@@ -559,6 +559,7 @@ export default function Admin({ me, onSignOut, initialTab = 'dashboard' }) {
         case 'presentDays': va = a.presentDays; vb = b.presentDays; break;
         case 'lateDays': va = a.lateDays; vb = b.lateDays; break;
         case 'absentDays': va = a.absentDays; vb = b.absentDays; break;
+        case 'noWorkDays': va = a.noWorkDays || 0; vb = b.noWorkDays || 0; break;
         case 'pct': va = a.pct ?? -1; vb = b.pct ?? -1; break;
         default: va = a.name.toLowerCase(); vb = b.name.toLowerCase();
       }

@@ -404,10 +404,11 @@ export default function Supervisor({ me, onSignOut }) {
     const _noWorkList = workers.filter((w) => marks[w.id]?.status === 'no_work');
 
     const qLower = q ? q.toLowerCase() : '';
+    const isExtWorker = (w) => w.worker_type === 'contract' || w.department === 'Ext. Manpower';
     const _filtered = workers.filter((w) => {
       if (qLower && !w.name.toLowerCase().includes(qLower) && !(w.department || '').toLowerCase().includes(qLower)) return false;
-      if (deptFilter === 'workers' && w.department === 'Ext. Manpower') return false;
-      if (deptFilter === 'ext' && w.department !== 'Ext. Manpower') return false;
+      if (deptFilter === 'workers' && isExtWorker(w)) return false;
+      if (deptFilter === 'ext' && !isExtWorker(w)) return false;
       return true;
     });
 
@@ -558,7 +559,12 @@ export default function Supervisor({ me, onSignOut }) {
             e.preventDefault();
             setShiftSaving(true);
             try {
-              const res = await api.updateShiftConfig({ shift_start: shiftForm.shift_start, shift_end: shiftForm.shift_end, work_hours: Number(shiftForm.work_hours) || 8, lunch_hours: Number(shiftForm.lunch_hours) || 1 });
+              const res = await api.updateShiftConfig({
+                shift_start: shiftForm.shift_start,
+                shift_end: shiftForm.shift_end,
+                work_hours: Number(shiftForm.work_hours) || 8,
+                lunch_hours: shiftForm.lunch_hours !== '' && shiftForm.lunch_hours != null ? Number(shiftForm.lunch_hours) : 1,
+              });
               setShiftConfig(res.config);
               setEditingShift(false);
               showToast('Shift config updated');
@@ -643,8 +649,8 @@ export default function Supervisor({ me, onSignOut }) {
 
           <div className="sv-chips">
             <button className={`sv-chip${deptFilter === 'all' ? ' active' : ''}`} onClick={() => setDeptFilter('all')}>All ({workers.length})</button>
-            <button className={`sv-chip${deptFilter === 'workers' ? ' active' : ''}`} onClick={() => setDeptFilter('workers')}>Workers ({workers.filter(w => w.department !== 'Ext. Manpower').length})</button>
-            <button className={`sv-chip${deptFilter === 'ext' ? ' active' : ''}`} onClick={() => setDeptFilter('ext')}>Ext. Workers ({workers.filter(w => w.department === 'Ext. Manpower').length})</button>
+            <button className={`sv-chip${deptFilter === 'workers' ? ' active' : ''}`} onClick={() => setDeptFilter('workers')}>Workers ({workers.filter(w => w.worker_type !== 'contract' && w.department !== 'Ext. Manpower').length})</button>
+            <button className={`sv-chip${deptFilter === 'ext' ? ' active' : ''}`} onClick={() => setDeptFilter('ext')}>Ext. Workers ({workers.filter(w => w.worker_type === 'contract' || w.department === 'Ext. Manpower').length})</button>
           </div>
         </div>
 

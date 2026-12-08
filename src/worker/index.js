@@ -1346,15 +1346,19 @@ app.get('/api/public/worker/:id', async (c) => {
   if (!worker.worker_type) worker.worker_type = 'company';
 
   let experience = null;
-  if (worker.doj) {
+  if (worker.doj && worker.worker_type !== 'contract' && worker.department !== 'Ext. Manpower') {
     const dojDate = new Date(worker.doj + 'T00:00:00');
     const now = new Date();
-    let years = now.getFullYear() - dojDate.getFullYear();
-    let months = now.getMonth() - dojDate.getMonth();
-    if (months < 0) { years--; months += 12; }
-    if (years <= 0) experience = `${months} mos`;
-    else if (months === 0) experience = `${years} yrs`;
-    else experience = `${years} yrs ${months} mos`;
+    if (!isNaN(dojDate.getTime()) && now >= dojDate) {
+      let years = now.getFullYear() - dojDate.getFullYear();
+      let months = now.getMonth() - dojDate.getMonth();
+      if (now.getDate() < dojDate.getDate()) months--;
+      if (months < 0) { years--; months += 12; }
+      if (years === 0 && months === 0) experience = '< 1 mo';
+      else if (years <= 0) experience = `${months} mo${months === 1 ? '' : 's'}`;
+      else if (months === 0) experience = `${years} yr${years === 1 ? '' : 's'}`;
+      else experience = `${years} yr${years === 1 ? '' : 's'} ${months} mo${months === 1 ? '' : 's'}`;
+    }
   }
 
   return c.json({
