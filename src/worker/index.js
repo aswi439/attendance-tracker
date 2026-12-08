@@ -375,6 +375,34 @@ function calcWages(worker, dutyHrs, otHrs, dateStr, workHoursPerDay) {
   };
 }
 
+// --- Supabase paginated fetch helper (avoids 1,000-row PostgREST truncation) ---
+async function fetchAllRows(buildQuery, pageSize = 1000) {
+  const all = [];
+  let from = 0;
+  while (true) {
+    const { data, error } = await buildQuery().range(from, from + pageSize - 1);
+    if (error) return { data: all.length > 0 ? all : null, error };
+    if (!data || data.length === 0) break;
+    all.push(...data);
+    if (data.length < pageSize) break;
+    from += pageSize;
+  }
+  return { data: all, error: null };
+}
+
+function buildTimeMetaQuery(sb, prefixes) {
+  const uniq = [...new Set((prefixes || []).filter(Boolean))];
+  let q = sb.from('meta').select('key, value');
+  if (uniq.length === 1) {
+    q = q.like('key', uniq[0]);
+  } else if (uniq.length > 1) {
+    q = q.or(uniq.map((p) => `key.like.${p}`).join(','));
+  } else {
+    q = q.like('key', 'time:%');
+  }
+  return q.order('key');
+}
+
 // --- shift config (stored in meta table — no migration needed) ----------------
 const SHIFT_DEFAULTS = { shift_start: '07:00', shift_end: '16:00', work_hours: 8, lunch_hours: 1 };
 
@@ -1571,11 +1599,16 @@ app.get('/api/admin/overview', async (c) => {
   const dateStart = month ? `${year}-${month}-01` : `${year}-01-01`;
   const dateEnd = month ? getMonthEndDateIso(year, month) : `${year}-12-31`;
 
+  const timePrefixes = [month ? `time:%:${year}-${month}-%` : `time:%:${year}-%`];
+  if (today && ((month && !today.startsWith(`${year}-${month}-`)) || (!month && !today.startsWith(`${year}-`)))) {
+    timePrefixes.push(`time:%:${today}`);
+  }
+
   const [{ data: workers }, { data: records }, { data: extraMeta }, { data: timeMeta }, { data: supRows }, companiesList, shiftConfig] = await Promise.all([
     sb.from('workers').select('id, name, department').eq('active', true).order('name'),
-    sb.from('attendance').select('worker_id, date, status, leave_type, is_late').gte('date', dateStart).lte('date', dateEnd),
-    sb.from('meta').select('key, value').like('key', 'worker_extra:%'),
-    sb.from('meta').select('key, value').like('key', 'time:%'),
+    fetchAllRows(() => sb.from('attendance').select('worker_id, date, status, leave_type, is_late').gte('date', dateStart).lte('date', dateEnd).order('date').order('worker_id')),
+    fetchAllRows(() => sb.from('meta').select('key, value').like('key', 'worker_extra:%').order('key')),
+    fetchAllRows(() => buildTimeMetaQuery(sb, timePrefixes)),
     sb.from('supervisors').select('id, name, active').eq('active', true),
     getCompaniesList(sb),
     getShiftConfig(sb),
@@ -1813,8 +1846,8 @@ app.get('/api/admin/overview', async (c) => {
     if (pMonth < 1) { pMonth = 12; pYear -= 1; }
     const pM = String(pMonth).padStart(2, '0');
     const pEnd = getMonthEndDateIso(pYear, pMonth);
-    const { data: pRecs } = await sb.from('attendance').select('worker_id, status, leave_type')
-      .gte('date', `${pYear}-${pM}-01`).lte('date', pEnd);
+    const { data: pRecs } = await fetchAllRows(() => sb.from('attendance').select('worker_id, status, leave_type')
+      .gte('date', `${pYear}-${pM}-01`).lte('date', pEnd).order('date').order('worker_id'));
     let pPres = 0, pAbs = 0;
     for (const r of pRecs || []) {
       if (!workerInfoMap[r.worker_id]) continue;
@@ -1901,17 +1934,25 @@ app.get('/api/admin/attendance-details', async (c) => {
   const dates = buildIsoDateRange(start, end);
   const effectiveEnd = dates[dates.length - 1] || end;
 
+  const monthPrefixes = [];
+  if (dates.length > 0 && dates.length <= 62) {
+    const monthsSet = new Set(dates.map((d) => `time:%:${d.slice(0, 7)}-%`));
+    monthPrefixes.push(...monthsSet);
+  } else {
+    monthPrefixes.push('time:%');
+  }
+
   const [{ data: workers }, recordsRes, { data: holidayRows }, { data: extraMeta }, { data: timeMeta }, shiftConfig] = await Promise.all([
     sb.from('workers').select('id, name, department').eq('active', true).order('name'),
-    sb.from('attendance').select('worker_id, date, status, leave_type, is_late, notes, time_in, time_out, duty_hours, overtime_hours').gte('date', start).lte('date', effectiveEnd),
+    fetchAllRows(() => sb.from('attendance').select('worker_id, date, status, leave_type, is_late, notes, time_in, time_out, duty_hours, overtime_hours').gte('date', start).lte('date', effectiveEnd).order('date').order('worker_id')),
     sb.from('holidays').select('date, name, type').gte('date', start).lte('date', effectiveEnd),
-    sb.from('meta').select('key, value').like('key', 'worker_extra:%'),
-    sb.from('meta').select('key, value').like('key', 'time:%'),
+    fetchAllRows(() => sb.from('meta').select('key, value').like('key', 'worker_extra:%').order('key')),
+    fetchAllRows(() => buildTimeMetaQuery(sb, monthPrefixes)),
     getShiftConfig(sb),
   ]);
   let records = recordsRes?.data;
   if (recordsRes?.error) {
-    ({ data: records } = await sb.from('attendance').select('worker_id, date, status, leave_type, is_late, notes').gte('date', start).lte('date', effectiveEnd));
+    ({ data: records } = await fetchAllRows(() => sb.from('attendance').select('worker_id, date, status, leave_type, is_late, notes').gte('date', start).lte('date', effectiveEnd).order('date').order('worker_id')));
   }
 
   const extraMap = {};
@@ -2171,7 +2212,7 @@ app.get('/api/admin/worker/:id', async (c) => {
       .eq('worker_id', id).gte('date', dateStart).lte('date', dateEnd).order('date'));
   }
 
-  const { data: timeEntries } = await sb.from('meta').select('key, value').like('key', `time:${id}:%`);
+  const { data: timeEntries } = await fetchAllRows(() => sb.from('meta').select('key, value').like('key', `time:${id}:${year}-%`).order('key'));
   const timeMap = {};
   for (const t of timeEntries || []) {
     const d = t.key.split(':')[2];
@@ -2440,7 +2481,7 @@ app.get('/api/admin/report/all.csv', async (c) => {
   const dateEnd = month ? getMonthEndDateIso(year, month) : `${year}-12-31`;
 
   const { data: workers } = await sb.from('workers').select('id, name, department').eq('active', true).order('name');
-  const { data: records } = await sb.from('attendance').select('worker_id, status, leave_type').gte('date', dateStart).lte('date', dateEnd);
+  const { data: records } = await fetchAllRows(() => sb.from('attendance').select('worker_id, status, leave_type').gte('date', dateStart).lte('date', dateEnd).order('date').order('worker_id'));
 
   const byWorker = {};
   for (const w of workers) byWorker[w.id] = { ...w, presentDays: 0, absentDays: 0, noWorkDays: 0, ml: 0, annual: 0, emergency: 0, workRelated: 0, casual: 0, unpaid: 0, unspecified: 0 };
