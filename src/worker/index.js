@@ -2,6 +2,7 @@ import { Hono } from 'hono';
 import { getCookie, setCookie, deleteCookie } from 'hono/cookie';
 import { sign, verify } from 'hono/jwt';
 import { createClient } from '@supabase/supabase-js';
+import { computeWorkerPayroll, getMonthEndDateIso } from '../utils/payrollCalc.js';
 
 // ---------------------------------------------------------------------------
 // Phase 1 credentials (hardcoded per plan — change these anytime)
@@ -385,8 +386,10 @@ async function getShiftConfig(sb) {
 
 async function calculateAttendanceWages(sb, workerId, date, timeIn, timeOut, otType = null) {
   const shiftCfg = await getShiftConfig(sb);
-  const workHrs = Number(shiftCfg.work_hours) || 8;
-  const lunchHrs = Number(shiftCfg.lunch_hours) || 1;
+  const workHrs = Number(shiftCfg.work_hours) > 0 ? Number(shiftCfg.work_hours) : 8;
+  const lunchHrs = shiftCfg.lunch_hours != null && shiftCfg.lunch_hours !== ''
+    ? Math.max(0, Number(shiftCfg.lunch_hours))
+    : 1;
 
   let { data: worker } = await sb.from('workers')
     .select('basic_salary, allowance, ot_rate, daily_rate')
@@ -800,8 +803,9 @@ app.post('/api/attendance', async (c) => {
     .single();
   const justMarkedAbsent = status === 'absent' && (!prior || prior.status === 'present');
 
-  const timeIn = status === 'present' ? (validTime(body.timeIn) ? body.timeIn : '07:00') : null;
-  const timeOut = status === 'present' ? (validTime(body.timeOut) ? body.timeOut : '16:00') : null;
+  const shiftCfg = status === 'present' ? await getShiftConfig(sb) : null;
+  const timeIn = status === 'present' ? (validTime(body.timeIn) ? body.timeIn : (shiftCfg?.shift_start || '07:00')) : null;
+  const timeOut = status === 'present' ? (validTime(body.timeOut) ? body.timeOut : (shiftCfg?.shift_end || '16:00')) : null;
 
   let wageCalc = null;
   if (status === 'present' && timeIn && timeOut) {
@@ -1561,7 +1565,7 @@ app.get('/api/admin/overview', async (c) => {
   const today = validDate(c.req.query('today')) ? c.req.query('today') : '';
 
   const dateStart = month ? `${year}-${month}-01` : `${year}-01-01`;
-  const dateEnd = month ? `${year}-${month}-31` : `${year}-12-31`;
+  const dateEnd = month ? getMonthEndDateIso(year, month) : `${year}-12-31`;
 
   const [{ data: workers }, { data: records }, { data: extraMeta }, { data: timeMeta }, { data: supRows }, companiesList, shiftConfig] = await Promise.all([
     sb.from('workers').select('id, name, department').eq('active', true).order('name'),
@@ -1601,13 +1605,14 @@ app.get('/api/admin/overview', async (c) => {
     if (!dailyBuckets[d]) {
       dailyBuckets[d] = {
         date: d,
-        company: { dutyHours: 0, overtimeHours: 0, wage: 0, present: 0, late: 0, absent: 0, noWork: 0 },
-        contract: { dutyHours: 0, overtimeHours: 0, wage: 0, present: 0, late: 0, absent: 0, noWork: 0 },
+        company: { dutyHours: 0, overtimeHours: 0, wage: 0, present: 0, late: 0, absent: 0, noWork: 0, timedPresent: 0 },
+        contract: { dutyHours: 0, overtimeHours: 0, wage: 0, present: 0, late: 0, absent: 0, noWork: 0, timedPresent: 0 },
       };
     }
     return dailyBuckets[d];
   };
 
+  const presentSet = new Set();
   for (const r of records || []) {
     if (r.leave_type === 'no_work' || r.status === 'no_work') {
       r.status = 'no_work';
@@ -1619,6 +1624,7 @@ app.get('/api/admin/overview', async (c) => {
     const dayBucket = r.date ? ensureDay(r.date)[wt] : null;
     if (r.status === 'present') {
       w.presentDays++;
+      if (r.date) presentSet.add(`${r.worker_id}:${r.date}`);
       if (dayBucket) dayBucket.present++;
       if (r.is_late) {
         w.lateDays++;
@@ -1636,9 +1642,24 @@ app.get('/api/admin/overview', async (c) => {
     }
   }
 
+  let todayRecs = [];
+  if (today) {
+    const { data: tRecs } = await sb.from('attendance').select('worker_id, status, leave_type, is_late').eq('date', today);
+    todayRecs = (tRecs || []).filter((r) => Boolean(workerInfoMap[r.worker_id]));
+  }
+  const todayPresentSet = new Set();
+  for (const r of todayRecs) {
+    if (r.leave_type === 'no_work' || r.status === 'no_work') {
+      r.status = 'no_work';
+      r.leave_type = null;
+    }
+    if (r.status === 'present') todayPresentSet.add(r.worker_id);
+  }
+
   const wageMap = {};
   const siteCounts = {};
   let todayLoggedHours = 0;
+  let todayTimedCount = 0;
   let todayPendingOut = 0;
   let todayClockedIn = 0;
   const todayTimeMap = {};
@@ -1646,20 +1667,23 @@ app.get('/api/admin/overview', async (c) => {
   for (const t of timeMeta || []) {
     const parts = t.key.split(':');
     const wid = parts[1], date = parts[2];
+    if (!byWorker[wid]) continue;
     try {
       const tv = JSON.parse(t.value);
-      if (today && date === today) {
+      if (today && date === today && todayPresentSet.has(wid)) {
         todayTimeMap[wid] = tv;
         if (tv.time_in) todayClockedIn++;
         if (tv.time_in && !tv.time_out) todayPendingOut++;
-        todayLoggedHours += (tv.duty_hours || 0) + (tv.overtime_hours || 0);
+        todayLoggedHours += (Number(tv.duty_hours) || 0) + (Number(tv.overtime_hours) || 0);
+        todayTimedCount++;
       }
       if (date < dateStart || date > dateEnd) continue;
+      if (!presentSet.has(`${wid}:${date}`)) continue;
       if (!wageMap[wid]) wageMap[wid] = { totalDutyHours: 0, totalOvertimeHours: 0, totalDailyWage: 0, totalOvertimeWage: 0 };
-      const dHrs = tv.duty_hours || 0;
-      const oHrs = tv.overtime_hours || 0;
-      const dWage = tv.daily_wage || 0;
-      const oWage = tv.overtime_wage || 0;
+      const dHrs = Number(tv.duty_hours) || 0;
+      const oHrs = Number(tv.overtime_hours) || 0;
+      const dWage = Number(tv.daily_wage) || 0;
+      const oWage = Number(tv.overtime_wage) || 0;
       wageMap[wid].totalDutyHours += dHrs;
       wageMap[wid].totalOvertimeHours += oHrs;
       wageMap[wid].totalDailyWage += dWage;
@@ -1670,6 +1694,7 @@ app.get('/api/admin/overview', async (c) => {
       db.dutyHours += dHrs;
       db.overtimeHours += oHrs;
       db.wage += dWage + oWage;
+      db.timedPresent++;
 
       if (tv.site && typeof tv.site === 'string') {
         const sName = tv.site.trim();
@@ -1718,14 +1743,25 @@ app.get('/api/admin/overview', async (c) => {
 
   let todayStats = null;
   if (today) {
-    const { data: tRecs } = await sb.from('attendance').select('worker_id, status, leave_type, is_late').eq('date', today);
     const absentTodayList = [];
-    for (const r of tRecs || []) {
-      if (r.leave_type === 'no_work' || r.status === 'no_work') {
-        r.status = 'no_work';
-        r.leave_type = null;
-      }
-      if (r.status === 'absent') {
+    const byScope = {
+      company: { present: 0, late: 0, onTime: 0, absent: 0, noWork: 0, totalWorkers: 0 },
+      contract: { present: 0, late: 0, onTime: 0, absent: 0, noWork: 0, totalWorkers: 0 },
+    };
+    for (const w of workers || []) {
+      const wt = workerTypeMap[w.id] || 'company';
+      byScope[wt].totalWorkers++;
+    }
+    for (const r of todayRecs) {
+      const wt = workerTypeMap[r.worker_id] || 'company';
+      if (r.status === 'present') {
+        byScope[wt].present++;
+        if (r.is_late) byScope[wt].late++;
+        else byScope[wt].onTime++;
+      } else if (r.status === 'no_work') {
+        byScope[wt].noWork++;
+      } else if (r.status === 'absent') {
+        byScope[wt].absent++;
         const wInfo = workerInfoMap[r.worker_id];
         if (wInfo) {
           absentTodayList.push({
@@ -1737,18 +1773,18 @@ app.get('/api/admin/overview', async (c) => {
         }
       }
     }
-    const presentRecs = (tRecs || []).filter((r) => r.status === 'present');
-    const present = presentRecs.length;
-    const late = presentRecs.filter((r) => r.is_late).length;
-    const absent = (tRecs || []).filter((r) => r.status === 'absent').length;
-    const noWork = (tRecs || []).filter((r) => r.status === 'no_work').length;
-    // Fallback if present records exist without meta hours
-    if (todayLoggedHours === 0 && present > 0) {
-      todayLoggedHours = present * (shiftConfig?.work_hours || 8);
+    const present = byScope.company.present + byScope.contract.present;
+    const late = byScope.company.late + byScope.contract.late;
+    const absent = byScope.company.absent + byScope.contract.absent;
+    const noWork = byScope.company.noWork + byScope.contract.noWork;
+    const defaultShiftHrs = Number(shiftConfig?.work_hours) > 0 ? Number(shiftConfig.work_hours) : 8;
+    // Fill fallback hours only for present workers missing time metadata
+    if (present > todayTimedCount) {
+      todayLoggedHours += (present - todayTimedCount) * defaultShiftHrs;
     }
     const clockedOrMarked = Math.max(todayClockedIn, present);
     todayStats = {
-      marked: (tRecs || []).length,
+      marked: todayRecs.length,
       present,
       onTime: Math.max(0, present - late),
       late,
@@ -1758,8 +1794,10 @@ app.get('/api/admin/overview', async (c) => {
       loggedHours: Math.round(todayLoggedHours * 10) / 10,
       clockedIn: clockedOrMarked,
       pendingClockOut: todayPendingOut,
-      unmarked: Math.max(0, (workers || []).length - (tRecs || []).length),
+      unmarked: Math.max(0, (workers || []).length - todayRecs.length),
       absentTodayList,
+      company: byScope.company,
+      contract: byScope.contract,
     };
   }
 
@@ -1770,10 +1808,12 @@ app.get('/api/admin/overview', async (c) => {
     let pMonth = Number(month) - 1;
     if (pMonth < 1) { pMonth = 12; pYear -= 1; }
     const pM = String(pMonth).padStart(2, '0');
-    const { data: pRecs } = await sb.from('attendance').select('status, leave_type')
-      .gte('date', `${pYear}-${pM}-01`).lte('date', `${pYear}-${pM}-31`);
+    const pEnd = getMonthEndDateIso(pYear, pMonth);
+    const { data: pRecs } = await sb.from('attendance').select('worker_id, status, leave_type')
+      .gte('date', `${pYear}-${pM}-01`).lte('date', pEnd);
     let pPres = 0, pAbs = 0;
     for (const r of pRecs || []) {
+      if (!workerInfoMap[r.worker_id]) continue;
       if (r.leave_type === 'no_work' || r.status === 'no_work') continue;
       if (r.status === 'present') pPres++;
       else pAbs++;
@@ -1783,12 +1823,14 @@ app.get('/api/admin/overview', async (c) => {
     }
   }
 
-  const defaultShiftHrs = shiftConfig?.work_hours || 8;
+  const defaultShiftHrs = Number(shiftConfig?.work_hours) > 0 ? Number(shiftConfig.work_hours) : 8;
   const dailySeries = Object.values(dailyBuckets)
     .sort((a, b) => a.date.localeCompare(b.date))
     .map((d) => {
-      const coDuty = d.company.dutyHours > 0 ? d.company.dutyHours : (d.company.present * defaultShiftHrs);
-      const ctDuty = d.contract.dutyHours > 0 ? d.contract.dutyHours : (d.contract.present * defaultShiftHrs);
+      const coMissing = Math.max(0, d.company.present - (d.company.timedPresent || 0));
+      const ctMissing = Math.max(0, d.contract.present - (d.contract.timedPresent || 0));
+      const coDuty = d.company.dutyHours + coMissing * defaultShiftHrs;
+      const ctDuty = d.contract.dutyHours + ctMissing * defaultShiftHrs;
       return {
         date: d.date,
         company: {
@@ -1855,14 +1897,18 @@ app.get('/api/admin/attendance-details', async (c) => {
   const dates = buildIsoDateRange(start, end);
   const effectiveEnd = dates[dates.length - 1] || end;
 
-  const [{ data: workers }, { data: records }, { data: holidayRows }, { data: extraMeta }, { data: timeMeta }, shiftConfig] = await Promise.all([
+  const [{ data: workers }, recordsRes, { data: holidayRows }, { data: extraMeta }, { data: timeMeta }, shiftConfig] = await Promise.all([
     sb.from('workers').select('id, name, department').eq('active', true).order('name'),
-    sb.from('attendance').select('worker_id, date, status, leave_type, is_late, notes').gte('date', start).lte('date', effectiveEnd),
+    sb.from('attendance').select('worker_id, date, status, leave_type, is_late, notes, time_in, time_out, duty_hours, overtime_hours').gte('date', start).lte('date', effectiveEnd),
     sb.from('holidays').select('date, name, type').gte('date', start).lte('date', effectiveEnd),
     sb.from('meta').select('key, value').like('key', 'worker_extra:%'),
     sb.from('meta').select('key, value').like('key', 'time:%'),
     getShiftConfig(sb),
   ]);
+  let records = recordsRes?.data;
+  if (recordsRes?.error) {
+    ({ data: records } = await sb.from('attendance').select('worker_id, date, status, leave_type, is_late, notes').gte('date', start).lte('date', effectiveEnd));
+  }
 
   const extraMap = {};
   for (const e of extraMeta || []) {
@@ -1905,6 +1951,10 @@ app.get('/api/admin/attendance-details', async (c) => {
       leaveType: normLeave,
       isLate: Boolean(r.is_late && normStatus === 'late'),
       notes: r.notes || '',
+      timeIn: r.time_in || null,
+      timeOut: r.time_out || null,
+      dutyHours: r.duty_hours,
+      overtimeHours: r.overtime_hours,
     };
   }
 
@@ -1956,10 +2006,12 @@ app.get('/api/admin/attendance-details', async (c) => {
         continue;
       }
 
-      const dHrs = tv?.duty_hours != null
-        ? Number(tv.duty_hours)
+      const rawDuty = tv?.duty_hours != null ? Number(tv.duty_hours) : rec.dutyHours;
+      const rawOt = tv?.overtime_hours != null ? Number(tv.overtime_hours) : rec.overtimeHours;
+      const dHrs = rawDuty != null
+        ? Number(rawDuty)
         : ((rec.status === 'present' || rec.status === 'late') ? defaultShiftHrs : 0);
-      const oHrs = Number(tv?.overtime_hours || 0);
+      const oHrs = Number(rawOt || 0);
       const site = tv?.site && typeof tv.site === 'string' ? tv.site.trim() : null;
 
       if (site) siteCounts[site] = (siteCounts[site] || 0) + 1;
@@ -1992,8 +2044,8 @@ app.get('/api/admin/attendance-details', async (c) => {
       recordsByDate[d] = {
         status: rec.status,
         leaveType: rec.leaveType,
-        timeIn: tv?.time_in || null,
-        timeOut: tv?.time_out || null,
+        timeIn: tv?.time_in || rec.timeIn || null,
+        timeOut: tv?.time_out || rec.timeOut || null,
         dutyHours: Math.round(dHrs * 100) / 100,
         overtimeHours: Math.round(oHrs * 100) / 100,
         site,
@@ -2269,7 +2321,7 @@ app.get('/api/admin/worker/:id/payslip', async (c) => {
   if (!worker.worker_type) worker.worker_type = 'company';
 
   const dateStart = `${year}-${month}-01`;
-  const dateEnd = `${year}-${month}-31`;
+  const dateEnd = getMonthEndDateIso(year, month);
   const daysInMonth = getDaysInMonth(`${year}-${month}-01`);
 
   let { data: records } = await sb.from('attendance')
@@ -2285,11 +2337,12 @@ app.get('/api/admin/worker/:id/payslip', async (c) => {
   }
 
   const shiftCfg = await getShiftConfig(sb);
-  const workHrs = Number(shiftCfg.work_hours) || 8;
+  const workHrs = Number(shiftCfg.work_hours) > 0 ? Number(shiftCfg.work_hours) : 8;
 
   let presentDays = 0, absentDays = 0, lateDays = 0, noWorkDays = 0;
   let totalDutyHours = 0, totalOvertimeHours = 0;
   let totalDutyWage = 0, totalOvertimeWage = 0;
+  const leaveCounts = { ml: 0, annual: 0, emergency: 0, workRelated: 0, casual: 0, unpaid: 0, unspecified: 0 };
 
   for (const r of records) {
     if (r.leave_type === 'no_work' || r.status === 'no_work') {
@@ -2308,12 +2361,17 @@ app.get('/api/admin/worker/:id/payslip', async (c) => {
       noWorkDays++;
     } else {
       absentDays++;
+      const lt = r.leave_type || 'unspecified';
+      const lk = lt === 'work_related' ? 'workRelated' : lt;
+      if (lk in leaveCounts) leaveCounts[lk]++;
+      else leaveCounts.unspecified++;
     }
   }
 
   const basic = Number(worker.basic_salary) || 0;
   const allow = Number(worker.allowance) || 0;
-  const isContract = worker.worker_type === 'contract';
+  const addlAllow = Number(worker.additional_allowance) || 0;
+  const isContract = worker.worker_type === 'contract' || worker.department === 'Ext. Manpower';
 
   let hourlyRate, otRateVal;
   if (isContract) {
@@ -2324,25 +2382,40 @@ app.get('/api/admin/worker/:id/payslip', async (c) => {
     otRateVal = Number(worker.ot_rate) || (basic > 0 ? basic / (daysInMonth * workHrs) : 0);
   }
 
-  const totalSalary = Math.round((totalDutyWage + totalOvertimeWage) * 100) / 100;
+  const payrollCalc = computeWorkerPayroll({
+    ...worker,
+    ...leaveCounts,
+    presentDays,
+    absentDays,
+    noWorkDays,
+    totalDutyHours,
+    totalOvertimeHours,
+    totalDailyWage: totalDutyWage,
+    totalOvertimeWage,
+  }, { year, month, daysInMonth, mp: 1 });
 
   return c.json({
     worker: {
       id: worker.id, name: worker.name, department: worker.department,
       designation: worker.designation || '', worker_type: worker.worker_type,
       doj: worker.doj || (worker.created_at ? worker.created_at.split('T')[0] : ''),
+      additional_allowance: addlAllow,
     },
     month, year, daysInMonth,
     salary: {
-      basic, allowance: allow,
+      basic, allowance: allow, additional_allowance: addlAllow,
       hourlyRate: Math.round(hourlyRate * 100) / 100,
       otRate: Math.round(otRateVal * 100) / 100,
       presentDays, absentDays, lateDays, noWorkDays,
+      ...leaveCounts,
+      unpaidAbsentDays: payrollCalc.unpaidAbsentDays,
+      paidLeaveDays: payrollCalc.paidLeaveDays,
+      deduction: payrollCalc.deduction,
       totalDutyHours: Math.round(totalDutyHours * 100) / 100,
       totalOvertimeHours: Math.round(totalOvertimeHours * 100) / 100,
       dutyWage: Math.round(totalDutyWage * 100) / 100,
       overtimeWage: Math.round(totalOvertimeWage * 100) / 100,
-      totalSalary,
+      totalSalary: payrollCalc.netPay,
     },
   });
 });
@@ -2360,7 +2433,7 @@ app.get('/api/admin/report/all.csv', async (c) => {
   const period = month ? `${year}-${month}` : year;
 
   const dateStart = month ? `${year}-${month}-01` : `${year}-01-01`;
-  const dateEnd = month ? `${year}-${month}-31` : `${year}-12-31`;
+  const dateEnd = month ? getMonthEndDateIso(year, month) : `${year}-12-31`;
 
   const { data: workers } = await sb.from('workers').select('id, name, department').eq('active', true).order('name');
   const { data: records } = await sb.from('attendance').select('worker_id, status, leave_type').gte('date', dateStart).lte('date', dateEnd);

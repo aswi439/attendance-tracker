@@ -984,7 +984,11 @@ export default function AdminPresentAbsentPage({ yearsList }) {
                           {derived.filteredWorkers.reduce((s, w) => s + w.summary.absent, 0)}
                         </td>
                         <td className="num pa-sticky-right pa-col-pct" style={{ fontWeight: 800 }}>
-                          {derived.kpis.overallPct != null ? `${derived.kpis.overallPct}%` : '–'}
+                          {(() => {
+                            const fp = derived.filteredWorkers.reduce((s, w) => s + w.summary.present, 0);
+                            const fa = derived.filteredWorkers.reduce((s, w) => s + w.summary.absent, 0);
+                            return fp + fa > 0 ? `${Math.round((fp / (fp + fa)) * 1000) / 10}%` : '–';
+                          })()}
                         </td>
                       </tr>
                     </tfoot>

@@ -341,15 +341,29 @@ export default function AdminExecutiveDashboard({
     const totalHrsLogged = Math.round((dutyHrs + otHrs) * 10) / 10;
     const otSharePct = totalHrsLogged > 0 ? Math.round((otHrs / totalHrsLogged) * 1000) / 10 : 0;
 
-    // Company vs External wages & Overheads
-    const companyWages = Math.round(
-      (scope === 'contract' ? 0 : companyRows.reduce((s, r) => s + (r.totalWage || 0), 0)) *
-        (timeRange === 'monthly' ? 1 : rangeScaleFactor)
-    );
-    const extWages = Math.round(
-      (scope === 'company' ? 0 : extRows.reduce((s, r) => s + (r.totalWage || 0), 0)) *
-        (timeRange === 'monthly' ? 1 : rangeScaleFactor)
-    );
+    // Company vs External wages & Overheads (use exact targetDay / weekSlice wages in daily & weekly modes)
+    const fullCompanyWages = scope === 'contract' ? 0 : companyRows.reduce((s, r) => s + (r.totalWage || 0), 0);
+    const fullExtWages = scope === 'company' ? 0 : extRows.reduce((s, r) => s + (r.totalWage || 0), 0);
+    const periodDaysInSpan = month ? new Date(Number(year), Number(month), 0).getDate() : 365;
+
+    let companyWages;
+    let extWages;
+    let overheadScale = 1;
+    if (timeRange === 'daily') {
+      const todayIso = todayStr();
+      const targetDay = rawSeries.find((d) => d.date === todayIso) || rawSeries[rawSeries.length - 1];
+      companyWages = scope === 'contract' ? 0 : Math.round(targetDay?.company?.wage || 0);
+      extWages = scope === 'company' ? 0 : Math.round(targetDay?.contract?.wage || 0);
+      overheadScale = 1 / Math.max(1, periodDaysInSpan);
+    } else if (timeRange === 'weekly') {
+      const slice = rawSeries.slice(-7);
+      companyWages = scope === 'contract' ? 0 : Math.round(slice.reduce((s, d) => s + (d.company?.wage || 0), 0));
+      extWages = scope === 'company' ? 0 : Math.round(slice.reduce((s, d) => s + (d.contract?.wage || 0), 0));
+      overheadScale = Math.min(1, 7 / Math.max(1, periodDaysInSpan));
+    } else {
+      companyWages = Math.round(fullCompanyWages);
+      extWages = Math.round(fullExtWages);
+    }
     const fullFixedOverheads = scopedRows.reduce((s, r) => {
       const hrs = (r.totalDutyHours || 0) + (r.totalOvertimeHours || 0);
       return (
@@ -360,7 +374,7 @@ export default function AdminExecutiveDashboard({
         (r.additional_allowance || 0) * mp
       );
     }, 0);
-    const fixedOverheads = Math.round(fullFixedOverheads * (timeRange === 'monthly' ? 1 : rangeScaleFactor));
+    const fixedOverheads = Math.round(fullFixedOverheads * overheadScale);
     const displayWages = Math.round(totalWages);
     const totalSpend = companyWages + extWages + fixedOverheads;
 
@@ -381,18 +395,20 @@ export default function AdminExecutiveDashboard({
       const targetDay = rawSeries.find((d) => d.date === todayIso) || rawSeries[rawSeries.length - 1];
       const tb = targetDay ? extractBucket(targetDay) : null;
       const isViewingTodayMonth = !month || todayIso.startsWith(`${year}-${month}-`);
+      const scopedToday =
+        scope === 'company' ? data?.todayStats?.company : scope === 'contract' ? data?.todayStats?.contract : data?.todayStats;
       const useTodayStats =
         isViewingTodayMonth &&
-        data?.todayStats &&
-        ((data.todayStats.present || 0) + (data.todayStats.absent || 0) > 0);
+        scopedToday &&
+        ((scopedToday.present || 0) + (scopedToday.absent || 0) > 0);
       if (tb && tb.present + tb.absent > 0) {
         periodPresent = tb.present;
         periodAbsent = tb.absent;
         periodLate = tb.late || 0;
       } else if (useTodayStats) {
-        periodPresent = data.todayStats.present || 0;
-        periodAbsent = data.todayStats.absent || 0;
-        periodLate = data.todayStats.late || 0;
+        periodPresent = scopedToday.present || 0;
+        periodAbsent = scopedToday.absent || 0;
+        periodLate = scopedToday.late || 0;
       } else {
         periodPresent = 0;
         periodAbsent = 0;
@@ -1362,7 +1378,13 @@ export default function AdminExecutiveDashboard({
                 </div>
                 <div className="ad-leave-stat-row">
                   <span>Staff Available</span>
-                  <strong>{Math.max(0, metrics.scopedCount - (ts.absent || 0))} / {metrics.scopedCount}</strong>
+                  <strong>
+                    {Math.max(
+                      0,
+                      metrics.scopedCount -
+                        (scope === 'company' ? (ts.company?.absent || 0) : scope === 'contract' ? (ts.contract?.absent || 0) : (ts.absent || 0))
+                    )} / {metrics.scopedCount}
+                  </strong>
                 </div>
               </div>
             </div>

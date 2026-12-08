@@ -69,7 +69,7 @@ async function generateFilteredPDF(data, year, id, periodInfo) {
     r.totalOvertimeHours > 0 ? `AED ${((r.totalOvertimeWage || 0) / r.totalOvertimeHours).toFixed(2)}` : '–',
     r.totalDailyWage ? `AED ${Number(r.totalDailyWage).toFixed(2)}` : '–',
     r.totalOvertimeWage ? `AED ${Number(r.totalOvertimeWage).toFixed(2)}` : '–',
-    worker.additional_allowance ? `AED ${Number(worker.additional_allowance).toFixed(2)}` : '–',
+    worker.additional_allowance ? `AED ${(Number(worker.additional_allowance) * (r.monthsCount ?? 1)).toFixed(2)}` : '–',
     r.totalWage ? `AED ${Number(r.totalWage).toFixed(2)}` : (r.totalDailyWage || r.totalOvertimeWage ? `AED ${(Number(r.totalDailyWage || 0) + Number(r.totalOvertimeWage || 0)).toFixed(2)}` : '–'),
     r.ml ?? 0,
     r.annual ?? 0,
@@ -93,7 +93,7 @@ async function generateFilteredPDF(data, year, id, periodInfo) {
       totals.otHrs > 0 ? `AED ${((totals.otWage || 0) / totals.otHrs).toFixed(2)}` : '–',
       totals.dutyWage ? `AED ${Number(totals.dutyWage).toFixed(2)}` : '–',
       totals.otWage ? `AED ${Number(totals.otWage).toFixed(2)}` : '–',
-      worker.additional_allowance ? `AED ${(Number(worker.additional_allowance) * (summaryRows || []).length).toFixed(2)}` : '–',
+      worker.additional_allowance ? `AED ${(Number(worker.additional_allowance) * (totals.monthsCount ?? (summaryRows || []).length)).toFixed(2)}` : '–',
       totals.totalWage ? `AED ${Number(totals.totalWage).toFixed(2)}` : '–',
       totals.ml ?? 0,
       totals.ann ?? 0,
@@ -166,7 +166,7 @@ async function generateFilteredXLSX(data, year, id, periodInfo) {
     'OT Pay/Hr (AED)': r.totalOvertimeHours > 0 ? Math.round(((r.totalOvertimeWage || 0) / r.totalOvertimeHours) * 100) / 100 : 0,
     'Duty Pay (AED)': r.totalDailyWage ?? 0,
     'OT Pay (AED)': r.totalOvertimeWage ?? 0,
-    'Addl. Allowance (AED)': data?.worker?.additional_allowance ?? 0,
+    'Addl. Allowance (AED)': (data?.worker?.additional_allowance ?? 0) * (r.monthsCount ?? 1),
     'Total Wages (AED)': r.totalWage ?? (Number(r.totalDailyWage || 0) + Number(r.totalOvertimeWage || 0)),
     'Medical Leave': r.ml ?? 0,
     'Annual Leave': r.annual ?? 0,
@@ -191,7 +191,7 @@ async function generateFilteredXLSX(data, year, id, periodInfo) {
       'OT Pay/Hr (AED)': totals.otHrs > 0 ? Math.round(((totals.otWage || 0) / totals.otHrs) * 100) / 100 : 0,
       'Duty Pay (AED)': totals.dutyWage ?? 0,
       'OT Pay (AED)': totals.otWage ?? 0,
-      'Addl. Allowance (AED)': (data?.worker?.additional_allowance ?? 0) * (summaryRows || []).length,
+      'Addl. Allowance (AED)': (data?.worker?.additional_allowance ?? 0) * (totals.monthsCount ?? (summaryRows || []).length),
       'Total Wages (AED)': totals.totalWage ?? 0,
       'Medical Leave': totals.ml ?? 0,
       'Annual Leave': totals.ann ?? 0,
@@ -251,7 +251,7 @@ function generateFilteredCSV(data, year, id, periodInfo) {
         r.totalOvertimeHours > 0 ? ((r.totalOvertimeWage || 0) / r.totalOvertimeHours).toFixed(2) : 0,
         r.totalDailyWage ?? 0,
         r.totalOvertimeWage ?? 0,
-        worker.additional_allowance ?? 0,
+        (worker.additional_allowance ?? 0) * (r.monthsCount ?? 1),
         r.totalWage ?? (Number(r.totalDailyWage || 0) + Number(r.totalOvertimeWage || 0)),
         r.ml ?? 0,
         r.annual ?? 0,
@@ -278,7 +278,7 @@ function generateFilteredCSV(data, year, id, periodInfo) {
       totals.otHrs > 0 ? ((totals.otWage || 0) / totals.otHrs).toFixed(2) : 0,
       totals.dutyWage ?? 0,
       totals.otWage ?? 0,
-      (worker.additional_allowance ?? 0) * (summaryRows || []).length,
+      (worker.additional_allowance ?? 0) * (totals.monthsCount ?? (summaryRows || []).length),
       totals.totalWage ?? 0,
       totals.ml ?? 0,
       totals.ann ?? 0,
@@ -353,10 +353,20 @@ async function generatePaySlip(id, year, month) {
     ...w,
     basic_salary: s.basic || 0,
     allowance: s.allowance || 0,
-    additional_allowance: Number(w.additional_allowance || 0),
+    additional_allowance: Number(s.additional_allowance ?? w.additional_allowance ?? 0),
     duty_rate_hr: s.hourlyRate || 0,
     ot_rate: s.otRate || 0,
+    presentDays: s.presentDays || 0,
     absentDays: s.absentDays || 0,
+    noWorkDays: s.noWorkDays || 0,
+    ml: s.ml || 0,
+    annual: s.annual || 0,
+    emergency: s.emergency || 0,
+    workRelated: s.workRelated || 0,
+    casual: s.casual || 0,
+    unpaid: s.unpaid || 0,
+    unspecified: s.unspecified || 0,
+    unpaidAbsentDays: s.unpaidAbsentDays,
     totalDutyHours: s.totalDutyHours || 0,
     totalOvertimeHours: s.totalOvertimeHours || 0,
     totalDailyWage: s.dutyWage || 0,
@@ -387,11 +397,12 @@ const HALF_LABELS = ['H1 (Jan–Jun)', 'H2 (Jul–Dec)'];
 
 function aggregateMonths(monthly, groups) {
   return groups.map(({ label, months: mlist }) => {
-    const agg = { label, presentDays: 0, lateDays: 0, absentDays: 0, noWorkDays: 0, ml: 0, annual: 0, emergency: 0, workRelated: 0, casual: 0, unpaid: 0, unspecified: 0, totalDutyHours: 0, totalOvertimeHours: 0, sundayOtHours: 0, holidayOtHours: 0, totalDailyWage: 0, totalOvertimeWage: 0, totalWage: 0, hasData: false };
+    const agg = { label, monthsCount: 0, presentDays: 0, lateDays: 0, absentDays: 0, noWorkDays: 0, ml: 0, annual: 0, emergency: 0, workRelated: 0, casual: 0, unpaid: 0, unspecified: 0, totalDutyHours: 0, totalOvertimeHours: 0, sundayOtHours: 0, holidayOtHours: 0, totalDailyWage: 0, totalOvertimeWage: 0, totalWage: 0, hasData: false };
     for (const m of mlist) {
       const mm = monthly.find((r) => r.month === String(m).padStart(2, '0'));
       if (!mm) continue;
       agg.hasData = true;
+      agg.monthsCount++;
       agg.presentDays += mm.presentDays;
       agg.lateDays += mm.lateDays || 0;
       agg.absentDays += mm.absentDays;
@@ -503,14 +514,23 @@ export default function WorkerDetail({ me, onSignOut }) {
   for (const h of holidays) holidayMap[h.date] = { name: h.name, type: h.type || 'government' };
 
   const avgArrival = (() => {
-    const presentRecords = (data?.records || []).filter((r) => r.status === 'present' && r.recorded_at);
+    const presentRecords = (data?.records || []).filter((r) => r.status === 'present' && (r.time_in || r.recorded_at));
     if (presentRecords.length === 0) return null;
     let totalMin = 0;
+    let count = 0;
     for (const r of presentRecords) {
-      const d = new Date(r.recorded_at);
-      totalMin += d.getHours() * 60 + d.getMinutes();
+      if (r.time_in && /^\d{1,2}:\d{2}$/.test(r.time_in)) {
+        const [hh, mm] = r.time_in.split(':').map(Number);
+        totalMin += hh * 60 + (mm || 0);
+        count++;
+      } else if (r.recorded_at) {
+        const d = new Date(r.recorded_at);
+        totalMin += d.getHours() * 60 + d.getMinutes();
+        count++;
+      }
     }
-    const avg = Math.round(totalMin / presentRecords.length);
+    if (count === 0) return null;
+    const avg = Math.round(totalMin / count);
     const h = Math.floor(avg / 60);
     const m = avg % 60;
     const ampm = h >= 12 ? 'PM' : 'AM';
@@ -846,6 +866,7 @@ export default function WorkerDetail({ me, onSignOut }) {
       ca: 0,
       un: 0,
       us: 0,
+      monthsCount: 0,
       pct: null,
     };
     for (const r of summaryRows) {
@@ -853,6 +874,7 @@ export default function WorkerDetail({ me, onSignOut }) {
       t.late += r.lateDays || 0;
       t.a += r.absentDays || 0;
       t.noWork += r.noWorkDays || 0;
+      t.monthsCount += r.monthsCount != null ? r.monthsCount : (r.presentDays || r.absentDays || r.noWorkDays ? 1 : 0);
       t.dutyHrs += r.totalDutyHours || 0;
       t.otHrs += r.totalOvertimeHours || 0;
       t.sundayOtHours += r.sundayOtHours || 0;
@@ -1427,7 +1449,7 @@ export default function WorkerDetail({ me, onSignOut }) {
                             <td className="num">{row.totalOvertimeHours > 0 ? ((row.totalOvertimeWage || 0) / row.totalOvertimeHours).toFixed(2) : '–'}</td>
                             <td className="num">{row.totalDailyWage ? fmtAED(row.totalDailyWage) : '–'}</td>
                             <td className="num">{row.totalOvertimeWage ? fmtAED(row.totalOvertimeWage) : '–'}</td>
-                            <td className="num">{data.worker.additional_allowance ? fmtAED(data.worker.additional_allowance) : '–'}</td>
+                            <td className="num">{data.worker.additional_allowance && row.monthsCount > 0 ? fmtAED(data.worker.additional_allowance * row.monthsCount) : '–'}</td>
                             {LEAVE_KEYS.map((k) => leaveCell(counts[k], k))}
                           </tr>
                         );
@@ -1454,7 +1476,7 @@ export default function WorkerDetail({ me, onSignOut }) {
                       <td className="num">{activePeriodInfo.totals?.otHrs > 0 ? ((activePeriodInfo.totals.otWage || 0) / activePeriodInfo.totals.otHrs).toFixed(2) : '–'}</td>
                       <td className="num">{fmtAED(activePeriodInfo.totals?.dutyWage)}</td>
                       <td className="num">{fmtAED(activePeriodInfo.totals?.otWage)}</td>
-                      <td className="num">{data.worker.additional_allowance ? fmtAED(data.worker.additional_allowance * (activePeriodInfo.summaryRows?.length || 0)) : '–'}</td>
+                      <td className="num">{data.worker.additional_allowance && activePeriodInfo.totals?.monthsCount ? fmtAED(data.worker.additional_allowance * activePeriodInfo.totals.monthsCount) : '–'}</td>
                       {LEAVE_KEYS.map((k) => leaveCell(activePeriodInfo.totals ? activePeriodInfo.totals[k === 'annual' ? 'ann' : k === 'emergency' ? 'emg' : k === 'work_related' ? 'wr' : k === 'casual' ? 'ca' : k === 'unpaid' ? 'un' : k === 'unspecified' ? 'us' : k] : 0, k))}
                     </tr>
                   </tfoot>

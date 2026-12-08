@@ -1,5 +1,6 @@
 // Shared calibrated A4 Payslip PDF generator using the AL TABA royal-blue template
 // Template native pixel dimensions: 724 x 1024 (exact A4 proportion 210mm x 297.01mm)
+import { computeWorkerPayroll } from './payrollCalc.js';
 
 const TPL_W = 724;
 const TPL_H = 1024;
@@ -116,21 +117,20 @@ export function drawPayslipPage(doc, assets, w, monthLabel, year, mp = 1, isFirs
   const otHrs = Number(w.totalOvertimeHours || 0);
   const dutyPay = Number(w.totalDailyWage || 0);
   const otPay = Number(w.totalOvertimeWage || 0);
-  const isContract = w.worker_type === 'contract';
+  const isContract = w.worker_type === 'contract' || w.department === 'Ext. Manpower';
   const dutyRate = dutyHrs > 0 ? dutyPay / dutyHrs : Number(w.duty_rate_hr || 0);
   const otRate = otHrs > 0 ? otPay / otHrs : Number(w.ot_rate || 0);
-  const basic = Number(w.basic_salary || 0);
-  const allowance = Number(w.allowance || 0);
-  const addlAllow = Number(w.additional_allowance || 0);
   const absent = Number(w.absentDays || 0);
   const doj = w.doj ? String(w.doj).slice(0, 10) : '–';
   const desig = w.designation || w.department || '–';
 
-  const totalEarnings = isContract
-    ? dutyPay + otPay + addlAllow
-    : (basic > 0 || allowance > 0 ? basic + allowance + addlAllow + otPay : dutyPay + otPay + addlAllow);
-  const totalDeductions = 0;
-  const netSalary = totalEarnings - totalDeductions;
+  const payroll = computeWorkerPayroll(w, { year, month: mp === 1 ? monthLabel : null, mp });
+  const basic = payroll.basic;
+  const allowance = payroll.allowance;
+  const addlAllow = payroll.addlAllow;
+  const totalEarnings = payroll.totalEarnings;
+  const totalDeductions = payroll.deduction;
+  const netSalary = payroll.netPay;
 
   const mName = mp === 1 ? (MONTHS[Number(monthLabel)] || String(monthLabel || '')) : String(monthLabel || '');
   const periodText = mName ? `${mName} ${year}` : String(year);
@@ -216,7 +216,10 @@ export function drawPayslipPage(doc, assets, w, monthLabel, year, mp = 1, isFirs
   drawRow(y(546.5), `${otHrs.toFixed(1)} hrs`, `${otRate.toFixed(2)} /hr`, otPay.toFixed(2));
 
   // Row 10: DEDUCTIONS Deduction (y = 591..623 -> 607.0)
-  drawRow(y(607.0), '–', '–', '0.00', false);
+  const dedLabel = totalDeductions > 0 && payroll.unpaidAbsentDays > 0
+    ? `${payroll.unpaidAbsentDays} unpaid ${payroll.unpaidAbsentDays === 1 ? 'day' : 'days'}`
+    : '–';
+  drawRow(y(607.0), dedLabel, '–', totalDeductions.toFixed(2), totalDeductions > 0);
 
   // ── 4. Summary Bar (y = 648..717; value row midpoint y = 696.5) ──
   const rSum = y(696.5);

@@ -7,6 +7,7 @@ import { LiquidNavbar } from '@/components/ui/liquid-glass-navbar';
 import TeamLanyardRail from '@/components/ui/team-lanyard-rail';
 import { BrandLogoHeader } from '../components/BrandIntro.jsx';
 import AdminExecutiveDashboard from '../components/AdminExecutiveDashboard.jsx';
+import { computeWorkerPayroll } from '../utils/payrollCalc.js';
 
 const AdminPresentAbsentPage = lazy(() => import('../components/AdminPresentAbsentPage.jsx'));
 
@@ -204,49 +205,42 @@ async function downloadExpense(fmt, eRows, mp, period, year, filterLabel) {
   }
 }
 
-const PAYROLL_EXPORT_COLS = ['#', 'Employee', 'ID', 'Department', 'Type', 'Designation', 'Duty Hrs', 'OT Hrs', 'Base Pay (AED)', 'OT Pay (AED)', 'Allowances (AED)', 'Net Pay (AED)'];
+const PAYROLL_EXPORT_COLS = ['#', 'Employee', 'ID', 'Department', 'Type', 'Designation', 'Duty Hrs', 'OT Hrs', 'Base Pay (AED)', 'OT Pay (AED)', 'Allowances (AED)', 'Deductions (AED)', 'Net Pay (AED)'];
 
-async function downloadPayrollReport(fmt, payrollWorkers, period, year, filterLabel) {
+async function downloadPayrollReport(fmt, payrollWorkers, period, year, filterLabel, monthNum) {
   const tag = filterLabel === 'all' ? 'All' : filterLabel === 'company' ? 'Company' : 'ExtWorkers';
   const fname = `Payroll_${tag}_${period}_${year}`;
   const rows = payrollWorkers.map((w, idx) => {
-    const isContract = w.worker_type === 'contract';
-    const dutyPay = w.totalDailyWage || 0;
-    const otPay = w.totalOvertimeWage || 0;
-    const addlAllow = Number(w.additional_allowance || 0);
-    const allowance = Number(w.allowance || 0);
-    const basic = Number(w.basic_salary || 0);
-    const basePay = isContract ? dutyPay : basic;
-    const allowancesTotal = isContract ? addlAllow : allowance + addlAllow;
-    const totalPay = isContract
-      ? dutyPay + otPay + addlAllow
-      : basic + allowance + addlAllow + otPay;
+    const calc = computeWorkerPayroll(w, { year, month: monthNum, mp: 1 });
     return [
       idx + 1,
       w.name,
       w.id || '–',
       w.department || '–',
-      isContract ? 'Contract' : 'Company',
+      calc.isContract ? 'Contract' : 'Company',
       w.designation || '–',
       Number((w.totalDutyHours || 0).toFixed(1)),
       Number((w.totalOvertimeHours || 0).toFixed(1)),
-      Math.round(basePay),
-      Math.round(otPay),
-      Math.round(allowancesTotal),
-      Math.round(totalPay),
+      Math.round(calc.basePay * 100) / 100,
+      Math.round(calc.otPay * 100) / 100,
+      Math.round(calc.allowancesTotal * 100) / 100,
+      Math.round(calc.deduction * 100) / 100,
+      Math.round(calc.netPay * 100) / 100,
     ];
   });
 
+  const sumCol = (ci) => Math.round(rows.reduce((s, r) => s + (Number(r[ci]) || 0), 0) * 100) / 100;
   const totals = [
     '',
     `Total (${rows.length})`,
     '', '', '', '',
     Number(rows.reduce((s, r) => s + (Number(r[6]) || 0), 0).toFixed(1)),
     Number(rows.reduce((s, r) => s + (Number(r[7]) || 0), 0).toFixed(1)),
-    rows.reduce((s, r) => s + (Number(r[8]) || 0), 0),
-    rows.reduce((s, r) => s + (Number(r[9]) || 0), 0),
-    rows.reduce((s, r) => s + (Number(r[10]) || 0), 0),
-    rows.reduce((s, r) => s + (Number(r[11]) || 0), 0),
+    sumCol(8),
+    sumCol(9),
+    sumCol(10),
+    sumCol(11),
+    sumCol(12),
   ];
 
   if (fmt === 'pdf') {
@@ -423,6 +417,20 @@ export default function Admin({ me, onSignOut, initialTab = 'dashboard' }) {
   const [paySearch, setPaySearch] = useState('');
   const [payTypeFilter, setPayTypeFilter] = useState('all');
   const [downloadingAll, setDownloadingAll] = useState(false);
+
+  // Keep Payroll month/year synchronized with Dashboard/Expense filter and ensure Payroll always views a single month
+  useEffect(() => {
+    setPayYear(String(year));
+    if (month) {
+      setPayMonth(String(Number(month)));
+    }
+  }, [year, month]);
+
+  useEffect(() => {
+    if (activeTab === 'payroll' && !month) {
+      setMonth(String(payMonth).padStart(2, '0'));
+    }
+  }, [activeTab, month, payMonth]);
   const [scrolled, setScrolled] = useState(false);
   const workersSectionRef = useRef(null);
 
@@ -839,7 +847,7 @@ export default function Admin({ me, onSignOut, initialTab = 'dashboard' }) {
         const sumWages = eRows.reduce((s, r) => s + (r.totalWage || 0), 0);
         const sumAdditional = eRows.reduce((s, r) => {
           const totalHrs = (r.totalDutyHours || 0) + (r.totalOvertimeHours || 0);
-          return s + ((r.rov_monthly || 0) * mp) + ((r.transport_monthly || 0) * mp) + ((r.other_expense_hr || 0) * totalHrs);
+          return s + ((r.rov_monthly || 0) * mp) + ((r.transport_monthly || 0) * mp) + ((r.other_expense_hr || 0) * totalHrs) + ((r.additional_allowance || 0) * mp);
         }, 0);
         const sumTotal = sumWages + sumAdditional;
 
@@ -1027,7 +1035,7 @@ export default function Admin({ me, onSignOut, initialTab = 'dashboard' }) {
       })()}
 
       {activeTab === 'payroll' && (() => {
-        const allWorkers = (data?.rows && data.rows.length > 0) ? data.rows : DEFAULT_16_WORKERS;
+        const allWorkers = data?.rows || [];
 
         const companyCount = allWorkers.filter(w => w.worker_type === 'company' || (w.worker_type !== 'contract' && w.department !== 'Ext. Manpower')).length;
         const contractCount = allWorkers.filter(w => w.worker_type === 'contract' || w.department === 'Ext. Manpower').length;
@@ -1054,46 +1062,36 @@ export default function Admin({ me, onSignOut, initialTab = 'dashboard' }) {
         let sumTotalDutyHrs = 0;
         let sumTotalOtHrs = 0;
         let sumTotalOtPay = 0;
+        let sumTotalDeductions = 0;
 
         allWorkers.forEach(w => {
-          const isContract = w.worker_type === 'contract';
-          const dutyPay = w.totalDailyWage || 0;
-          const otPay = w.totalOvertimeWage || 0;
-          const addlAllow = Number(w.additional_allowance || 0);
-          const allowance = Number(w.allowance || 0);
-          const basic = Number(w.basic_salary || 0);
-          const totalPay = isContract
-            ? dutyPay + otPay + addlAllow
-            : basic + allowance + addlAllow + otPay;
-          sumTotalDisbursed += totalPay;
+          const calc = computeWorkerPayroll(w, { year: payYear, month: payMonth, mp: 1 });
+          sumTotalDisbursed += calc.netPay;
+          sumTotalDeductions += calc.deduction;
           sumTotalDutyHrs += (w.totalDutyHours || 0);
           sumTotalOtHrs += (w.totalOvertimeHours || 0);
-          sumTotalOtPay += otPay;
+          sumTotalOtPay += calc.otPay;
         });
 
         // Totals for filtered table in tfoot
         let footDutyHrs = 0;
         let footOtHrs = 0;
         let footBasePay = 0;
+        let footAllowances = 0;
         let footOtPay = 0;
+        let footDeductions = 0;
         let footTotalPay = 0;
 
-        filtered.forEach(w => {
-          const isContract = w.worker_type === 'contract';
-          const dutyPay = w.totalDailyWage || 0;
-          const otPay = w.totalOvertimeWage || 0;
-          const addlAllow = Number(w.additional_allowance || 0);
-          const allowance = Number(w.allowance || 0);
-          const basic = Number(w.basic_salary || 0);
-          const basePay = isContract ? dutyPay : basic;
-          const totalPay = isContract
-            ? dutyPay + otPay + addlAllow
-            : basic + allowance + addlAllow + otPay;
+        const filteredWithPayroll = filtered.map(w => {
+          const calc = computeWorkerPayroll(w, { year: payYear, month: payMonth, mp: 1 });
           footDutyHrs += (w.totalDutyHours || 0);
           footOtHrs += (w.totalOvertimeHours || 0);
-          footBasePay += basePay;
-          footOtPay += otPay;
-          footTotalPay += totalPay;
+          footBasePay += calc.basePay;
+          footAllowances += calc.allowancesTotal;
+          footOtPay += calc.otPay;
+          footDeductions += calc.deduction;
+          footTotalPay += calc.netPay;
+          return { w, calc };
         });
 
         return (
@@ -1104,9 +1102,11 @@ export default function Admin({ me, onSignOut, initialTab = 'dashboard' }) {
                 <div className="ad-stat-icon">💳</div>
                 <div className="ad-stat-body">
                   <div className="ad-stat-num ad-stat-num-currency">
-                    AED {Math.round(sumTotalDisbursed).toLocaleString()}
+                    {!data ? '—' : `AED ${Math.round(sumTotalDisbursed).toLocaleString()}`}
                   </div>
-                  <div className="ad-stat-label">Total Payroll · {monthName(payMonth)} {payYear}</div>
+                  <div className="ad-stat-label">
+                    Total Payroll · {monthName(payMonth)} {payYear}{sumTotalDeductions > 0 ? ` (−AED ${Math.round(sumTotalDeductions).toLocaleString()} ded.)` : ''}
+                  </div>
                 </div>
               </div>
 
@@ -1205,7 +1205,7 @@ export default function Admin({ me, onSignOut, initialTab = 'dashboard' }) {
                       <button
                         className="ad-btn ad-btn-export-xlsx"
                         style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12, padding: '7px 14px' }}
-                        onClick={() => downloadPayrollReport('xlsx', filtered, monthName(payMonth), payYear, payTypeFilter)}
+                        onClick={() => downloadPayrollReport('xlsx', filtered, monthName(payMonth), payYear, payTypeFilter, payMonth)}
                         title="Export payroll table to Excel"
                       >
                         <svg width="15" height="15" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
@@ -1220,7 +1220,7 @@ export default function Admin({ me, onSignOut, initialTab = 'dashboard' }) {
                       <button
                         className="ad-btn ad-btn-export-csv"
                         style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12, padding: '7px 14px' }}
-                        onClick={() => downloadPayrollReport('csv', filtered, monthName(payMonth), payYear, payTypeFilter)}
+                        onClick={() => downloadPayrollReport('csv', filtered, monthName(payMonth), payYear, payTypeFilter, payMonth)}
                         title="Export payroll table to CSV"
                       >
                         CSV
@@ -1317,23 +1317,16 @@ export default function Admin({ me, onSignOut, initialTab = 'dashboard' }) {
                           <th className="num th-col-hours">Duty Hrs</th>
                           <th className="num th-col-hours">OT Hrs</th>
                           <th className="num th-col-wage">Base Pay</th>
+                          <th className="num th-col-wage">Allowances</th>
                           <th className="num th-col-wage">OT Pay</th>
+                          <th className="num th-col-wage">Deduction</th>
                           <th className="num th-col-wage-total">Net Pay (AED)</th>
                           <th style={{ width: 130, textAlign: 'center' }}>Payslip</th>
                         </tr>
                       </thead>
                       <tbody>
-                        {filtered.map((w, idx) => {
-                          const isContract = w.worker_type === 'contract';
-                          const dutyPay = w.totalDailyWage || 0;
-                          const otPay = w.totalOvertimeWage || 0;
-                          const addlAllow = Number(w.additional_allowance || 0);
-                          const allowance = Number(w.allowance || 0);
-                          const basic = Number(w.basic_salary || 0);
-                          const basePay = isContract ? dutyPay : basic;
-                          const totalPay = isContract
-                            ? dutyPay + otPay + addlAllow
-                            : basic + allowance + addlAllow + otPay;
+                        {filteredWithPayroll.map(({ w, calc }, idx) => {
+                          const { isContract, basePay, allowancesTotal, otPay, deduction, netPay, unpaidAbsentDays } = calc;
 
                           return (
                             <tr key={w.id || idx}>
@@ -1357,6 +1350,7 @@ export default function Admin({ me, onSignOut, initialTab = 'dashboard' }) {
                                 )}
                               </td>
                               <td className="num th-col-wage">{Math.round(basePay).toLocaleString()}</td>
+                              <td className="num th-col-wage">{allowancesTotal > 0 ? Math.round(allowancesTotal).toLocaleString() : '–'}</td>
                               <td className="num th-col-wage">
                                 {Math.round(otPay) > 0 ? (
                                   <span style={{ color: '#F59E0B' }}>{Math.round(otPay).toLocaleString()}</span>
@@ -1364,8 +1358,17 @@ export default function Admin({ me, onSignOut, initialTab = 'dashboard' }) {
                                   '–'
                                 )}
                               </td>
+                              <td className="num th-col-wage">
+                                {deduction > 0 ? (
+                                  <span style={{ color: '#EF4444' }} title={unpaidAbsentDays > 0 ? `${unpaidAbsentDays} unpaid/no-work day(s)` : 'Zero paid days'}>
+                                    −{deduction.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                                  </span>
+                                ) : (
+                                  '–'
+                                )}
+                              </td>
                               <td className="num th-col-wage-total">
-                                <strong style={{ whiteSpace: 'nowrap' }}>AED {totalPay.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</strong>
+                                <strong style={{ whiteSpace: 'nowrap' }}>AED {netPay.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</strong>
                               </td>
                               <td style={{ textAlign: 'center' }}>
                                 <button
@@ -1387,7 +1390,7 @@ export default function Admin({ me, onSignOut, initialTab = 'dashboard' }) {
                         })}
                         {filtered.length === 0 && (
                           <tr>
-                            <td colSpan={10} className="muted" style={{ textAlign: 'center', padding: '36px 12px' }}>
+                            <td colSpan={12} className="muted" style={{ textAlign: 'center', padding: '36px 12px' }}>
                               <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 8, opacity: 0.7 }}>
                                 <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5">
                                   <circle cx="11" cy="11" r="8" />
@@ -1418,7 +1421,11 @@ export default function Admin({ me, onSignOut, initialTab = 'dashboard' }) {
                             <td className="num th-col-hours">{footDutyHrs.toFixed(1)}</td>
                             <td className="num th-col-hours">{footOtHrs.toFixed(1)}</td>
                             <td className="num th-col-wage">AED {Math.round(footBasePay).toLocaleString()}</td>
+                            <td className="num th-col-wage">AED {Math.round(footAllowances).toLocaleString()}</td>
                             <td className="num th-col-wage">AED {Math.round(footOtPay).toLocaleString()}</td>
+                            <td className="num th-col-wage" style={{ color: footDeductions > 0 ? '#EF4444' : 'inherit' }}>
+                              {footDeductions > 0 ? `−AED ${footDeductions.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}` : '–'}
+                            </td>
                             <td className="num th-col-wage-total">
                               <strong>AED {footTotalPay.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</strong>
                             </td>
@@ -1580,7 +1587,7 @@ export default function Admin({ me, onSignOut, initialTab = 'dashboard' }) {
 function ShiftConfigManager() {
   const [config, setConfig] = useState(null);
   const [editing, setEditing] = useState(false);
-  const [form, setForm] = useState({ shift_start: '09:00', shift_end: '18:00', work_hours: '8', lunch_hours: '1' });
+  const [form, setForm] = useState({ shift_start: '07:00', shift_end: '16:00', work_hours: '8', lunch_hours: '1' });
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
 
@@ -1589,10 +1596,10 @@ function ShiftConfigManager() {
       .then((d) => {
         setConfig(d.config);
         setForm({
-          shift_start: d.config.shift_start || '09:00',
-          shift_end: d.config.shift_end || '18:00',
-          work_hours: String(d.config.work_hours || 8),
-          lunch_hours: String(d.config.lunch_hours || 1),
+          shift_start: d.config.shift_start || '07:00',
+          shift_end: d.config.shift_end || '16:00',
+          work_hours: String(d.config.work_hours ?? 8),
+          lunch_hours: String(d.config.lunch_hours ?? 1),
         });
       })
       .catch(() => {});
@@ -1607,7 +1614,7 @@ function ShiftConfigManager() {
         shift_start: form.shift_start,
         shift_end: form.shift_end,
         work_hours: Number(form.work_hours) || 8,
-        lunch_hours: Number(form.lunch_hours) || 1,
+        lunch_hours: form.lunch_hours !== '' && form.lunch_hours != null ? Number(form.lunch_hours) : 1,
       });
       setConfig(res.config);
       setEditing(false);

@@ -103,9 +103,9 @@ export default function Supervisor({ me, onSignOut }) {
   const [editing, setEditing] = useState(null);
   const [closing, setClosing] = useState(false);
   const [clockingOut, setClockingOut] = useState(null);
-  const [shiftConfig, setShiftConfig] = useState({ shift_start: '09:00', shift_end: '18:00', work_hours: 8, lunch_hours: 1 });
+  const [shiftConfig, setShiftConfig] = useState({ shift_start: '07:00', shift_end: '16:00', work_hours: 8, lunch_hours: 1 });
   const [editingShift, setEditingShift] = useState(false);
-  const [shiftForm, setShiftForm] = useState({ shift_start: '09:00', shift_end: '18:00', work_hours: '8', lunch_hours: '1' });
+  const [shiftForm, setShiftForm] = useState({ shift_start: '07:00', shift_end: '16:00', work_hours: '8', lunch_hours: '1' });
   const [shiftSaving, setShiftSaving] = useState(false);
   const [closed, setClosed] = useState(false);
   const [closedAt, setClosedAt] = useState(null);
@@ -190,7 +190,7 @@ export default function Supervisor({ me, onSignOut }) {
         setTodayHoliday(hol || null);
         if (sc.config) {
           setShiftConfig(sc.config);
-          setShiftForm({ shift_start: sc.config.shift_start || '09:00', shift_end: sc.config.shift_end || '18:00', work_hours: String(sc.config.work_hours || 8), lunch_hours: String(sc.config.lunch_hours || 1) });
+          setShiftForm({ shift_start: sc.config.shift_start || '07:00', shift_end: sc.config.shift_end || '16:00', work_hours: String(sc.config.work_hours ?? 8), lunch_hours: String(sc.config.lunch_hours ?? 1) });
         }
         setLoading(false);
       })
@@ -218,8 +218,11 @@ export default function Supervisor({ me, onSignOut }) {
   async function save(worker, status, leaveType = null, notes = null, isLate = false, otType = null) {
     if (closed) return;
     const prevMark = marks[worker.id] || null;
-    const timeIn = status === 'present' ? '07:00' : null;
-    const timeOut = status === 'present' ? '16:00' : null;
+    const defaultStart = shiftConfig?.shift_start || '07:00';
+    const defaultEnd = shiftConfig?.shift_end || '16:00';
+    const defaultWorkHrs = Number(shiftConfig?.work_hours) > 0 ? Number(shiftConfig.work_hours) : 8;
+    const timeIn = status === 'present' ? defaultStart : null;
+    const timeOut = status === 'present' ? defaultEnd : null;
     const workerSite = sites[worker.id] || null;
     addBusy(worker.id);
     try {
@@ -248,8 +251,8 @@ export default function Supervisor({ me, onSignOut }) {
         recorded_at: now,
         time_in: timeIn,
         time_out: timeOut,
-        duty_hours: res?.hours?.duty ?? (otType ? 0 : 8),
-        overtime_hours: res?.hours?.overtime ?? (otType ? 8 : 0),
+        duty_hours: res?.hours?.duty ?? (otType ? 0 : defaultWorkHrs),
+        overtime_hours: res?.hours?.overtime ?? (otType ? defaultWorkHrs : 0),
         daily_wage: res?.wages?.dailyWage ?? 0,
         overtime_wage: res?.wages?.overtimeWage ?? 0,
       };
@@ -340,11 +343,11 @@ export default function Supervisor({ me, onSignOut }) {
     if (unmarked.length === 0) return showToast('Everyone is already marked');
     for (const w of unmarked) addBusy(w.id);
     try {
-      const bulkTimeIn = '07:00';
-      const bulkTimeOut = '16:00';
+      const bulkTimeIn = shiftConfig?.shift_start || '07:00';
+      const bulkTimeOut = shiftConfig?.shift_end || '16:00';
       const bulkOtType = isHoliday ? 'holiday' : (isSunday ? 'sunday' : null);
       const bulkNotes = isHoliday ? `${todayHoliday?.name || 'Public'} Holiday Overtime` : (isSunday ? 'Sunday Overtime' : null);
-      await Promise.all(unmarked.map((w) => api.mark({
+      const responses = await Promise.all(unmarked.map((w) => api.mark({
         workerId: w.id,
         date,
         status: 'present',
@@ -356,8 +359,10 @@ export default function Supervisor({ me, onSignOut }) {
         today: todayStr(),
       })));
       const now = new Date().toISOString();
+      const defaultWorkHrs = Number(shiftConfig?.work_hours) > 0 ? Number(shiftConfig.work_hours) : 8;
       const m = {};
-      for (const w of unmarked) {
+      unmarked.forEach((w, idx) => {
+        const r = responses[idx];
         m[w.id] = {
           worker_id: w.id,
           status: 'present',
@@ -369,14 +374,16 @@ export default function Supervisor({ me, onSignOut }) {
           recorded_at: now,
           time_in: bulkTimeIn,
           time_out: bulkTimeOut,
-          duty_hours: bulkOtType ? 0 : 8,
-          overtime_hours: bulkOtType ? 8 : 0,
+          duty_hours: r?.hours?.duty ?? (bulkOtType ? 0 : defaultWorkHrs),
+          overtime_hours: r?.hours?.overtime ?? (bulkOtType ? defaultWorkHrs : 0),
+          daily_wage: r?.wages?.dailyWage ?? 0,
+          overtime_wage: r?.wages?.overtimeWage ?? 0,
         };
         triggerAnimation(w.id);
-      }
+      });
       setMarks((prev) => ({ ...prev, ...m }));
       const otLabel = isHoliday ? ' as Holiday Overtime' : (isSunday ? ' as Sunday Overtime' : ' present');
-      showToast(`✓ Marked ${unmarked.length} worker${unmarked.length > 1 ? 's' : ''}${otLabel} (07:00 – 16:00)`);
+      showToast(`✓ Marked ${unmarked.length} worker${unmarked.length > 1 ? 's' : ''}${otLabel} (${bulkTimeIn} – ${bulkTimeOut})`);
     } catch (e) {
       showToast(e.message, true);
     } finally {
@@ -1144,8 +1151,10 @@ function EditWorkerModal({ worker, onClose, onSaved }) {
 }
 
 function ClockOutModal({ worker, mark, date, shiftConfig, onClose, onSaved }) {
-  const [timeIn, setTimeIn] = useState(mark.time_in || '07:00');
-  const [timeOut, setTimeOut] = useState(mark.time_out || '16:00');
+  const defaultStart = shiftConfig?.shift_start || '07:00';
+  const defaultEnd = shiftConfig?.shift_end || '16:00';
+  const [timeIn, setTimeIn] = useState(mark.time_in || defaultStart);
+  const [timeOut, setTimeOut] = useState(mark.time_out || defaultEnd);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const isSundayOT = mark.ot_type === 'sunday';
@@ -1165,13 +1174,14 @@ function ClockOutModal({ worker, mark, date, shiftConfig, onClose, onSaved }) {
     }
   }
 
-  const inMins = (() => { const [h,m] = (timeIn || '07:00').split(':').map(Number); return h*60+(m||0); })();
-  const outMins = (() => { const [h,m] = (timeOut || '16:00').split(':').map(Number); return h*60+(m||0); })();
+  const inMins = (() => { const [h,m] = (timeIn || defaultStart).split(':').map(Number); return h*60+(m||0); })();
+  const outMins = (() => { const [h,m] = (timeOut || defaultEnd).split(':').map(Number); return h*60+(m||0); })();
   const totalHrs = outMins > inMins ? (outMins - inMins) / 60 : 0;
-  const lunchHrs = Number(shiftConfig?.lunch_hours) || 1;
+  const workHrs = Number(shiftConfig?.work_hours) > 0 ? Number(shiftConfig.work_hours) : 8;
+  const lunchHrs = shiftConfig?.lunch_hours != null && shiftConfig?.lunch_hours !== '' ? Math.max(0, Number(shiftConfig.lunch_hours)) : 1;
   const netHrs = Math.max(0, totalHrs - lunchHrs);
-  const dutyHrs = isSpecialOT ? 0 : Math.min(netHrs, 8);
-  const otHrs = isSpecialOT ? netHrs : Math.max(0, netHrs - 8);
+  const dutyHrs = isSpecialOT ? 0 : Math.min(netHrs, workHrs);
+  const otHrs = isSpecialOT ? netHrs : Math.max(0, netHrs - workHrs);
 
   const workerInitial = worker.name ? worker.name.trim().charAt(0).toUpperCase() : 'W';
 
@@ -1215,7 +1225,7 @@ function ClockOutModal({ worker, mark, date, shiftConfig, onClose, onSaved }) {
             <div className="sv-tmodal-worker-tags">
               <span className="sv-tmodal-tag dept">{worker.department || 'General'}</span>
               {worker.designation && <span className="sv-tmodal-tag desig">{cleanDesignation(worker.designation)}</span>}
-              <span className="sv-tmodal-tag shift">Shift: 07:00 – 16:00 (8h)</span>
+              <span className="sv-tmodal-tag shift">Shift: {defaultStart} – {defaultEnd} ({workHrs}h)</span>
             </div>
           </div>
         </div>
