@@ -127,7 +127,9 @@ export function drawPayslipPage(doc, assets, w, monthLabel, year, mp = 1, isFirs
   const payroll = computeWorkerPayroll(w, { year, month: mp === 1 ? monthLabel : null, mp });
   const basic = payroll.basic;
   const allowance = payroll.allowance;
+  const lunchAllow = payroll.lunchAllow || 0;
   const addlAllow = payroll.addlAllow;
+  const specialAllow = Math.round((lunchAllow + addlAllow) * 100) / 100;
   const totalEarnings = payroll.totalEarnings;
   const totalDeductions = payroll.deduction;
   const netSalary = payroll.netPay;
@@ -148,6 +150,12 @@ export function drawPayslipPage(doc, assets, w, monthLabel, year, mp = 1, isFirs
   setFont('bold');
   doc.setFontSize(9.2);
   doc.text(periodText, x(639), y(171.5), { align: 'center', baseline: 'middle', maxWidth: x(102) });
+  if (w.pay_slip_no) {
+    doc.setTextColor(...SLATE_NAVY);
+    setFont('bold');
+    doc.setFontSize(7.5);
+    doc.text(`PAY SLIP NO: ${w.pay_slip_no}`, x(639), y(141), { align: 'center', baseline: 'middle' });
+  }
 
   // ── 2. Employee Info Strip (y = 207..274; empty slot midpoint y = 252) ──
   // Employee Name (under "Employee Name" label left edge x = 111, divider at x = 280)
@@ -205,8 +213,15 @@ export function drawPayslipPage(doc, assets, w, monthLabel, year, mp = 1, isFirs
   drawRow(y(462.5), isContract ? '–' : 'Monthly', isContract ? '–' : basic.toFixed(2), isContract ? '0.00' : basic.toFixed(2));
   // Row 6: EARNINGS Allowance (y = 476..503 -> 490.0)
   drawRow(y(490.0), isContract ? '–' : 'Monthly', isContract ? '–' : allowance.toFixed(2), isContract ? '0.00' : allowance.toFixed(2));
-  // Row 7: EARNINGS Additional Allowance (y = 503..531 -> 517.5)
-  drawRow(y(517.5), addlAllow > 0 ? 'Monthly' : '–', addlAllow > 0 ? addlAllow.toFixed(2) : '0.00', addlAllow.toFixed(2));
+  // Row 7: EARNINGS Additional / Special (Lunch) Allowance (y = 503..531 -> 517.5)
+  const spclLabel = lunchAllow > 0 && addlAllow > 0
+    ? 'Lunch + Addl'
+    : lunchAllow > 0
+    ? 'Special / Lunch'
+    : addlAllow > 0
+    ? 'Monthly'
+    : '–';
+  drawRow(y(517.5), spclLabel, specialAllow > 0 ? specialAllow.toFixed(2) : '0.00', specialAllow.toFixed(2));
 
   // Row 8: EARNINGS Overtime ( ___ Hrs ) (y = 531..562 -> 546.5, paren gap center = 188)
   doc.setTextColor(...ROYAL);
@@ -252,8 +267,8 @@ export function drawPayslipPage(doc, assets, w, monthLabel, year, mp = 1, isFirs
   doc.setTextColor(...NAVY);
   setFont('bold');
   doc.setFontSize(9.5);
-  doc.text('Cash / WPS', x(103), rPay, { baseline: 'middle' });
+  doc.text(w.paid_in ? String(w.paid_in) : 'Cash / WPS', x(103), rPay, { baseline: 'middle', maxWidth: x(150) });
   setFont('semibold');
-  doc.text('–', x(322), rPay, { baseline: 'middle' });
-  doc.text('–', x(551), rPay, { baseline: 'middle' });
+  doc.text(w.wps_provider ? String(w.wps_provider) : '–', x(322), rPay, { baseline: 'middle', maxWidth: x(150) });
+  doc.text(w.reference_no ? String(w.reference_no) : (w.pay_slip_no ? `PS-${w.pay_slip_no}` : '–'), x(551), rPay, { baseline: 'middle', maxWidth: x(135) });
 }

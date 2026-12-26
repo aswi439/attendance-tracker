@@ -1165,7 +1165,8 @@ function ClockOutModal({ worker, mark, date, shiftConfig, onClose, onSaved }) {
   const [error, setError] = useState('');
   const isSundayOT = mark.ot_type === 'sunday';
   const isHolidayOT = mark.ot_type === 'holiday';
-  const isSpecialOT = isSundayOT || isHolidayOT;
+  const isWeeklyOffOT = mark.ot_type === 'weekly_off' || mark.ot_type === 'saturday';
+  const isSpecialOT = isSundayOT || isHolidayOT || isWeeklyOffOT;
 
   async function submit(e) {
     e.preventDefault();
@@ -1184,10 +1185,21 @@ function ClockOutModal({ worker, mark, date, shiftConfig, onClose, onSaved }) {
   const outMins = (() => { const [h,m] = (timeOut || defaultEnd).split(':').map(Number); return h*60+(m||0); })();
   const totalHrs = outMins > inMins ? (outMins - inMins) / 60 : 0;
   const workHrs = Number(shiftConfig?.work_hours) > 0 ? Number(shiftConfig.work_hours) : 8;
-  const lunchHrs = shiftConfig?.lunch_hours != null && shiftConfig?.lunch_hours !== '' ? Math.max(0, Number(shiftConfig.lunch_hours)) : 1;
+  const globalLunch = shiftConfig?.lunch_hours != null && shiftConfig?.lunch_hours !== '' ? Math.max(0, Number(shiftConfig.lunch_hours)) : 1;
+  const workerLunch = worker?.lunch_hours != null && worker?.lunch_hours !== '' ? Math.max(0, Number(worker.lunch_hours)) : globalLunch;
+  const isContractW = worker?.worker_type === 'contract' || worker?.department === 'Ext. Manpower';
+  const lunchHrs = isWeeklyOffOT ? 0 : workerLunch;
   const netHrs = Math.max(0, totalHrs - lunchHrs);
-  const dutyHrs = isSpecialOT ? 0 : Math.min(netHrs, workHrs);
-  const otHrs = isSpecialOT ? netHrs : Math.max(0, netHrs - workHrs);
+  const dutyHrs = isWeeklyOffOT
+    ? (isContractW ? 0 : workHrs)
+    : isSpecialOT
+    ? 0
+    : (isContractW && (Number(worker?.ot_rate) <= 0 || Number(worker?.ot_rate) === Number(worker?.duty_rate_hr)) ? netHrs : Math.min(netHrs, workHrs));
+  const otHrs = isWeeklyOffOT
+    ? totalHrs
+    : isSpecialOT
+    ? netHrs
+    : (isContractW && (Number(worker?.ot_rate) <= 0 || Number(worker?.ot_rate) === Number(worker?.duty_rate_hr)) ? 0 : Math.max(0, netHrs - workHrs));
 
   const workerInitial = worker.name ? worker.name.trim().charAt(0).toUpperCase() : 'W';
 

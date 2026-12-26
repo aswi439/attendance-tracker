@@ -44,6 +44,8 @@ export const api = {
   updateCompany: (id, payload) => request(`/api/admin/companies/${id}`, { method: 'PATCH', body: payload }),
   deleteCompany: (id) => request(`/api/admin/companies/${id}`, { method: 'DELETE' }),
   updateAttendanceSite: (payload) => request('/api/attendance/site', { method: 'POST', body: payload }),
+  getIncomeExpense: (year, month) => request(`/api/admin/income-expense?year=${year}${month ? `&month=${month}` : ''}`),
+  saveIncomeExpense: (payload) => request('/api/admin/income-expense', { method: 'PUT', body: payload }),
 };
 
 export function todayStr() {

@@ -7,7 +7,7 @@ import { LiquidNavbar } from '@/components/ui/liquid-glass-navbar';
 import TeamLanyardRail from '@/components/ui/team-lanyard-rail';
 import { BrandLogoHeader } from '../components/BrandIntro.jsx';
 import AdminExecutiveDashboard from '../components/AdminExecutiveDashboard.jsx';
-import { computeWorkerPayroll } from '../utils/payrollCalc.js';
+import { computeWorkerPayroll, computeWorkerOverhead, computeWorkerGratuity, getMonthEndDateIso } from '../utils/payrollCalc.js';
 
 const AdminPresentAbsentPage = lazy(() => import('../components/AdminPresentAbsentPage.jsx'));
 
@@ -148,18 +148,36 @@ const UAE_GOVT_HOLIDAYS = [
 function buildExpenseRows(eRows, mp) {
   return eRows.map((r, idx) => {
     const totalHrs = (r.totalDutyHours || 0) + (r.totalOvertimeHours || 0);
-    const rov = (r.rov_monthly || 0) * mp;
-    const trans = (r.transport_monthly || 0) * mp;
-    const otherExp = Math.round((r.other_expense_hr || 0) * totalHrs * 100) / 100;
-    const totalCost = Math.round(((r.totalWage || 0) + rov + trans + otherExp) * 100) / 100;
+    const { rov, trans, otherExp, overheadTotal } = computeWorkerOverhead(r, { mp, totalHrs });
     const dutyPayHr = r.totalDutyHours > 0 ? Math.round(((r.totalDailyWage || 0) / r.totalDutyHours) * 100) / 100 : Number(r.duty_rate_hr || 0);
     const otPayHr = r.totalOvertimeHours > 0 ? Math.round(((r.totalOvertimeWage || 0) / r.totalOvertimeHours) * 100) / 100 : Number(r.ot_rate || 0);
-    const addlAllow = (r.additional_allowance || 0) * mp;
-    const totalCostFull = Math.round(((r.totalWage || 0) + rov + trans + otherExp + addlAllow) * 100) / 100;
-    return [idx + 1, r.name, r.worker_type === 'contract' ? 'Contract' : 'Company', r.primarySite || '–', r.designation || '–', r.presentDays, (r.totalDutyHours || 0).toFixed(1), (r.totalOvertimeHours || 0).toFixed(1), dutyPayHr, otPayHr, Math.round(r.totalDailyWage || 0), Math.round(r.totalOvertimeWage || 0), Math.round(r.totalWage || 0), rov, trans, Math.round(otherExp), addlAllow, Math.round(totalCostFull)];
+    const lunchAllow = Math.round((r.totalLunchAllow || 0) * 100) / 100;
+    const addlAllow = Math.round((r.additional_allowance || 0) * mp * 100) / 100;
+    const totalCostFull = Math.round(((r.totalWage || 0) + overheadTotal + lunchAllow + addlAllow) * 100) / 100;
+    return [
+      idx + 1,
+      r.name,
+      r.worker_type === 'contract' ? 'Contract' : 'Company',
+      r.primarySite || '–',
+      r.designation || '–',
+      r.presentDays,
+      (r.totalDutyHours || 0).toFixed(1),
+      (r.totalOvertimeHours || 0).toFixed(1),
+      dutyPayHr,
+      otPayHr,
+      Math.round((r.totalDailyWage || 0) * 100) / 100,
+      Math.round((r.totalOvertimeWage || 0) * 100) / 100,
+      Math.round((r.totalWage || 0) * 100) / 100,
+      rov,
+      trans,
+      otherExp,
+      lunchAllow,
+      addlAllow,
+      totalCostFull,
+    ];
   });
 }
-const EXP_COLS = ['#', 'Worker', 'Type', 'Site (most freq.)', 'Designation', 'Present', 'Duty Hrs', 'OT Hrs', 'Duty Pay/Hr', 'OT Pay/Hr', 'Duty Pay', 'OT Pay', 'Total Wages', 'Room/Office/Visa', 'Transport', 'Other Expense', 'Addl. Allowance', 'Total Cost'];
+const EXP_COLS = ['#', 'Worker', 'Type', 'Site (most freq.)', 'Designation', 'Present', 'Duty Hrs', 'OT Hrs', 'Duty Pay/Hr', 'OT Pay/Hr', 'Duty Pay', 'OT Pay', 'Total Wages', 'Room/Office/Visa', 'Transport', 'Other Expense', 'Lunch Allow', 'Addl. Allowance', 'Total Cost'];
 
 async function downloadExpense(fmt, eRows, mp, period, year, filterLabel) {
   const rows = buildExpenseRows(eRows, mp);
@@ -205,13 +223,15 @@ async function downloadExpense(fmt, eRows, mp, period, year, filterLabel) {
   }
 }
 
-const PAYROLL_EXPORT_COLS = ['#', 'Employee', 'ID', 'Department', 'Type', 'Designation', 'Duty Hrs', 'OT Hrs', 'Base Pay (AED)', 'OT Pay (AED)', 'Allowances (AED)', 'Deductions (AED)', 'Net Pay (AED)'];
+const PAYROLL_EXPORT_COLS = ['#', 'Employee', 'ID', 'Department', 'Type', 'Designation', 'Duty Hrs', 'OT Hrs', 'Base Pay (AED)', 'OT Pay (AED)', 'Allowances (AED)', 'Lunch Allow (Daily, AED)', 'Deductions (AED)', 'LULU Charge (AED)', 'Net Pay (AED)', 'Net Pay Whole (AED)', 'Gratuity (AED)', 'Gratuity/Mo (AED)'];
 
 async function downloadPayrollReport(fmt, payrollWorkers, period, year, filterLabel, monthNum) {
   const tag = filterLabel === 'all' ? 'All' : filterLabel === 'company' ? 'Company' : 'ExtWorkers';
   const fname = `Payroll_${tag}_${period}_${year}`;
+  const asOfIso = getMonthEndDateIso(year, monthNum || 12);
   const rows = payrollWorkers.map((w, idx) => {
     const calc = computeWorkerPayroll(w, { year, month: monthNum, mp: 1 });
+    const grat = computeWorkerGratuity(w, asOfIso);
     return [
       idx + 1,
       w.name,
@@ -224,8 +244,13 @@ async function downloadPayrollReport(fmt, payrollWorkers, period, year, filterLa
       Math.round(calc.basePay * 100) / 100,
       Math.round(calc.otPay * 100) / 100,
       Math.round(calc.allowancesTotal * 100) / 100,
+      Math.round(calc.dailyLunchTotal * 100) / 100,
       Math.round(calc.deduction * 100) / 100,
+      Math.round(calc.luluCharge * 100) / 100,
       Math.round(calc.netPay * 100) / 100,
+      calc.netPayInt,
+      grat.totalGratuity,
+      grat.monthlyAccrual,
     ];
   });
 
@@ -241,6 +266,11 @@ async function downloadPayrollReport(fmt, payrollWorkers, period, year, filterLa
     sumCol(10),
     sumCol(11),
     sumCol(12),
+    sumCol(13),
+    sumCol(14),
+    sumCol(15),
+    sumCol(16),
+    sumCol(17),
   ];
 
   if (fmt === 'pdf') {
@@ -848,9 +878,20 @@ export default function Admin({ me, onSignOut, initialTab = 'dashboard' }) {
         const sumWages = eRows.reduce((s, r) => s + (r.totalWage || 0), 0);
         const sumAdditional = eRows.reduce((s, r) => {
           const totalHrs = (r.totalDutyHours || 0) + (r.totalOvertimeHours || 0);
-          return s + ((r.rov_monthly || 0) * mp) + ((r.transport_monthly || 0) * mp) + ((r.other_expense_hr || 0) * totalHrs) + ((r.additional_allowance || 0) * mp);
+          const { overheadTotal } = computeWorkerOverhead(r, { mp, totalHrs });
+          return s + overheadTotal + (r.totalLunchAllow || 0) + ((r.additional_allowance || 0) * mp);
         }, 0);
         const sumTotal = sumWages + sumAdditional;
+        const contractTotalAll = allRows
+          .filter(r => r.worker_type === 'contract' || r.department === 'Ext. Manpower')
+          .reduce((s, r) => s + (r.totalWage || 0) + ((r.additional_allowance || 0) * mp), 0);
+        const companyTotalAll = allRows
+          .filter(r => !(r.worker_type === 'contract' || r.department === 'Ext. Manpower'))
+          .reduce((s, r) => s + (r.totalWage || 0) + (r.totalLunchAllow || 0) + ((r.additional_allowance || 0) * mp), 0);
+        const overheadTotalAll = allRows.reduce((s, r) => {
+          const totalHrs = (r.totalDutyHours || 0) + (r.totalOvertimeHours || 0);
+          return s + computeWorkerOverhead(r, { mp, totalHrs }).overheadTotal;
+        }, 0);
 
         return <>
         <div className="ad-stats">
@@ -892,7 +933,7 @@ export default function Admin({ me, onSignOut, initialTab = 'dashboard' }) {
             <div className="ad-card-head">
               <div>
                 <h2 className="ad-card-title">Employee Expense Breakdown — {monthName(month) || 'Year'} {year}</h2>
-                <p className="ad-card-sub">Wages, overtime, and additional costs per employee. Room/Office/Visa and Transport are monthly; Other Expense is per working hour.</p>
+                <p className="ad-card-sub">Wages, overtime, daily lunch allowance, and overhead per employee. When monthly Room/Office/Visa or Transport is set, Other Expense/hr is skipped to prevent double-counting.</p>
               </div>
             </div>
             <div className="ad-table-toolbar">
@@ -953,18 +994,18 @@ export default function Admin({ me, onSignOut, initialTab = 'dashboard' }) {
                       <th className="num th-col-overhead">Room/Office/Visa</th>
                       <th className="num th-col-overhead">Transport</th>
                       <th className="num th-col-overhead">Other Expense</th>
+                      <th className="num th-col-overhead">Lunch Allow</th>
                       <th className="num th-col-overhead">Addl. Allowance</th>
                       <th className="num th-col-cost-total">Total Cost</th>
                     </tr>
                   </thead>
                   <tbody>
                     {eRows.map((r, idx) => {
-                      const rov = (r.rov_monthly || 0) * mp;
-                      const trans = (r.transport_monthly || 0) * mp;
                       const totalHrs = (r.totalDutyHours || 0) + (r.totalOvertimeHours || 0);
-                      const otherExp = Math.round((r.other_expense_hr || 0) * totalHrs * 100) / 100;
+                      const { rov, trans, otherExp, overheadTotal } = computeWorkerOverhead(r, { mp, totalHrs });
+                      const lunchAllow = Math.round((r.totalLunchAllow || 0) * 100) / 100;
                       const addlAllow = (r.additional_allowance || 0) * mp;
-                      const totalCost = Math.round(((r.totalWage || 0) + rov + trans + otherExp + addlAllow) * 100) / 100;
+                      const totalCost = Math.round(((r.totalWage || 0) + overheadTotal + lunchAllow + addlAllow) * 100) / 100;
                       const dutyPayHr = r.totalDutyHours > 0 ? ((r.totalDailyWage || 0) / r.totalDutyHours) : Number(r.duty_rate_hr || 0);
                       const otPayHr = r.totalOvertimeHours > 0 ? ((r.totalOvertimeWage || 0) / r.totalOvertimeHours) : Number(r.ot_rate || 0);
                       return (
@@ -996,6 +1037,7 @@ export default function Admin({ me, onSignOut, initialTab = 'dashboard' }) {
                           <td className="num th-col-overhead">{rov ? rov.toLocaleString() : '–'}</td>
                           <td className="num th-col-overhead">{trans ? trans.toLocaleString() : '–'}</td>
                           <td className="num th-col-overhead">{otherExp ? otherExp.toLocaleString() : '–'}</td>
+                          <td className="num th-col-overhead">{lunchAllow ? lunchAllow.toLocaleString() : '–'}</td>
                           <td className="num th-col-overhead">{addlAllow ? addlAllow.toLocaleString() : '–'}</td>
                           <td className="num th-col-cost-total"><strong>{totalCost ? totalCost.toLocaleString() : '–'}</strong></td>
                         </tr>
@@ -1019,11 +1061,12 @@ export default function Admin({ me, onSignOut, initialTab = 'dashboard' }) {
                         <td className="num th-col-wage">{Math.round(eRows.reduce((s, r) => s + (r.totalDailyWage || 0), 0)).toLocaleString()}</td>
                         <td className="num th-col-wage">{Math.round(eRows.reduce((s, r) => s + (r.totalOvertimeWage || 0), 0)).toLocaleString()}</td>
                         <td className="num th-col-wage-total"><strong>{Math.round(sumWages).toLocaleString()}</strong></td>
-                        <td className="num th-col-overhead">{(eRows.reduce((s, r) => s + (r.rov_monthly || 0), 0) * mp).toLocaleString()}</td>
-                        <td className="num th-col-overhead">{(eRows.reduce((s, r) => s + (r.transport_monthly || 0), 0) * mp).toLocaleString()}</td>
-                        <td className="num th-col-overhead">{Math.round(eRows.reduce((s, r) => s + (r.other_expense_hr || 0) * ((r.totalDutyHours || 0) + (r.totalOvertimeHours || 0)), 0)).toLocaleString()}</td>
-                        <td className="num th-col-overhead">{(eRows.reduce((s, r) => s + (r.additional_allowance || 0), 0) * mp).toLocaleString()}</td>
-                        <td className="num th-col-cost-total"><strong>{Math.round(eRows.reduce((s, r) => { const th = (r.totalDutyHours||0)+(r.totalOvertimeHours||0); return s + (r.totalWage||0) + (r.rov_monthly||0)*mp + (r.transport_monthly||0)*mp + (r.other_expense_hr||0)*th + (r.additional_allowance||0)*mp; }, 0)).toLocaleString()}</strong></td>
+                        <td className="num th-col-overhead">{Math.round(eRows.reduce((s, r) => s + computeWorkerOverhead(r, { mp, totalHrs: (r.totalDutyHours || 0) + (r.totalOvertimeHours || 0) }).rov, 0)).toLocaleString()}</td>
+                        <td className="num th-col-overhead">{Math.round(eRows.reduce((s, r) => s + computeWorkerOverhead(r, { mp, totalHrs: (r.totalDutyHours || 0) + (r.totalOvertimeHours || 0) }).trans, 0)).toLocaleString()}</td>
+                        <td className="num th-col-overhead">{Math.round(eRows.reduce((s, r) => s + computeWorkerOverhead(r, { mp, totalHrs: (r.totalDutyHours || 0) + (r.totalOvertimeHours || 0) }).otherExp, 0)).toLocaleString()}</td>
+                        <td className="num th-col-overhead">{Math.round(eRows.reduce((s, r) => s + (r.totalLunchAllow || 0), 0)).toLocaleString()}</td>
+                        <td className="num th-col-overhead">{Math.round(eRows.reduce((s, r) => s + (r.additional_allowance || 0) * mp, 0)).toLocaleString()}</td>
+                        <td className="num th-col-cost-total"><strong>{Math.round(sumTotal).toLocaleString()}</strong></td>
                       </tr>
                     </tfoot>
                   )}
@@ -1032,6 +1075,15 @@ export default function Admin({ me, onSignOut, initialTab = 'dashboard' }) {
             ) : null}
           </div>
         </div>
+        {data && (
+          <IncomeExpenseStatementCard
+            year={year}
+            month={month}
+            contractTotal={contractTotalAll}
+            companyTotal={companyTotalAll}
+            overheadTotal={overheadTotalAll}
+          />
+        )}
         </>;
       })()}
 
@@ -1059,19 +1111,27 @@ export default function Admin({ me, onSignOut, initialTab = 'dashboard' }) {
         }
 
         // Global stats across all workers on payroll for current period
+        const gratuityAsOfIso = getMonthEndDateIso(payYear, payMonth);
         let sumTotalDisbursed = 0;
         let sumTotalDutyHrs = 0;
         let sumTotalOtHrs = 0;
         let sumTotalOtPay = 0;
         let sumTotalDeductions = 0;
+        let sumTotalLulu = 0;
+        let sumTotalGratuity = 0;
+        let sumMonthlyGratuity = 0;
 
         allWorkers.forEach(w => {
           const calc = computeWorkerPayroll(w, { year: payYear, month: payMonth, mp: 1 });
+          const grat = computeWorkerGratuity(w, gratuityAsOfIso);
           sumTotalDisbursed += calc.netPay;
           sumTotalDeductions += calc.deduction;
+          sumTotalLulu += calc.luluCharge;
           sumTotalDutyHrs += (w.totalDutyHours || 0);
           sumTotalOtHrs += (w.totalOvertimeHours || 0);
           sumTotalOtPay += calc.otPay;
+          sumTotalGratuity += grat.totalGratuity;
+          sumMonthlyGratuity += grat.monthlyAccrual;
         });
 
         // Totals for filtered table in tfoot
@@ -1081,18 +1141,23 @@ export default function Admin({ me, onSignOut, initialTab = 'dashboard' }) {
         let footAllowances = 0;
         let footOtPay = 0;
         let footDeductions = 0;
+        let footLulu = 0;
         let footTotalPay = 0;
+        let footTotalPayInt = 0;
 
         const filteredWithPayroll = filtered.map(w => {
           const calc = computeWorkerPayroll(w, { year: payYear, month: payMonth, mp: 1 });
+          const grat = computeWorkerGratuity(w, gratuityAsOfIso);
           footDutyHrs += (w.totalDutyHours || 0);
           footOtHrs += (w.totalOvertimeHours || 0);
           footBasePay += calc.basePay;
           footAllowances += calc.allowancesTotal;
           footOtPay += calc.otPay;
           footDeductions += calc.deduction;
+          footLulu += calc.luluCharge;
           footTotalPay += calc.netPay;
-          return { w, calc };
+          footTotalPayInt += calc.netPayInt;
+          return { w, calc, grat };
         });
 
         return (
@@ -1321,20 +1386,24 @@ export default function Admin({ me, onSignOut, initialTab = 'dashboard' }) {
                           <th className="num th-col-wage">Allowances</th>
                           <th className="num th-col-wage">OT Pay</th>
                           <th className="num th-col-wage">Deduction</th>
+                          <th className="num th-col-wage">LULU</th>
                           <th className="num th-col-wage-total">Net Pay (AED)</th>
                           <th style={{ width: 130, textAlign: 'center' }}>Payslip</th>
                         </tr>
                       </thead>
                       <tbody>
-                        {filteredWithPayroll.map(({ w, calc }, idx) => {
-                          const { isContract, basePay, allowancesTotal, otPay, deduction, netPay, unpaidAbsentDays } = calc;
+                        {filteredWithPayroll.map(({ w, calc, grat }, idx) => {
+                          const { isContract, basePay, allowancesTotal, lunchAllow, otPay, deduction, luluCharge, netPay, netPayInt, unpaidAbsentDays } = calc;
 
                           return (
                             <tr key={w.id || idx}>
                               <td className="num th-col-id">{idx + 1}</td>
                               <td className="th-col-worker">
                                 <div className="name">{w.name}</div>
-                                <div className="dep">{w.department || '–'} · {w.id}</div>
+                                <div className="dep">
+                                  {w.department || '–'} · {w.id}
+                                  {grat.monthlyAccrual > 0 ? ` · Gratuity: AED ${grat.monthlyAccrual.toFixed(2)}/mo` : ''}
+                                </div>
                               </td>
                               <td className="th-col-desig">{cleanDesignation(w.designation)}</td>
                               <td className="th-col-type">
@@ -1351,7 +1420,9 @@ export default function Admin({ me, onSignOut, initialTab = 'dashboard' }) {
                                 )}
                               </td>
                               <td className="num th-col-wage">{Math.round(basePay).toLocaleString()}</td>
-                              <td className="num th-col-wage">{allowancesTotal > 0 ? Math.round(allowancesTotal).toLocaleString() : '–'}</td>
+                              <td className="num th-col-wage" title={lunchAllow > 0 ? `Includes AED ${lunchAllow} Special/Lunch Allowance` : undefined}>
+                                {allowancesTotal > 0 ? Math.round(allowancesTotal).toLocaleString() : '–'}
+                              </td>
                               <td className="num th-col-wage">
                                 {Math.round(otPay) > 0 ? (
                                   <span style={{ color: '#F59E0B' }}>{Math.round(otPay).toLocaleString()}</span>
@@ -1368,8 +1439,14 @@ export default function Admin({ me, onSignOut, initialTab = 'dashboard' }) {
                                   '–'
                                 )}
                               </td>
+                              <td className="num th-col-wage">
+                                {luluCharge > 0 ? luluCharge.toFixed(2) : '–'}
+                              </td>
                               <td className="num th-col-wage-total">
                                 <strong style={{ whiteSpace: 'nowrap' }}>AED {netPay.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</strong>
+                                {netPay !== netPayInt && (
+                                  <div style={{ fontSize: 10, opacity: 0.65 }}>Whole: {netPayInt.toLocaleString()}</div>
+                                )}
                               </td>
                               <td style={{ textAlign: 'center' }}>
                                 <button
@@ -1391,7 +1468,7 @@ export default function Admin({ me, onSignOut, initialTab = 'dashboard' }) {
                         })}
                         {filtered.length === 0 && (
                           <tr>
-                            <td colSpan={12} className="muted" style={{ textAlign: 'center', padding: '36px 12px' }}>
+                            <td colSpan={13} className="muted" style={{ textAlign: 'center', padding: '36px 12px' }}>
                               <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 8, opacity: 0.7 }}>
                                 <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5">
                                   <circle cx="11" cy="11" r="8" />
@@ -1427,8 +1504,14 @@ export default function Admin({ me, onSignOut, initialTab = 'dashboard' }) {
                             <td className="num th-col-wage" style={{ color: footDeductions > 0 ? '#EF4444' : 'inherit' }}>
                               {footDeductions > 0 ? `−AED ${footDeductions.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}` : '–'}
                             </td>
+                            <td className="num th-col-wage">
+                              {footLulu > 0 ? `AED ${footLulu.toFixed(2)}` : '–'}
+                            </td>
                             <td className="num th-col-wage-total">
                               <strong>AED {footTotalPay.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</strong>
+                              {footTotalPay !== footTotalPayInt && (
+                                <div style={{ fontSize: 10, opacity: 0.65 }}>Whole: AED {footTotalPayInt.toLocaleString()}</div>
+                              )}
                             </td>
                             <td></td>
                           </tr>
@@ -1440,6 +1523,8 @@ export default function Admin({ me, onSignOut, initialTab = 'dashboard' }) {
                         Showing {filtered.length} of {allWorkers.length} employees
                         {payTypeFilter !== 'all' ? ` (${payTypeFilter === 'company' ? 'Company Workers' : 'External Manpower'})` : ''}
                         {paySearch ? ` matching "${paySearch}"` : ''} · Currency: AED
+                        {sumTotalLulu > 0 ? ` · Total LULU Charge: AED ${sumTotalLulu.toFixed(2)}` : ''}
+                        {sumMonthlyGratuity > 0 ? ` · UAE Gratuity Accrual (as of ${gratuityAsOfIso}): AED ${sumMonthlyGratuity.toFixed(2)}/mo (Total accrued: AED ${sumTotalGratuity.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })})` : ''}
                       </div>
                     )}
                   </div>
@@ -1585,10 +1670,118 @@ export default function Admin({ me, onSignOut, initialTab = 'dashboard' }) {
   );
 }
 
+const WEEKDAY_NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+
+function IncomeExpenseStatementCard({ year, month, contractTotal, companyTotal, overheadTotal }) {
+  const [invoiceAmount, setInvoiceAmount] = useState('0');
+  const [sponsorExpense, setSponsorExpense] = useState('0');
+  const [saving, setSaving] = useState(false);
+  const [msg, setMsg] = useState('');
+  const [err, setErr] = useState('');
+
+  useEffect(() => {
+    setMsg('');
+    setErr('');
+    api.getIncomeExpense(year, month)
+      .then((d) => {
+        setInvoiceAmount(String(d?.invoice_amount ?? 0));
+        setSponsorExpense(String(d?.sponsor_expense ?? 0));
+      })
+      .catch(() => {});
+  }, [year, month]);
+
+  const sponsorNum = Math.max(0, Number(sponsorExpense) || 0);
+  const invoiceNum = Math.max(0, Number(invoiceAmount) || 0);
+  const totalExpense = Math.round((contractTotal + companyTotal + overheadTotal + sponsorNum) * 100) / 100;
+  const balance = Math.round((invoiceNum - totalExpense) * 100) / 100;
+  const profitPct = invoiceNum > 0 ? Math.round((balance / invoiceNum) * 10000) / 100 : 0;
+
+  async function save(e) {
+    e.preventDefault();
+    setSaving(true);
+    setMsg('');
+    setErr('');
+    try {
+      await api.saveIncomeExpense({
+        year,
+        month,
+        invoice_amount: invoiceNum,
+        sponsor_expense: sponsorNum,
+      });
+      setMsg('Saved');
+    } catch (ex) {
+      setErr(ex.message || 'Could not save statement');
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <div className="ad-card-wrapper" style={{ marginTop: 20 }}>
+      <div className="ad-card-border-glow" aria-hidden="true" />
+      <div className="ad-card">
+        <div className="ad-card-shine-line" aria-hidden="true" />
+        <div className="ad-card-corner-blob" aria-hidden="true" />
+        <div className="ad-card-head">
+          <div>
+            <h2 className="ad-card-title">Monthly Income &amp; Expense Statement — {month ? monthName(month) : 'Year'} {year}</h2>
+            <p className="ad-card-sub">Matches Excel AUTO report P&amp;L summary: Ext. Manpower + Company Salary (incl. Lunch Allow) + Overhead + Sponsor Expense vs Invoice Amount.</p>
+          </div>
+        </div>
+        {err && <div className="error-msg">{err}</div>}
+        <form onSubmit={save}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))', gap: 14, marginBottom: 16 }}>
+            <div className="sc-item">
+              <span className="sc-label">Ext. Manpower</span>
+              <span className="sc-val">AED {contractTotal.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
+            </div>
+            <div className="sc-item">
+              <span className="sc-label">Company Salary + Lunch</span>
+              <span className="sc-val">AED {companyTotal.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
+            </div>
+            <div className="sc-item">
+              <span className="sc-label">Other Expense (Overhead)</span>
+              <span className="sc-val">AED {overheadTotal.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
+            </div>
+            <div className="sc-item">
+              <span className="sc-label">Total Expense</span>
+              <span className="sc-val">AED {totalExpense.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
+            </div>
+            <div className="sc-item">
+              <span className="sc-label">Balance</span>
+              <span className="sc-val" style={{ color: balance >= 0 ? '#10B981' : '#EF4444' }}>
+                AED {balance.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+              </span>
+            </div>
+            <div className="sc-item">
+              <span className="sc-label">Profit %</span>
+              <span className="sc-val" style={{ color: profitPct >= 0 ? '#10B981' : '#EF4444' }}>{profitPct.toFixed(2)}%</span>
+            </div>
+          </div>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12, alignItems: 'flex-end' }}>
+            <div className="field" style={{ minWidth: 200, marginBottom: 0 }}>
+              <label>Invoice Amount (AED)</label>
+              <input className="input" type="number" step="0.01" min="0" value={invoiceAmount} onChange={(e) => setInvoiceAmount(e.target.value)} />
+            </div>
+            <div className="field" style={{ minWidth: 200, marginBottom: 0 }}>
+              <label>Sponsor Work Expense (AED)</label>
+              <input className="input" type="number" step="0.01" min="0" value={sponsorExpense} onChange={(e) => setSponsorExpense(e.target.value)} />
+            </div>
+            <button className="ad-btn ad-btn-primary" type="submit" disabled={saving}>
+              <span className="ad-btn-primary-inner">{saving ? 'Saving…' : 'Save Statement'}</span>
+            </button>
+            {msg && <span style={{ fontSize: 12, color: '#10B981', fontWeight: 600 }}>{msg}</span>}
+          </div>
+        </form>
+      </div>
+    </div>
+  );
+}
+
 function ShiftConfigManager() {
   const [config, setConfig] = useState(null);
   const [editing, setEditing] = useState(false);
-  const [form, setForm] = useState({ shift_start: '07:00', shift_end: '16:00', work_hours: '8', lunch_hours: '1' });
+  const [form, setForm] = useState({ shift_start: '07:00', shift_end: '16:00', work_hours: '8', lunch_hours: '1', weekly_off_day: '0' });
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
 
@@ -1601,6 +1794,7 @@ function ShiftConfigManager() {
           shift_end: d.config.shift_end || '16:00',
           work_hours: String(d.config.work_hours ?? 8),
           lunch_hours: String(d.config.lunch_hours ?? 1),
+          weekly_off_day: String(d.config.weekly_off_day ?? 0),
         });
       })
       .catch(() => {});
@@ -1616,6 +1810,7 @@ function ShiftConfigManager() {
         shift_end: form.shift_end,
         work_hours: Number(form.work_hours) || 8,
         lunch_hours: form.lunch_hours !== '' && form.lunch_hours != null ? Number(form.lunch_hours) : 1,
+        weekly_off_day: Number(form.weekly_off_day ?? 0),
       });
       setConfig(res.config);
       setEditing(false);
@@ -1635,7 +1830,7 @@ function ShiftConfigManager() {
         <div className="ad-card-head">
           <div>
             <h2 className="ad-card-title">Shift & Break Configuration</h2>
-            <p className="ad-card-sub">Set default shift hours, working hours per day, and lunch break duration. These apply to all workers.</p>
+            <p className="ad-card-sub">Set default shift hours, working hours per day, lunch break duration, and weekly off day.</p>
           </div>
           <button className="ad-btn ad-btn-primary" onClick={() => setEditing((v) => !v)}>
             <span className="ad-btn-primary-inner">{editing ? 'Cancel' : 'Edit Shift'}</span>
@@ -1650,6 +1845,7 @@ function ShiftConfigManager() {
             <div className="sc-item"><span className="sc-label">Shift End</span><span className="sc-val">{config.shift_end}</span></div>
             <div className="sc-item"><span className="sc-label">Work Hours / Day</span><span className="sc-val">{config.work_hours}h</span></div>
             <div className="sc-item"><span className="sc-label">Lunch Break</span><span className="sc-val">{config.lunch_hours}h</span></div>
+            <div className="sc-item"><span className="sc-label">Weekly Off Day</span><span className="sc-val">{WEEKDAY_NAMES[Number(config.weekly_off_day ?? 0)] || 'Sunday'}</span></div>
           </div>
         )}
 
@@ -1671,6 +1867,12 @@ function ShiftConfigManager() {
               <div className="field">
                 <label>Lunch break (hrs)</label>
                 <input className="input" type="number" min="0" max="4" step="0.25" value={form.lunch_hours} onChange={(e) => setForm((f) => ({ ...f, lunch_hours: e.target.value }))} required />
+              </div>
+              <div className="field">
+                <label>Weekly off day</label>
+                <select className="input" value={form.weekly_off_day} onChange={(e) => setForm((f) => ({ ...f, weekly_off_day: e.target.value }))}>
+                  {WEEKDAY_NAMES.map((name, i) => <option key={i} value={String(i)}>{name}</option>)}
+                </select>
               </div>
             </div>
             <div style={{ marginTop: 12 }}>
@@ -1981,6 +2183,8 @@ function EditWorkerModal({ worker, onClose, onSaved }) {
     workerType: worker.worker_type || 'company',
     basicSalary: worker.basic_salary || 0,
     allowance: worker.allowance || 0,
+    lunchAllowance: worker.lunch_allowance || 0,
+    lunchHours: worker.lunch_hours != null ? String(worker.lunch_hours) : '',
     otRate: worker.ot_rate || 0,
     dutyRateHr: worker.duty_rate_hr || 0,
     doj: worker.doj || '',
@@ -1989,9 +2193,21 @@ function EditWorkerModal({ worker, onClose, onSaved }) {
     transportMonthly: worker.transport_monthly || 0,
     otherExpenseHr: worker.other_expense_hr || 0,
     additionalAllowance: worker.additional_allowance || 0,
+    paySlipNo: worker.pay_slip_no || '',
+    paidIn: worker.paid_in || '',
+    wpsProvider: worker.wps_provider || '',
+    referenceNo: worker.reference_no || '',
+    luluCharge: worker.lulu_charge || 0,
   });
+  const [workHrs, setWorkHrs] = useState(8);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    api.shiftConfig()
+      .then((d) => { if (Number(d?.config?.work_hours) > 0) setWorkHrs(Number(d.config.work_hours)); })
+      .catch(() => {});
+  }, []);
 
   const set = (k, v) => setForm(f => ({ ...f, [k]: v }));
 
@@ -2012,7 +2228,7 @@ function EditWorkerModal({ worker, onClose, onSaved }) {
 
   return (
     <div className="overlay" onClick={onClose}>
-      <div className="modal" onClick={e => e.stopPropagation()} style={{ maxWidth: 600 }}>
+      <div className="modal" onClick={e => e.stopPropagation()} style={{ maxWidth: 640, maxHeight: '90vh', overflowY: 'auto' }}>
         <h3>Edit Worker — {worker.id}</h3>
         <div className="msub">Update details for {worker.name}.</div>
         {error && <div className="error-msg">{error}</div>}
@@ -2055,17 +2271,41 @@ function EditWorkerModal({ worker, onClose, onSaved }) {
                   <label>Allowance (AED)</label>
                   <input className="input" type="number" step="0.01" value={form.allowance} onChange={e => set('allowance', e.target.value)} />
                 </div>
+                <div className="field">
+                  <label>Lunch / Special Allow / mo (AED)</label>
+                  <input className="input" type="number" step="0.01" value={form.lunchAllowance} onChange={e => set('lunchAllowance', e.target.value)} placeholder="e.g. 60" />
+                </div>
               </>
             )}
             {isContract && (
               <div className="field">
                 <label>Duty Rate / hr (AED)</label>
-                <input className="input" type="number" step="0.01" value={form.dutyRateHr} onChange={e => set('dutyRateHr', e.target.value)} />
+                <input className="input" type="number" step="any" value={form.dutyRateHr} onChange={e => set('dutyRateHr', e.target.value)} />
               </div>
             )}
             <div className="field">
-              <label>OT Rate / hr (AED)</label>
-              <input className="input" type="number" step="0.01" value={form.otRate} onChange={e => set('otRate', e.target.value)} />
+              <label style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+                <span>OT Rate / hr (AED)</span>
+                {!isContract && (
+                  <button
+                    type="button"
+                    className="btn ghost"
+                    style={{ fontSize: 10, padding: '2px 6px' }}
+                    onClick={() => {
+                      const rate = (Number(form.basicSalary) || 0) / (30 * workHrs);
+                      set('otRate', Math.round(rate * 10000) / 10000);
+                    }}
+                    title={`Basic / (30 × ${workHrs}h)`}
+                  >
+                    Auto-fill OT rate
+                  </button>
+                )}
+              </label>
+              <input className="input" type="number" step="any" value={form.otRate} onChange={e => set('otRate', e.target.value)} placeholder="0 = unpaid OT" />
+            </div>
+            <div className="field">
+              <label>Lunch Break Override (hrs)</label>
+              <input className="input" type="number" min="0" max="4" step="0.25" value={form.lunchHours} onChange={e => set('lunchHours', e.target.value)} placeholder="Blank = global default, 0 = none" />
             </div>
             <div className="field">
               <label>Room/Office/Visa / mo (AED)</label>
@@ -2077,12 +2317,34 @@ function EditWorkerModal({ worker, onClose, onSaved }) {
             </div>
             <div className="field">
               <label>Other Expense / hr (AED)</label>
-              <input className="input" type="number" step="0.01" value={form.otherExpenseHr} onChange={e => set('otherExpenseHr', e.target.value)} />
+              <input className="input" type="number" step="any" value={form.otherExpenseHr} onChange={e => set('otherExpenseHr', e.target.value)} />
             </div>
             <div className="field">
               <label>Additional Allowance / mo (AED)</label>
               <input className="input" type="number" step="0.01" value={form.additionalAllowance} onChange={e => set('additionalAllowance', e.target.value)} />
             </div>
+            <div className="field">
+              <label>Pay Slip No</label>
+              <input className="input" value={form.paySlipNo} onChange={e => set('paySlipNo', e.target.value)} placeholder="e.g. 1" />
+            </div>
+            <div className="field">
+              <label>Paid In</label>
+              <input className="input" value={form.paidIn} onChange={e => set('paidIn', e.target.value)} placeholder="e.g. Cash" />
+            </div>
+            <div className="field">
+              <label>WPS Provider</label>
+              <input className="input" value={form.wpsProvider} onChange={e => set('wpsProvider', e.target.value)} placeholder="e.g. Lulu exchange" />
+            </div>
+            <div className="field">
+              <label>Reference No</label>
+              <input className="input" value={form.referenceNo} onChange={e => set('referenceNo', e.target.value)} placeholder="e.g. PS-001" />
+            </div>
+            {!isContract && (
+              <div className="field">
+                <label>LULU Charge (AED)</label>
+                <input className="input" type="number" step="0.01" min="0" value={form.luluCharge} onChange={e => set('luluCharge', e.target.value)} placeholder="e.g. 5" />
+              </div>
+            )}
           </div>
           <div className="modal-actions">
             <button type="button" className="btn ghost" onClick={onClose}>Cancel</button>
@@ -2100,11 +2362,20 @@ function AddWorkerModal({ onClose, onSaved }) {
   const [form, setForm] = useState({
     name: '', department: '', designation: '',
     workerType: 'company', basicSalary: '', allowance: '',
+    lunchAllowance: '', lunchHours: '',
     otRate: '', dutyRateHr: '', doj: '', dob: '',
     rovMonthly: '', transportMonthly: '', otherExpenseHr: '', additionalAllowance: '',
+    paySlipNo: '', paidIn: '', wpsProvider: '', referenceNo: '', luluCharge: '',
   });
+  const [workHrs, setWorkHrs] = useState(8);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    api.shiftConfig()
+      .then((d) => { if (Number(d?.config?.work_hours) > 0) setWorkHrs(Number(d.config.work_hours)); })
+      .catch(() => {});
+  }, []);
 
   const set = (k, v) => setForm(f => ({ ...f, [k]: v }));
   const isContract = form.workerType === 'contract';
@@ -2119,6 +2390,8 @@ function AddWorkerModal({ onClose, onSaved }) {
         workerType: form.workerType,
         basicSalary: Number(form.basicSalary) || 0,
         allowance: Number(form.allowance) || 0,
+        lunchAllowance: Number(form.lunchAllowance) || 0,
+        lunchHours: form.lunchHours !== '' ? Number(form.lunchHours) : null,
         otRate: Number(form.otRate) || 0,
         dutyRateHr: Number(form.dutyRateHr) || 0,
         doj: form.doj || null,
@@ -2127,6 +2400,11 @@ function AddWorkerModal({ onClose, onSaved }) {
         transportMonthly: Number(form.transportMonthly) || 0,
         otherExpenseHr: Number(form.otherExpenseHr) || 0,
         additionalAllowance: Number(form.additionalAllowance) || 0,
+        paySlipNo: form.paySlipNo || null,
+        paidIn: form.paidIn || null,
+        wpsProvider: form.wpsProvider || null,
+        referenceNo: form.referenceNo || null,
+        luluCharge: Number(form.luluCharge) || 0,
       });
       onSaved();
     } catch (err) {
@@ -2137,7 +2415,7 @@ function AddWorkerModal({ onClose, onSaved }) {
 
   return (
     <div className="overlay" onClick={onClose}>
-      <div className="modal" onClick={e => e.stopPropagation()} style={{ maxWidth: 600 }}>
+      <div className="modal" onClick={e => e.stopPropagation()} style={{ maxWidth: 640, maxHeight: '90vh', overflowY: 'auto' }}>
         <h3>Add New Worker</h3>
         <div className="msub">Fill in the details for the new employee.</div>
         {error && <div className="error-msg">{error}</div>}
@@ -2180,34 +2458,80 @@ function AddWorkerModal({ onClose, onSaved }) {
                   <label>Allowance (AED)</label>
                   <input className="input" type="number" step="0.01" value={form.allowance} onChange={e => set('allowance', e.target.value)} placeholder="e.g. 500" />
                 </div>
+                <div className="field">
+                  <label>Lunch / Special Allow / mo (AED)</label>
+                  <input className="input" type="number" step="0.01" value={form.lunchAllowance} onChange={e => set('lunchAllowance', e.target.value)} placeholder="e.g. 60" />
+                </div>
               </>
             )}
             {isContract && (
               <div className="field">
                 <label>Duty Rate / hr (AED)</label>
-                <input className="input" type="number" step="0.01" value={form.dutyRateHr} onChange={e => set('dutyRateHr', e.target.value)} placeholder="e.g. 8.50" />
+                <input className="input" type="number" step="any" value={form.dutyRateHr} onChange={e => set('dutyRateHr', e.target.value)} placeholder="e.g. 8.50" />
               </div>
             )}
             <div className="field">
-              <label>OT Rate / hr (AED)</label>
-              <input className="input" type="number" step="0.01" value={form.otRate} onChange={e => set('otRate', e.target.value)} placeholder={isContract ? 'Same as duty if blank' : 'Auto from basic if 0'} />
+              <label style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+                <span>OT Rate / hr (AED)</span>
+                {!isContract && (
+                  <button
+                    type="button"
+                    className="btn ghost"
+                    style={{ fontSize: 10, padding: '2px 6px' }}
+                    onClick={() => {
+                      const rate = (Number(form.basicSalary) || 0) / (30 * workHrs);
+                      set('otRate', Math.round(rate * 10000) / 10000);
+                    }}
+                    title={`Basic / (30 × ${workHrs}h)`}
+                  >
+                    Auto-fill OT rate
+                  </button>
+                )}
+              </label>
+              <input className="input" type="number" step="any" value={form.otRate} onChange={e => set('otRate', e.target.value)} placeholder={isContract ? 'Same as duty if blank' : '0 = unpaid OT'} />
+            </div>
+            <div className="field">
+              <label>Lunch Break Override (hrs)</label>
+              <input className="input" type="number" min="0" max="4" step="0.25" value={form.lunchHours} onChange={e => set('lunchHours', e.target.value)} placeholder="Blank = global default, 0 = none" />
             </div>
             <div className="field">
               <label>Room/Office/Visa / mo (AED)</label>
-              <input className="input" type="number" step="0.01" value={form.rovMonthly} onChange={e => set('rovMonthly', e.target.value)} placeholder={isContract ? '550' : '1050'} />
+              <input className="input" type="number" step="0.01" value={form.rovMonthly} onChange={e => set('rovMonthly', e.target.value)} placeholder={isContract ? '0' : '1050'} />
             </div>
             <div className="field">
               <label>Transport / mo (AED)</label>
-              <input className="input" type="number" step="0.01" value={form.transportMonthly} onChange={e => set('transportMonthly', e.target.value)} placeholder="300" />
+              <input className="input" type="number" step="0.01" value={form.transportMonthly} onChange={e => set('transportMonthly', e.target.value)} placeholder={isContract ? '0' : '300'} />
             </div>
             <div className="field">
               <label>Other Expense / hr (AED)</label>
-              <input className="input" type="number" step="0.01" value={form.otherExpenseHr} onChange={e => set('otherExpenseHr', e.target.value)} placeholder={isContract ? '3.66' : '5.82'} />
+              <input className="input" type="number" step="any" value={form.otherExpenseHr} onChange={e => set('otherExpenseHr', e.target.value)} placeholder="0 if ROV+Transport set" />
             </div>
             <div className="field">
               <label>Additional Allowance / mo (AED)</label>
               <input className="input" type="number" step="0.01" value={form.additionalAllowance} onChange={e => set('additionalAllowance', e.target.value)} placeholder="0" />
             </div>
+            <div className="field">
+              <label>Pay Slip No</label>
+              <input className="input" value={form.paySlipNo} onChange={e => set('paySlipNo', e.target.value)} placeholder="e.g. 1" />
+            </div>
+            <div className="field">
+              <label>Paid In</label>
+              <input className="input" value={form.paidIn} onChange={e => set('paidIn', e.target.value)} placeholder="e.g. Cash" />
+            </div>
+            <div className="field">
+              <label>WPS Provider</label>
+              <input className="input" value={form.wpsProvider} onChange={e => set('wpsProvider', e.target.value)} placeholder="e.g. Lulu exchange" />
+            </div>
+            <div className="field">
+              <label>Reference No</label>
+              <input className="input" value={form.referenceNo} onChange={e => set('referenceNo', e.target.value)} placeholder="e.g. PS-001" />
+            </div>
+            {!isContract && (
+              <div className="field">
+                <label>LULU Charge (AED)</label>
+                <input className="input" type="number" step="0.01" min="0" value={form.luluCharge} onChange={e => set('luluCharge', e.target.value)} placeholder="e.g. 5" />
+              </div>
+            )}
           </div>
           <div className="modal-actions">
             <button type="button" className="btn ghost" onClick={onClose}>Cancel</button>

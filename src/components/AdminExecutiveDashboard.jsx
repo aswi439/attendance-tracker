@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { todayStr } from '../api.js';
+import { computeWorkerOverhead } from '../utils/payrollCalc.js';
 import GradientASCII from './ui/GradientASCII.jsx';
 import GradientWaves from './ui/GradientWaves.jsx';
 import { ShaderMetal } from './ui/shader-metal';
@@ -363,11 +364,11 @@ export default function AdminExecutiveDashboard({
     }
     const fullFixedOverheads = scopedRows.reduce((s, r) => {
       const hrs = (r.totalDutyHours || 0) + (r.totalOvertimeHours || 0);
+      const { overheadTotal } = computeWorkerOverhead(r, { mp, totalHrs: hrs });
       return (
         s +
-        (r.rov_monthly || 0) * mp +
-        (r.transport_monthly || 0) * mp +
-        (r.other_expense_hr || 0) * hrs +
+        overheadTotal +
+        (r.totalLunchAllow || 0) +
         (r.additional_allowance || 0) * mp
       );
     }, 0);
