@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef } from 'react';
 import './GradientWaves.css';
+import { isScrollingNow } from '../../utils/scrollPause.js';
 
 const ROOT = 'gradient-waves-container';
 const CANVAS = 'gradient-waves-canvas';
@@ -423,7 +424,7 @@ export default function GradientWaves({
 
     const fit = () => {
       const s = settingsRef.current;
-      const ratio = Math.min(window.devicePixelRatio || 1, s.dpr);
+      const ratio = Math.min(window.devicePixelRatio || 1, s.dpr, 1);
       const width = Math.max(1, Math.round(state.cssWidth * ratio));
       const height = Math.max(1, Math.round(state.cssHeight * ratio));
       if (width === state.width && height === state.height) return;
@@ -548,7 +549,7 @@ export default function GradientWaves({
       if (state.quiet > 3) return;
 
       state.raf = requestAnimationFrame(tick);
-      if (interactiveActive || now - state.lastDraw >= 32 || state.lastDraw === 0) {
+      if (state.lastDraw === 0 || interactiveActive || (!isScrollingNow() && now - state.lastDraw >= 90)) {
         state.lastDraw = now;
         fit();
         render(reduced);

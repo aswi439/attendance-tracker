@@ -4,6 +4,7 @@
 // 200 more hand-made React components at https://studios.lou15.com/?ref=21st-code
 
 import * as React from "react";
+import { isScrollingNow } from "../../utils/scrollPause.js";
 
 /*
   Market Card, Louis Studios.
@@ -1105,7 +1106,7 @@ export function MarketCard({
       }
 
       const settledIdle = rt >= T_END && st.vel === 0 && L.hover == null && Math.abs(st.idx - target) < 1e-4;
-      if (settledIdle && st.lastDraw > 0 && now - st.lastDraw < 85) {
+      if (settledIdle && st.lastDraw > 0 && (isScrollingNow() || now - st.lastDraw < 200)) {
         if (st.visible && !document.hidden) st.raf = requestAnimationFrame(frame);
         return;
       }

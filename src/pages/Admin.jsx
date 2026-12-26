@@ -420,8 +420,23 @@ export default function Admin({ me, onSignOut, initialTab = 'dashboard' }) {
   const { dark, toggleTheme } = useTheme();
   const { replayIntro, introActive } = useIntro() || {};
   const now = new Date();
-  const [year, setYear] = useState(String(now.getFullYear()));
-  const [month, setMonth] = useState(String(now.getMonth() + 1).padStart(2, '0'));
+  const [year, setYearRaw] = useState(String(now.getFullYear()));
+  const [month, setMonthRaw] = useState(String(now.getMonth() + 1).padStart(2, '0'));
+  const overviewCacheRef = useRef(new Map());
+  const holidaysCacheRef = useRef(new Map());
+  const autoJumpedRef = useRef(false);
+  const userPickedPeriodRef = useRef(false);
+  const [autoJumpNotice, setAutoJumpNotice] = useState(null);
+  const setYear = useCallback((v) => {
+    userPickedPeriodRef.current = true;
+    setAutoJumpNotice(null);
+    setYearRaw(v);
+  }, []);
+  const setMonth = useCallback((v) => {
+    userPickedPeriodRef.current = true;
+    setAutoJumpNotice(null);
+    setMonthRaw(v);
+  }, []);
   const [data, setData] = useState(null);
   const [err, setErr] = useState('');
   const [search, setSearch] = useState('');
@@ -500,15 +515,47 @@ export default function Admin({ me, onSignOut, initialTab = 'dashboard' }) {
 
   useEffect(() => {
     let alive = true;
-    setData(null);
-    Promise.all([
-      api.overview(year, month, todayStr()),
-      api.holidays(year).catch(() => ({ holidays: [] })),
-    ]).then(([d, h]) => {
+    const cacheKey = `${year}-${month || 'ALL'}`;
+    const cachedOv = overviewCacheRef.current.get(cacheKey);
+    if (cachedOv) setData(cachedOv);
+    else setData(null);
+
+    const cachedHols = holidaysCacheRef.current.get(year);
+    if (cachedHols) setHolidays(cachedHols);
+
+    const ovPromise = api.overview(year, month, todayStr());
+    const holPromise = cachedHols
+      ? Promise.resolve({ holidays: cachedHols })
+      : api.holidays(year).catch(() => ({ holidays: [] }));
+
+    Promise.all([ovPromise, holPromise]).then(([d, h]) => {
       if (!alive) return;
+      overviewCacheRef.current.set(cacheKey, d);
+      const holList = h?.holidays || [];
+      if (!cachedHols) holidaysCacheRef.current.set(year, holList);
+
+      const ovAct = (d?.overall?.presentDays || 0) + (d?.overall?.absentDays || 0) + (d?.overall?.noWorkDays || 0);
+      const lp = d?.latestDataPeriod;
+      if (!userPickedPeriodRef.current && !autoJumpedRef.current && month && ovAct === 0 && lp && (lp.year !== year || lp.month !== month)) {
+        autoJumpedRef.current = true;
+        setAutoJumpNotice({
+          fromLabel: `${monthName(month)} ${year}`,
+          toLabel: `${monthName(lp.month)} ${lp.year}`,
+          fromYear: year,
+          fromMonth: month,
+        });
+        setYearRaw(lp.year);
+        setMonthRaw(lp.month);
+        return;
+      }
+
+      setErr('');
       setData(d);
-      setHolidays(h.holidays || []);
-    }).catch((e) => setErr(e.message));
+      setHolidays(holList);
+    }).catch((e) => {
+      if (!alive) return;
+      setErr(e.message);
+    });
     return () => { alive = false; };
   }, [year, month]);
 
@@ -739,6 +786,8 @@ export default function Admin({ me, onSignOut, initialTab = 'dashboard' }) {
         onNavigateTab={setActiveTab}
         onScrollToWorkers={scrollToWorkersTable}
         onScrollToSites={handleOpenSitesManager}
+        autoJumpNotice={autoJumpNotice}
+        onDismissAutoJump={() => setAutoJumpNotice(null)}
       />
 
       <ShiftConfigManager />
@@ -1652,18 +1701,20 @@ export default function Admin({ me, onSignOut, initialTab = 'dashboard' }) {
 
       {editingWorker && <EditWorkerModal worker={editingWorker} onClose={() => setEditingWorker(null)} onSaved={() => {
         setEditingWorker(null);
-        Promise.all([
-          api.overview(year, month, todayStr()),
-          api.holidays(year).catch(() => ({ holidays: [] })),
-        ]).then(([d, h]) => { setData(d); setHolidays(h.holidays || []); });
+        overviewCacheRef.current.clear();
+        api.overview(year, month, todayStr()).then((d) => {
+          overviewCacheRef.current.set(`${year}-${month || 'ALL'}`, d);
+          setData(d);
+        });
       }} />}
 
       {addingWorker && <AddWorkerModal onClose={() => setAddingWorker(false)} onSaved={() => {
         setAddingWorker(false);
-        Promise.all([
-          api.overview(year, month, todayStr()),
-          api.holidays(year).catch(() => ({ holidays: [] })),
-        ]).then(([d, h]) => { setData(d); setHolidays(h.holidays || []); });
+        overviewCacheRef.current.clear();
+        api.overview(year, month, todayStr()).then((d) => {
+          overviewCacheRef.current.set(`${year}-${month || 'ALL'}`, d);
+          setData(d);
+        });
       }} />}
       </div>
     </div>

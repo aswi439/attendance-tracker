@@ -11,6 +11,7 @@
  */
 
 import * as React from "react"
+import { isScrollingNow } from "../../utils/scrollPause.js"
 
 export type NimbusFx = "plane" | "drop" | "spin" | "glow" | "wave" | "pop" | "none"
 
@@ -371,8 +372,8 @@ export function LiquidNavbar({
       const dt = Math.min((now - s.last) / 1000, 1 / 30)
       s.last = now
       step(dt, now)
-      // Run full framerate when active/interacting; cap gentle ambient idle ripple to ~30fps
-      if (busy || now - lastAmbientDraw >= 32) {
+      // Run full framerate when active/interacting; pause during scroll and cap ambient shimmer to ~10fps
+      if (busy || (!isScrollingNow() && now - lastAmbientDraw >= 100)) {
         lastAmbientDraw = now
         draw()
       }

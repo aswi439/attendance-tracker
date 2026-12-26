@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react';
 import './GradientASCII.css';
+import { isScrollingNow } from '../../utils/scrollPause.js';
 
 const MAX_COLORS = 8;
 const MAX_CLICKS = 4;
@@ -694,7 +695,7 @@ const GradientASCII = ({
       const s = settingsRef.current;
       view.width = Math.max(1, container.clientWidth);
       view.height = Math.max(1, container.clientHeight);
-      view.ratio = Math.min(s.dpr || window.devicePixelRatio || 1, 1.25);
+      view.ratio = Math.min(s.dpr || window.devicePixelRatio || 1, 1);
       rectDirty = true;
       canvas.width = Math.max(1, Math.round(view.width * view.ratio));
       canvas.height = Math.max(1, Math.round(view.height * view.ratio));
@@ -771,7 +772,7 @@ const GradientASCII = ({
       }
       updateInput(dt);
       const activeFx = clicks.length > 0 || trail.length > 0 || introClock < 1;
-      if (activeFx || now - lastDraw >= 33 || lastDraw === 0) {
+      if (lastDraw === 0 || activeFx || (!isScrollingNow() && now - lastDraw >= 90)) {
         lastDraw = now;
         draw();
       }

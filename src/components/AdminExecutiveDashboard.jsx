@@ -127,6 +127,8 @@ export default function AdminExecutiveDashboard({
   onNavigateTab,
   onScrollToWorkers,
   onScrollToSites,
+  autoJumpNotice,
+  onDismissAutoJump,
 }) {
   const [timeRange, setTimeRange] = useState('monthly'); // 'daily' | 'weekly' | 'monthly'
   const [scope, setScope] = useState('all'); // 'all' | 'company' | 'contract'
@@ -757,6 +759,34 @@ export default function AdminExecutiveDashboard({
         </div>
       </div>
 
+      {autoJumpNotice && (
+        <div className="ad-empty-month-banner" role="status">
+          <span>
+            No attendance records in <strong>{autoJumpNotice.fromLabel}</strong> — showing latest uploaded data (<strong>{autoJumpNotice.toLabel}</strong>).
+          </span>
+          <div className="ad-empty-month-actions">
+            <button
+              type="button"
+              className="ad-empty-month-btn"
+              onClick={() => {
+                setYear(autoJumpNotice.fromYear);
+                setMonth(autoJumpNotice.fromMonth);
+              }}
+            >
+              View {autoJumpNotice.fromLabel}
+            </button>
+            <button
+              type="button"
+              className="ad-empty-month-close"
+              onClick={onDismissAutoJump}
+              aria-label="Dismiss notice"
+            >
+              ×
+            </button>
+          </div>
+        </div>
+      )}
+
       {/* ROW 1 — 4 Slim Executive KPI Cards (Zero Duplicated Money Numbers) */}
       <div className="ad-exec-kpis">
         <div className="ad-kpi-card">
@@ -853,6 +883,7 @@ export default function AdminExecutiveDashboard({
             alt="AL TABA Site Engineer"
             className="ad-hero-engineer-img"
             loading="eager"
+            decoding="async"
           />
           <div className="ad-hero-content">
             <h2 className="ad-hero-title">Welcome back, Admin</h2>

@@ -2,6 +2,7 @@
 
 import { useEffect, useRef } from "react"
 import { cn } from "@/lib/utils"
+import { isScrollingNow } from "../../utils/scrollPause.js"
 
 export type ShaderMetalTheme = "light" | "dark" | "auto"
 
@@ -464,7 +465,7 @@ export function createShaderMetal(
     if (w <= 0 || h <= 0) return false
     const ratio = Math.min(
       window.devicePixelRatio || 1,
-      1.35,
+      1,
       Math.sqrt(MAX_PIXELS / (w * h))
     )
     const width = Math.max(1, Math.floor(w * ratio))
@@ -540,7 +541,8 @@ export function createShaderMetal(
     syncMetal()
     const speed = numberOr(options.speed, DEFAULT_SPEED, 0, 4)
     const activeInteractive = pull > 0.01 || pullTarget > 0.01 || settling()
-    if (activeInteractive || now - lastDraw >= 32 || lastDraw === 0) {
+    const shouldDraw = lastDraw === 0 || activeInteractive || (!isScrollingNow() && now - lastDraw >= 66)
+    if (shouldDraw) {
       lastDraw = now
       gl.uniform2f(uResolution, canvas.width, canvas.height)
       gl.uniform1f(uTime, clock * speed * 3 + 11)

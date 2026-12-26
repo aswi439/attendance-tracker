@@ -12460,6 +12460,62 @@ html[data-theme="dark"] .modal.modal-annual .modal-actions {
   margin-bottom: 0;
 }
 
+.ad-exec-topbar .ad-greeting {
+  text-shadow: 0 2px 14px rgba(6, 12, 30, 0.72);
+}
+
+.ad-exec-topbar .ad-period {
+  color: rgba(241, 245, 249, 0.96);
+  text-shadow: 0 1px 10px rgba(6, 12, 30, 0.8);
+}
+
+.ad-empty-month-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px 16px;
+  padding: 10px 16px;
+  margin: -4px 0 4px;
+  border-radius: 14px;
+  background: rgba(15, 23, 42, 0.72);
+  border: 1px solid rgba(147, 197, 253, 0.35);
+  color: #f1f5f9;
+  font-size: 13px;
+  box-shadow: 0 6px 20px rgba(6, 12, 30, 0.22);
+}
+
+.ad-empty-month-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.ad-empty-month-btn {
+  border: 1px solid rgba(147, 197, 253, 0.45);
+  background: rgba(37, 99, 235, 0.85);
+  color: #ffffff;
+  font-size: 12px;
+  font-weight: 600;
+  padding: 5px 12px;
+  border-radius: 999px;
+  cursor: pointer;
+}
+
+.ad-empty-month-btn:hover {
+  background: #1d4ed8;
+}
+
+.ad-empty-month-close {
+  border: none;
+  background: transparent;
+  color: rgba(226, 232, 240, 0.8);
+  font-size: 18px;
+  line-height: 1;
+  cursor: pointer;
+  padding: 2px 6px;
+}
+
 .ad-exec-controls {
   display: flex;
   align-items: center;

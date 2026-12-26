@@ -1706,7 +1706,13 @@ app.get('/api/admin/overview', async (c) => {
     timePrefixes.push(`time:%:${today}`);
   }
 
-  const [workersRes, recordsRes, extraMetaRes, timeMetaRes, { data: supRows }, companiesList, shiftConfig] = await Promise.all([
+  let pYear = Number(year);
+  let pMonth = month ? Number(month) - 1 : 0;
+  if (month && pMonth < 1) { pMonth = 12; pYear -= 1; }
+  const pM = month ? String(pMonth).padStart(2, '0') : '';
+  const pEnd = month ? getMonthEndDateIso(pYear, pMonth) : '';
+
+  const [workersRes, recordsRes, extraMetaRes, timeMetaRes, { data: supRows }, companiesList, shiftConfig, todayAttRes, prevRecsRes, latestDateRes] = await Promise.all([
     sb.from('workers').select('id, name, department').eq('active', true).order('name'),
     fetchAllRows(() => sb.from('attendance').select('worker_id, date, status, leave_type, is_late').gte('date', dateStart).lte('date', dateEnd).order('date').order('worker_id')),
     fetchAllRows(() => sb.from('meta').select('key, value').like('key', 'worker_extra:%').order('key')),
@@ -1714,6 +1720,9 @@ app.get('/api/admin/overview', async (c) => {
     sb.from('supervisors').select('id, name, active').eq('active', true),
     getCompaniesList(sb),
     getShiftConfig(sb),
+    today ? sb.from('attendance').select('worker_id, status, leave_type, is_late').eq('date', today) : Promise.resolve({ data: [] }),
+    month ? fetchAllRows(() => sb.from('attendance').select('worker_id, status, leave_type').gte('date', `${pYear}-${pM}-01`).lte('date', pEnd).order('date').order('worker_id')) : Promise.resolve({ data: [] }),
+    sb.from('attendance').select('date').order('date', { ascending: false }).limit(1),
   ]);
   if (workersRes?.error) return c.json({ error: `Database unavailable: ${workersRes.error.message}` }, 503);
   if (recordsRes?.error) return c.json({ error: `Database unavailable: ${recordsRes.error.message}` }, 503);
@@ -1791,8 +1800,7 @@ app.get('/api/admin/overview', async (c) => {
 
   let todayRecs = [];
   if (today) {
-    const { data: tRecs } = await sb.from('attendance').select('worker_id, status, leave_type, is_late').eq('date', today);
-    todayRecs = (tRecs || []).filter((r) => Boolean(workerInfoMap[r.worker_id]));
+    todayRecs = (todayAttRes?.data || []).filter((r) => Boolean(workerInfoMap[r.worker_id]));
   }
   const todayPresentSet = new Set();
   for (const r of todayRecs) {
@@ -1953,18 +1961,11 @@ app.get('/api/admin/overview', async (c) => {
     };
   }
 
-  // Previous month comparison for attendance delta badge
+  // Previous month comparison for attendance delta badge (already fetched in parallel)
   let prevPct = null;
   if (month) {
-    let pYear = Number(year);
-    let pMonth = Number(month) - 1;
-    if (pMonth < 1) { pMonth = 12; pYear -= 1; }
-    const pM = String(pMonth).padStart(2, '0');
-    const pEnd = getMonthEndDateIso(pYear, pMonth);
-    const { data: pRecs } = await fetchAllRows(() => sb.from('attendance').select('worker_id, status, leave_type')
-      .gte('date', `${pYear}-${pM}-01`).lte('date', pEnd).order('date').order('worker_id'));
     let pPres = 0, pAbs = 0;
-    for (const r of pRecs || []) {
+    for (const r of prevRecsRes?.data || []) {
       if (!workerInfoMap[r.worker_id]) continue;
       if (r.leave_type === 'no_work' || r.status === 'no_work') continue;
       if (r.status === 'present') pPres++;
@@ -1974,6 +1975,10 @@ app.get('/api/admin/overview', async (c) => {
       prevPct = Math.round((pPres / (pPres + pAbs)) * 1000) / 10;
     }
   }
+  const latestRowDate = latestDateRes?.data?.[0]?.date || null;
+  const latestDataPeriod = latestRowDate && /^\d{4}-\d{2}-\d{2}$/.test(latestRowDate)
+    ? { year: latestRowDate.slice(0, 4), month: latestRowDate.slice(5, 7), date: latestRowDate }
+    : null;
 
   const defaultShiftHrs = Number(shiftConfig?.work_hours) > 0 ? Number(shiftConfig.work_hours) : 8;
   const dailySeries = Object.values(dailyBuckets)
@@ -2014,6 +2019,7 @@ app.get('/api/admin/overview', async (c) => {
     activeSupervisorsCount: (supRows || []).length,
     shiftConfig,
     prevPct,
+    latestDataPeriod,
     overall: {
       presentDays: sumPresent,
       absentDays: sumAbsent,

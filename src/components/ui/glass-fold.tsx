@@ -3,6 +3,7 @@
 // From GradFlow, animated WebGL gradients for React: https://gradflow.meerbahadin.dev
 
 import { useEffect, useRef } from "react"
+import { isScrollingNow } from "../../utils/scrollPause.js"
 
 export interface GlassFoldProps {
   /** The body of each glass pane. */
@@ -182,11 +183,11 @@ export function GlassFold({
       resolution: uniform("u_resolution"),
     }
 
-    // Render soft ambient glass backdrop at 0.5x density (no forced layout reads in rAF)
+    // Render soft ambient glass backdrop at 0.35x density (no forced layout reads in rAF)
     const applySize = (w: number, h: number) => {
-      const renderScale = 0.5
-      const width = Math.max(1, Math.min(960, Math.round(w * renderScale)))
-      const height = Math.max(1, Math.min(600, Math.round(h * renderScale)))
+      const renderScale = 0.35
+      const width = Math.max(1, Math.min(640, Math.round(w * renderScale)))
+      const height = Math.max(1, Math.min(380, Math.round(h * renderScale)))
       if (canvas.width !== width || canvas.height !== height) {
         canvas.width = width
         canvas.height = height
@@ -221,13 +222,13 @@ export function GlassFold({
     // Draw initial frame once so background is ready under any reveal curtain
     draw(performance.now())
 
-    // Cap soft ambient fold shader to ~22fps so scroll & dashboard WebGL shaders stay silky smooth
+    // Pause during active scroll and cap soft ambient fold shader to ~12fps
     const loop = (now: number) => {
       if (still || tabHidden) {
         frame = 0
         return
       }
-      if (!props.current.paused && now - lastDraw >= 45) {
+      if (!props.current.paused && !isScrollingNow() && now - lastDraw >= 85) {
         lastDraw = now
         draw(now)
       }
