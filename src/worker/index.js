@@ -2686,15 +2686,40 @@ app.put('/api/admin/payslip-override', async (c) => {
   return c.json({ ok: true, override: value });
 });
 
-// --- Monthly Income & Expense Statement (invoice / sponsor expense) --------
+// --- Monthly Income & Expense Statement (invoice / sponsor expense, per-site) --------
+function sanitizeSiteMoneyMap(raw) {
+  const out = {};
+  if (!raw || typeof raw !== 'object') return out;
+  for (const [k, v] of Object.entries(raw)) {
+    const name = String(k || '').trim();
+    if (!name) continue;
+    out[name] = {
+      invoice_amount: Math.max(0, Math.round((Number(v?.invoice_amount) || 0) * 100) / 100),
+      sponsor_expense: Math.max(0, Math.round((Number(v?.sponsor_expense) || 0) * 100) / 100),
+    };
+  }
+  return out;
+}
+
 app.get('/api/admin/income-expense', async (c) => {
   const sb = c.get('sb');
   const year = (c.req.query('year') || String(new Date().getUTCFullYear())).slice(0, 4);
   const month = (c.req.query('month') || '').slice(0, 2);
   const key = month ? `income_expense:${year}-${month}` : `income_expense:${year}`;
   const { data } = await sb.from('meta').select('value').eq('key', key).single();
-  let parsed = { invoice_amount: 0, sponsor_expense: 0 };
-  if (data?.value) try { parsed = { ...parsed, ...JSON.parse(data.value) }; } catch {}
+  let parsed = { invoice_amount: 0, sponsor_expense: 0, sites: {} };
+  if (data?.value) {
+    try {
+      const raw = JSON.parse(data.value);
+      parsed = {
+        ...parsed,
+        ...raw,
+        invoice_amount: Math.max(0, Number(raw?.invoice_amount) || 0),
+        sponsor_expense: Math.max(0, Number(raw?.sponsor_expense) || 0),
+        sites: sanitizeSiteMoneyMap(raw?.sites),
+      };
+    } catch {}
+  }
   return c.json(parsed);
 });
 
@@ -2704,14 +2729,408 @@ app.put('/api/admin/income-expense', async (c) => {
   const year = String(body.year || new Date().getUTCFullYear()).slice(0, 4);
   const month = body.month ? String(body.month).padStart(2, '0').slice(0, 2) : '';
   const key = month ? `income_expense:${year}-${month}` : `income_expense:${year}`;
+  const { data: existingRow } = await sb.from('meta').select('value').eq('key', key).single();
+  let existingSites = {};
+  if (existingRow?.value) {
+    try {
+      existingSites = sanitizeSiteMoneyMap(JSON.parse(existingRow.value)?.sites);
+    } catch {}
+  }
+
+  let nextSites = { ...existingSites };
+  let invoiceAmount = Math.max(0, Math.round((Number(body.invoice_amount) || 0) * 100) / 100);
+  let sponsorExpense = Math.max(0, Math.round((Number(body.sponsor_expense) || 0) * 100) / 100);
+
+  if (body.sites && typeof body.sites === 'object') {
+    nextSites = sanitizeSiteMoneyMap(body.sites);
+    const vals = Object.values(nextSites);
+    if (vals.length > 0) {
+      invoiceAmount = Math.round(vals.reduce((s, v) => s + v.invoice_amount, 0) * 100) / 100;
+      sponsorExpense = Math.round(vals.reduce((s, v) => s + v.sponsor_expense, 0) * 100) / 100;
+    }
+  } else if (body.site && String(body.site).trim()) {
+    const cleanSite = String(body.site).trim();
+    nextSites[cleanSite] = { invoice_amount: invoiceAmount, sponsor_expense: sponsorExpense };
+    const vals = Object.values(nextSites);
+    invoiceAmount = Math.round(vals.reduce((s, v) => s + v.invoice_amount, 0) * 100) / 100;
+    sponsorExpense = Math.round(vals.reduce((s, v) => s + v.sponsor_expense, 0) * 100) / 100;
+  } else {
+    const siteKeys = Object.keys(nextSites);
+    if (siteKeys.length === 1) {
+      nextSites[siteKeys[0]] = { invoice_amount: invoiceAmount, sponsor_expense: sponsorExpense };
+    }
+  }
+
   const value = {
-    invoice_amount: Math.max(0, Number(body.invoice_amount) || 0),
-    sponsor_expense: Math.max(0, Number(body.sponsor_expense) || 0),
+    invoice_amount: invoiceAmount,
+    sponsor_expense: sponsorExpense,
+    sites: nextSites,
     updated_at: new Date().toISOString(),
   };
   const { error } = await sb.from('meta').upsert({ key, value: JSON.stringify(value) });
   if (error) return c.json({ error: error.message }, 500);
   return c.json({ ok: true, ...value });
+});
+
+// --- Trends, Charts & AUTO Report Analytics ---------------------------------
+function buildAnalyticsDateRange(startIso, endIso, maxDays = 370) {
+  const out = [];
+  const [sy, sm, sd] = startIso.split('-').map(Number);
+  const [ey, em, ed] = endIso.split('-').map(Number);
+  let cur = Date.UTC(sy, sm - 1, sd);
+  const stop = Date.UTC(ey, em - 1, ed);
+  while (cur <= stop && out.length < maxDays) {
+    out.push(new Date(cur).toISOString().slice(0, 10));
+    cur += 86400000;
+  }
+  return out;
+}
+
+function computePrevAnalyticsRange(startIso, endIso) {
+  const [sy, sm, sd] = startIso.split('-').map(Number);
+  const [ey, em, ed] = endIso.split('-').map(Number);
+  const startMonthEnd = new Date(Date.UTC(sy, sm, 0)).getUTCDate();
+  // Full calendar month -> previous calendar month
+  if (sy === ey && sm === em && sd === 1 && ed === startMonthEnd) {
+    const py = sm === 1 ? sy - 1 : sy;
+    const pm = sm === 1 ? 12 : sm - 1;
+    const pmStr = String(pm).padStart(2, '0');
+    const pmEnd = String(new Date(Date.UTC(py, pm, 0)).getUTCDate()).padStart(2, '0');
+    return { prevStart: `${py}-${pmStr}-01`, prevEnd: `${py}-${pmStr}-${pmEnd}` };
+  }
+  // Full calendar year -> previous calendar year
+  if (sy === ey && sm === 1 && sd === 1 && em === 12 && ed === 31) {
+    return { prevStart: `${sy - 1}-01-01`, prevEnd: `${sy - 1}-12-31` };
+  }
+  const sMs = Date.UTC(sy, sm - 1, sd);
+  const eMs = Date.UTC(ey, em - 1, ed);
+  const days = Math.max(1, Math.round((eMs - sMs) / 86400000) + 1);
+  const pEndMs = sMs - 86400000;
+  const pStartMs = pEndMs - (days - 1) * 86400000;
+  return {
+    prevStart: new Date(pStartMs).toISOString().slice(0, 10),
+    prevEnd: new Date(pEndMs).toISOString().slice(0, 10),
+  };
+}
+
+function listYearMonthsBetween(startIso, endIso) {
+  const months = [];
+  let [y, m] = startIso.slice(0, 7).split('-').map(Number);
+  const [ey, em] = endIso.slice(0, 7).split('-').map(Number);
+  let guard = 0;
+  while ((y < ey || (y === ey && m <= em)) && guard < 24) {
+    months.push(`${y}-${String(m).padStart(2, '0')}`);
+    m += 1;
+    if (m > 12) { m = 1; y += 1; }
+    guard += 1;
+  }
+  return months;
+}
+
+app.get('/api/admin/analytics', async (c) => {
+  const sb = c.get('sb');
+  const fallbackToday = new Date().toISOString().slice(0, 10);
+  const todayParam = validDate(c.req.query('today')) ? c.req.query('today') : fallbackToday;
+  let start = validDate(c.req.query('start')) ? c.req.query('start') : `${todayParam.slice(0, 7)}-01`;
+  let end = validDate(c.req.query('end')) ? c.req.query('end') : getMonthEndDateIso(todayParam.slice(0, 4), todayParam.slice(5, 7));
+  if (start > end) [start, end] = [end, start];
+
+  const dates = buildAnalyticsDateRange(start, end, 370);
+  const effectiveEnd = dates[dates.length - 1] || end;
+  const { prevStart, prevEnd } = computePrevAnalyticsRange(start, effectiveEnd);
+  const activeMonths = listYearMonthsBetween(start, effectiveEnd);
+  const prevMonths = listYearMonthsBetween(prevStart, prevEnd);
+  const allNeededMonths = [...new Set([...activeMonths, ...prevMonths])];
+  const monthPrefixes = allNeededMonths.length <= 6
+    ? allNeededMonths.map((ym) => `time:%:${ym}-%`)
+    : ['time:%'];
+
+  const [
+    workersRes,
+    attRes,
+    prevAttRes,
+    holidayRes,
+    extraMetaRes,
+    timeMetaRes,
+    ieMetaRes,
+    companiesList,
+    shiftConfig,
+    allAttDatesRes,
+  ] = await Promise.all([
+    sb.from('workers').select('id, name, department, daily_rate, basic_salary, allowance, ot_rate, designation').eq('active', true).order('name'),
+    fetchAllRows(() => sb.from('attendance').select('worker_id, date, status, leave_type, is_late, duty_hours, overtime_hours, daily_wage, overtime_wage').gte('date', start).lte('date', effectiveEnd).order('date').order('worker_id')),
+    fetchAllRows(() => sb.from('attendance').select('worker_id, date, status, leave_type, is_late, duty_hours, overtime_hours, daily_wage, overtime_wage').gte('date', prevStart).lte('date', prevEnd).order('date').order('worker_id')),
+    sb.from('holidays').select('date, name, type').gte('date', start).lte('date', effectiveEnd),
+    fetchAllRows(() => sb.from('meta').select('key, value').like('key', 'worker_extra:%').order('key')),
+    fetchAllRows(() => buildTimeMetaQuery(sb, monthPrefixes)),
+    fetchAllRows(() => sb.from('meta').select('key, value').like('key', 'income_expense:%').order('key')),
+    getCompaniesList(sb),
+    getShiftConfig(sb),
+    fetchAllRows(() => sb.from('attendance').select('date').order('date', { ascending: false })),
+  ]);
+
+  let workers = workersRes?.data || [];
+  if (workersRes?.error) {
+    const fb = await sb.from('workers').select('id, name, department, daily_rate').eq('active', true).order('name');
+    if (fb.error) return c.json({ error: `Database unavailable: ${fb.error.message}` }, 503);
+    workers = fb.data || [];
+  }
+  let attRows = attRes?.data || [];
+  if (attRes?.error) {
+    const fb = await fetchAllRows(() => sb.from('attendance').select('worker_id, date, status, leave_type, is_late').gte('date', start).lte('date', effectiveEnd).order('date').order('worker_id'));
+    if (fb.error) return c.json({ error: `Database unavailable: ${fb.error.message}` }, 503);
+    attRows = fb.data || [];
+  }
+  let prevAttRows = prevAttRes?.data || [];
+  if (prevAttRes?.error) {
+    const fb = await fetchAllRows(() => sb.from('attendance').select('worker_id, date, status, leave_type, is_late').gte('date', prevStart).lte('date', prevEnd).order('date').order('worker_id'));
+    prevAttRows = fb.data || [];
+  }
+
+  const extraMap = {};
+  for (const e of extraMetaRes?.data || []) {
+    const wid = e.key.replace('worker_extra:', '');
+    try {
+      const parsed = JSON.parse(e.value);
+      if (parsed.designation && String(parsed.designation).trim().toLowerCase() === 'oner') {
+        parsed.designation = 'Owner';
+      }
+      extraMap[wid] = parsed;
+    } catch {}
+  }
+
+  const workerMetaMap = {};
+  const workerList = workers.map((w) => {
+    const ex = extraMap[w.id] || {};
+    const workerType = ex.worker_type === 'contract' || w.department === 'Ext. Manpower' ? 'contract' : 'company';
+    let desig = ex.designation || w.designation || null;
+    if (desig && String(desig).trim().toLowerCase() === 'oner') desig = 'Owner';
+    const meta = {
+      id: w.id,
+      name: w.name,
+      department: w.department || 'General',
+      worker_type: workerType,
+      designation: desig,
+      basic_salary: Number(ex.basic_salary ?? w.basic_salary ?? 0) || 0,
+      allowance: Number(ex.allowance ?? w.allowance ?? 0) || 0,
+      lunch_allowance: Number(ex.lunch_allowance ?? 0) || 0,
+      additional_allowance: Number(ex.additional_allowance ?? 0) || 0,
+      rov_monthly: Number(ex.rov_monthly ?? 0) || 0,
+      transport_monthly: Number(ex.transport_monthly ?? 0) || 0,
+      other_expense_hr: Number(ex.other_expense_hr ?? 0) || 0,
+      duty_rate_hr: Number(ex.duty_rate_hr ?? 0) || 0,
+      ot_rate: Number(ex.ot_rate ?? w.ot_rate ?? 0) || 0,
+      housing_expense: Number(ex.housing_expense ?? 0) || 0,
+    };
+    workerMetaMap[w.id] = meta;
+    return meta;
+  });
+
+  const timeMap = {};
+  for (const t of timeMetaRes?.data || []) {
+    const parts = t.key.split(':');
+    const wid = parts[1];
+    const date = parts[2];
+    if (!wid || !date) continue;
+    if ((date < start || date > effectiveEnd) && (date < prevStart || date > prevEnd)) continue;
+    try {
+      timeMap[`${wid}:${date}`] = JSON.parse(t.value);
+    } catch {}
+  }
+
+  const incomeExpenseByMonth = {};
+  for (const row of ieMetaRes?.data || []) {
+    const period = row.key.replace('income_expense:', '');
+    if (!/^\d{4}-\d{2}$/.test(period)) continue;
+    try {
+      const raw = JSON.parse(row.value);
+      incomeExpenseByMonth[period] = {
+        invoice_amount: Math.max(0, Number(raw?.invoice_amount) || 0),
+        sponsor_expense: Math.max(0, Number(raw?.sponsor_expense) || 0),
+        sites: sanitizeSiteMoneyMap(raw?.sites),
+        updated_at: raw?.updated_at || null,
+      };
+    } catch {}
+  }
+
+  const defaultShiftHrs = Number(shiftConfig?.work_hours) > 0 ? Number(shiftConfig.work_hours) : 8;
+  const siteNamesSet = new Set(
+    (companiesList || [])
+      .map((co) => (typeof co === 'string' ? co : co?.name))
+      .map((n) => String(n || '').trim())
+      .filter(Boolean)
+  );
+
+  const normalizeRecord = (r) => {
+    const w = workerMetaMap[r.worker_id];
+    if (!w || !r.date) return null;
+    const tv = timeMap[`${r.worker_id}:${r.date}`];
+    const isNoWork = r.leave_type === 'no_work' || r.status === 'no_work';
+    const isPresent = !isNoWork && r.status === 'present';
+    const isLate = isPresent && Boolean(r.is_late);
+    const isAnnual = !isNoWork && !isPresent && r.leave_type === 'annual';
+    const normStatus = isNoWork ? 'no_work' : (isPresent ? 'present' : 'absent');
+    const leaveType = normStatus === 'absent' ? (r.leave_type || 'unspecified') : null;
+
+    const rawDuty = tv?.duty_hours != null ? Number(tv.duty_hours) : (r.duty_hours != null ? Number(r.duty_hours) : null);
+    const rawOt = tv?.overtime_hours != null ? Number(tv.overtime_hours) : (r.overtime_hours != null ? Number(r.overtime_hours) : 0);
+    const dy = (isPresent || isAnnual)
+      ? (rawDuty != null ? Math.round(rawDuty * 100) / 100 : (isPresent ? defaultShiftHrs : 0))
+      : 0;
+    const ot = isPresent ? Math.round((Number(rawOt) || 0) * 100) / 100 : 0;
+
+    const dw = (isPresent || isAnnual)
+      ? Math.round((Number(tv?.daily_wage ?? r.daily_wage ?? 0) || 0) * 100) / 100
+      : 0;
+    const ow = isPresent
+      ? Math.round((Number(tv?.overtime_wage ?? r.overtime_wage ?? 0) || 0) * 100) / 100
+      : 0;
+    const la = (isPresent || isAnnual)
+      ? Math.round((Number(tv?.daily_lunch_allow ?? 0) || 0) * 100) / 100
+      : 0;
+
+    // Exact daily overhead allocation matching Excel NOV - 2026: (ROV + Transport) / daysInMonth
+    const fixedMonthly = (w.rov_monthly || 0) + (w.transport_monthly || 0);
+    const daysInMo = getDaysInMonth(r.date);
+    let oe = 0;
+    if (fixedMonthly > 0) {
+      oe = Math.round((fixedMonthly / daysInMo) * 10000) / 10000;
+    } else if (w.other_expense_hr > 0) {
+      oe = Math.round((w.other_expense_hr * (dy + ot)) * 10000) / 10000;
+    }
+
+    const rawSite = tv?.site && typeof tv.site === 'string' ? tv.site.trim() : '';
+    const site = rawSite || 'Unassigned Site';
+    if (rawSite) siteNamesSet.add(rawSite);
+
+    return {
+      w: r.worker_id,
+      d: r.date,
+      s: normStatus,
+      l: isLate ? 1 : 0,
+      lt: leaveType,
+      dy,
+      ot,
+      dw,
+      ow,
+      la,
+      oe,
+      site,
+      otType: tv?.ot_type || null,
+    };
+  };
+
+  const records = [];
+  for (const r of attRows) {
+    const rec = normalizeRecord(r);
+    if (rec) records.push(rec);
+  }
+
+  // Aggregate previous period summary for accurate period-over-period delta badges
+  const prevSummary = {
+    present: 0,
+    onTime: 0,
+    late: 0,
+    absent: 0,
+    noWork: 0,
+    dutyHours: 0,
+    overtimeHours: 0,
+    companySalary: 0,
+    extSalary: 0,
+    lunchAllow: 0,
+    otherExpense: 0,
+    dutyWage: 0,
+    overtimeWage: 0,
+    sponsorExpense: 0,
+    invoiceAmount: 0,
+    totalExpense: 0,
+    balance: 0,
+    profitPct: 0,
+    attendancePct: null,
+  };
+  for (const r of prevAttRows) {
+    const rec = normalizeRecord(r);
+    if (!rec) continue;
+    const w = workerMetaMap[rec.w];
+    const isExt = w.worker_type === 'contract';
+    if (rec.s === 'present') {
+      prevSummary.present++;
+      if (rec.l) prevSummary.late++;
+      else prevSummary.onTime++;
+    } else if (rec.s === 'no_work') {
+      prevSummary.noWork++;
+    } else {
+      prevSummary.absent++;
+    }
+    prevSummary.dutyHours += rec.dy;
+    prevSummary.overtimeHours += rec.ot;
+    prevSummary.dutyWage += rec.dw;
+    prevSummary.overtimeWage += rec.ow;
+    prevSummary.lunchAllow += rec.la;
+    prevSummary.otherExpense += rec.oe;
+    if (isExt) prevSummary.extSalary += rec.dw + rec.ow;
+    else prevSummary.companySalary += rec.dw + rec.ow + rec.la;
+  }
+  for (const ym of prevMonths) {
+    const ie = incomeExpenseByMonth[ym];
+    if (!ie) continue;
+    const [py, pm] = ym.split('-').map(Number);
+    const moStart = `${ym}-01`;
+    const moEnd = getMonthEndDateIso(py, pm);
+    const overlapStart = prevStart > moStart ? prevStart : moStart;
+    const overlapEnd = prevEnd < moEnd ? prevEnd : moEnd;
+    if (overlapStart > overlapEnd) continue;
+    const overlapDays = Math.round((Date.parse(`${overlapEnd}T00:00:00Z`) - Date.parse(`${overlapStart}T00:00:00Z`)) / 86400000) + 1;
+    const ratio = overlapDays / new Date(Date.UTC(py, pm, 0)).getUTCDate();
+    prevSummary.invoiceAmount += (ie.invoice_amount || 0) * ratio;
+    prevSummary.sponsorExpense += (ie.sponsor_expense || 0) * ratio;
+  }
+  prevSummary.dutyHours = Math.round(prevSummary.dutyHours * 100) / 100;
+  prevSummary.overtimeHours = Math.round(prevSummary.overtimeHours * 100) / 100;
+  prevSummary.dutyWage = Math.round(prevSummary.dutyWage * 100) / 100;
+  prevSummary.overtimeWage = Math.round(prevSummary.overtimeWage * 100) / 100;
+  prevSummary.lunchAllow = Math.round(prevSummary.lunchAllow * 100) / 100;
+  prevSummary.otherExpense = Math.round(prevSummary.otherExpense * 100) / 100;
+  prevSummary.companySalary = Math.round(prevSummary.companySalary * 100) / 100;
+  prevSummary.extSalary = Math.round(prevSummary.extSalary * 100) / 100;
+  prevSummary.invoiceAmount = Math.round(prevSummary.invoiceAmount * 100) / 100;
+  prevSummary.sponsorExpense = Math.round(prevSummary.sponsorExpense * 100) / 100;
+  prevSummary.totalExpense = Math.round((prevSummary.extSalary + prevSummary.companySalary + prevSummary.otherExpense + prevSummary.sponsorExpense) * 100) / 100;
+  prevSummary.balance = Math.round((prevSummary.invoiceAmount - prevSummary.totalExpense) * 100) / 100;
+  prevSummary.profitPct = prevSummary.invoiceAmount > 0 ? Math.round((prevSummary.balance / prevSummary.invoiceAmount) * 10000) / 100 : 0;
+  prevSummary.attendancePct = (prevSummary.present + prevSummary.absent) > 0
+    ? Math.round((prevSummary.present / (prevSummary.present + prevSummary.absent)) * 1000) / 10
+    : null;
+
+  const monthCounts = {};
+  let latestDataDate = null;
+  for (const r of allAttDatesRes?.data || []) {
+    if (!r?.date) continue;
+    if (!latestDataDate || r.date > latestDataDate) latestDataDate = r.date;
+    const ym = r.date.slice(0, 7);
+    monthCounts[ym] = (monthCounts[ym] || 0) + 1;
+  }
+  const availableMonths = Object.entries(monthCounts)
+    .sort((a, b) => b[0].localeCompare(a[0]))
+    .map(([ym, count]) => ({ ym, count }));
+
+  return c.json({
+    start,
+    end: effectiveEnd,
+    dates,
+    prevStart,
+    prevEnd,
+    activeMonths,
+    sites: [...siteNamesSet].sort(),
+    workers: workerList,
+    holidays: holidayRes?.data || [],
+    shiftConfig,
+    records,
+    incomeExpenseByMonth,
+    prevSummary,
+    latestDataDate,
+    availableMonths,
+  });
 });
 
 // --- CSV reports ------------------------------------------------------------

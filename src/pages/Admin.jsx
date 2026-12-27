@@ -11,6 +11,7 @@ import PayslipEditorModal from '../components/PayslipEditorModal.jsx';
 import { computeWorkerPayroll, computeWorkerOverhead, computeWorkerGratuity, getMonthEndDateIso, resolvePayslipValues } from '../utils/payrollCalc.js';
 
 const AdminPresentAbsentPage = lazy(() => import('../components/AdminPresentAbsentPage.jsx'));
+const AdminAnalyticsPage = lazy(() => import('../components/AdminAnalyticsPage.jsx'));
 
 async function loadPdfTools() {
   const [{ default: jsPDF }, { default: autoTable }] = await Promise.all([
@@ -43,7 +44,7 @@ const DEFAULT_16_WORKERS = [
   { id: 'W016', name: 'Michael Kumarimannan', department: 'Masonry', worker_type: 'company', designation: 'Brick Layer', doj: '2022-05-21', dob: '1990-11-23', presentDays: 26, totalDutyHours: 208, totalOvertimeHours: 20, totalWage: 1200, duty_rate_hr: 0 },
 ];
 
-const ADMIN_NAV_KEYS = ['dashboard', 'presence', 'employees', 'payroll', 'manage', 'holidays', 'supervisors'];
+const ADMIN_NAV_KEYS = ['dashboard', 'presence', 'employees', 'analytics', 'payroll', 'manage', 'holidays', 'supervisors'];
 
 const ADMIN_NAV_ITEMS = [
   {
@@ -77,6 +78,18 @@ const ADMIN_NAV_ITEMS = [
         <circle cx="9" cy="7" r="4" />
         <path d="M22 21v-2a4 4 0 0 0-3-3.87" />
         <path d="M16 3.13a4 4 0 0 1 0 7.75" />
+      </svg>
+    ),
+  },
+  {
+    label: 'Trends',
+    fx: 'pop',
+    icon: (
+      <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        <path d="M3 3v18h18" />
+        <rect x="7" y="12" width="3" height="6" rx="0.8" />
+        <rect x="12" y="8" width="3" height="10" rx="0.8" />
+        <rect x="17" y="5" width="3" height="13" rx="0.8" />
       </svg>
     ),
   },
@@ -935,6 +948,12 @@ export default function Admin({ me, onSignOut, initialTab = 'dashboard' }) {
         </Suspense>
       )}
 
+      {activeTab === 'analytics' && (
+        <Suspense fallback={<div className="spin" />}>
+          <AdminAnalyticsPage yearsList={years()} initialYear={year} initialMonth={month} />
+        </Suspense>
+      )}
+
       {activeTab === 'employees' && (() => {
         const mp = month ? 1 : 12;
         const allRows = data?.rows || [];
@@ -1150,6 +1169,7 @@ export default function Admin({ me, onSignOut, initialTab = 'dashboard' }) {
             contractTotal={contractTotalAll}
             companyTotal={companyTotalAll}
             overheadTotal={overheadTotalAll}
+            onOpenTrends={() => setActiveTab('analytics')}
           />
         )}
         </>;
@@ -1812,7 +1832,7 @@ export default function Admin({ me, onSignOut, initialTab = 'dashboard' }) {
 
 const WEEKDAY_NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 
-function IncomeExpenseStatementCard({ year, month, contractTotal, companyTotal, overheadTotal }) {
+function IncomeExpenseStatementCard({ year, month, contractTotal, companyTotal, overheadTotal, onOpenTrends }) {
   const [invoiceAmount, setInvoiceAmount] = useState('0');
   const [sponsorExpense, setSponsorExpense] = useState('0');
   const [saving, setSaving] = useState(false);
@@ -1867,6 +1887,11 @@ function IncomeExpenseStatementCard({ year, month, contractTotal, companyTotal, 
             <h2 className="ad-card-title">Monthly Income &amp; Expense Statement — {month ? monthName(month) : 'Year'} {year}</h2>
             <p className="ad-card-sub">Matches Excel AUTO report P&amp;L summary: Ext. Manpower + Company Salary (incl. Lunch Allow) + Overhead + Sponsor Expense vs Invoice Amount.</p>
           </div>
+          {onOpenTrends && (
+            <button type="button" className="an-btn-ghost" onClick={onOpenTrends} style={{ flexShrink: 0 }}>
+              Open Turnover Chart →
+            </button>
+          )}
         </div>
         {err && <div className="error-msg">{err}</div>}
         <form onSubmit={save}>
