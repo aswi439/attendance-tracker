@@ -141,13 +141,16 @@ export default function Supervisor({ me, onSignOut }) {
     function onKey(e) {
       if (e.key === 'Escape') {
         if (modal) setModal(null);
+        else if (clockingOut) setClockingOut(null);
+        else if (editing) setEditing(null);
         else if (adding) setAdding(false);
         else if (closing) setClosing(false);
+        else if (editingShift) setEditingShift(false);
       }
     }
     document.addEventListener('keydown', onKey);
     return () => document.removeEventListener('keydown', onKey);
-  }, [modal, adding, closing]);
+  }, [modal, clockingOut, editing, adding, closing, editingShift]);
 
   useEffect(() => {
     api.getSetting('supervisor_can_add_workers')
@@ -643,8 +646,11 @@ export default function Supervisor({ me, onSignOut }) {
         {/* Search + filters */}
         <div className="sv-filters">
           <div className="sv-search-wrap">
-            <svg className="sv-search-icon" width="16" height="16" viewBox="0 0 16 16" fill="none"><circle cx="7" cy="7" r="5" stroke="currentColor" strokeWidth="1.5"/><path d="M11 11l3 3" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round"/></svg>
-            <input className="sv-search" placeholder="Search worker or department…" value={q} onChange={(e) => setQ(e.target.value)} />
+            <svg className="sv-search-icon" width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><circle cx="7" cy="7" r="5" stroke="currentColor" strokeWidth="1.5"/><path d="M11 11l3 3" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round"/></svg>
+            <input className="sv-search" placeholder="Search worker or department…" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search worker or department" />
+            {q && (
+              <button type="button" className="ad-search-clear" onClick={() => setQ('')} aria-label="Clear search">×</button>
+            )}
           </div>
 
           <div className="sv-chips">

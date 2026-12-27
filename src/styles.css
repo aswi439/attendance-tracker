@@ -2647,12 +2647,14 @@ html[data-theme="dark"] .dash-premium .topbar::after {
   left: 0;
   right: 0;
   width: 100%;
-  height: 96px;
+  min-height: 82px;
+  height: auto;
   z-index: 100;
   display: flex;
   align-items: center;
-  justify-content: center;
-  padding: 0 28px;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 16px 22px 12px;
   background: transparent;
   border-bottom: 1px solid transparent;
   box-shadow: none;
@@ -2683,20 +2685,18 @@ html[data-theme="light"] .ad-sticky-topbar.is-scrolled {
 }
 
 .ad-sticky-topbar .top-left-bar {
-  position: absolute;
-  left: 28px;
-  top: calc(50% + 12px);
-  transform: translateY(-50%);
+  position: static;
+  transform: none;
+  flex: 0 0 auto;
   z-index: 2;
   display: inline-flex;
   align-items: center;
 }
 
 .ad-sticky-topbar .top-right-bar {
-  position: absolute;
-  right: 28px;
-  top: calc(50% + 12px);
-  transform: translateY(-50%);
+  position: static;
+  transform: none;
+  flex: 0 0 auto;
   z-index: 2;
   display: inline-flex;
   align-items: center;
@@ -2708,16 +2708,29 @@ html[data-theme="light"] .ad-sticky-topbar.is-scrolled {
   display: flex;
   align-items: center;
   justify-content: center;
+  flex: 1 1 auto;
+  min-width: 0;
   margin: 0 auto !important;
   padding: 0 !important;
   width: auto !important;
-  max-width: max-content !important;
-  transform: translateY(12px);
+  max-width: 100% !important;
+  transform: none;
   z-index: 1;
-  overflow: visible !important;
-  overflow-x: visible !important;
+  overflow-x: auto !important;
   overflow-y: visible !important;
   scrollbar-width: none !important;
+}
+
+.ad-sticky-topbar .admin-liquid-nav {
+  flex: 0 0 auto;
+}
+
+.ad-sticky-topbar .admin-liquid-nav .nimbus-item {
+  height: 38px;
+  padding: 0 12px;
+  gap: 6px;
+  font-size: 13px;
+  white-space: nowrap;
 }
 
 .ad-sticky-topbar .admin-liquid-nav-container::-webkit-scrollbar,
@@ -4359,6 +4372,7 @@ html[data-theme="light"] .sv-page .sv-date-badge .sv-date-badge-pill {
   transform: translateY(-50%);
   color: #94A3B8;
   pointer-events: none;
+  z-index: 2;
 }
 .sv-page .sv-search {
   width: 100%;
@@ -4366,7 +4380,7 @@ html[data-theme="light"] .sv-page .sv-date-badge .sv-date-badge-pill {
   border: 1px solid rgba(255, 255, 255, 0.12);
   color: #FFFFFF;
   border-radius: 14px;
-  padding: 11px 16px 11px 42px;
+  padding: 11px 38px 11px 42px;
   font: inherit;
   font-size: 14px;
   backdrop-filter: blur(14px);
@@ -6074,26 +6088,73 @@ html[data-theme="dark"] .sv-tmodal-cancel-btn:hover,
 
 .ad-search-icon {
   position: absolute;
-  left: 14px;
+  left: 13px;
   top: 50%;
   transform: translateY(-50%);
   color: #94A3B8;
   pointer-events: none;
+  z-index: 2;
 }
 
 .ad-search {
   width: 100%;
   background: rgba(15, 23, 42, 0.65);
-  border: 1px solid rgba(255, 255, 255, 0.12);
+  border: 1px solid rgba(255, 255, 255, 0.14);
   color: #FFFFFF;
   border-radius: 14px;
-  padding: 11px 16px 11px 42px;
+  padding: 11px 36px 11px 40px;
   font: inherit;
   font-size: 14px;
   backdrop-filter: blur(14px);
   -webkit-backdrop-filter: blur(14px);
   transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
   box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.25);
+}
+
+.ad-search-wrap.ad-pay-search-wrap {
+  margin-bottom: 0;
+  width: 280px;
+  max-width: 100%;
+}
+
+.ad-search-wrap.ad-compact-search,
+.ad-search-wrap.pa-search-wrap {
+  margin-bottom: 0;
+  width: 230px;
+  max-width: 100%;
+}
+
+.ad-search.ad-search-compact {
+  padding: 8px 34px 8px 38px !important;
+  font-size: 13px !important;
+  border-radius: 12px !important;
+  height: 38px;
+}
+
+html[data-theme="light"] .ad-search {
+  background: #F8FAFC !important;
+  border: 1px solid #CBD5E1 !important;
+  color: #0f172a !important;
+  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.04) !important;
+}
+
+html[data-theme="light"] .ad-search::placeholder {
+  color: #64748B !important;
+}
+
+html[data-theme="light"] .ad-search:focus {
+  background: #FFFFFF !important;
+  border-color: #0284C7 !important;
+  box-shadow: 0 0 0 3px rgba(2, 132, 199, 0.16) !important;
+}
+
+html[data-theme="light"] .ad-search-icon {
+  color: #475569 !important;
+}
+
+html[data-theme="light"] .ad-search-clear {
+  background: rgba(15, 23, 42, 0.08);
+  color: #475569;
 }
 
 .ad-search:focus {
@@ -7293,13 +7354,14 @@ html[data-theme="light"] .age-pill {
   }
 }
 
-@media (max-width: 860px) {
+@media (max-width: 1219px) {
   .ad-sticky-topbar {
     height: auto;
     min-height: 68px;
     padding: 10px 18px;
     flex-wrap: wrap;
     justify-content: space-between;
+    gap: 8px;
   }
   .ad-sticky-topbar .top-left-bar {
     position: static;
@@ -7311,9 +7373,10 @@ html[data-theme="light"] .age-pill {
   }
   .ad-sticky-topbar .admin-liquid-nav-container {
     order: 3;
+    flex: 1 0 100%;
     width: 100% !important;
     max-width: 100% !important;
-    margin-top: 8px !important;
+    margin-top: 2px !important;
     overflow-x: auto !important;
     overflow-y: hidden !important;
     scrollbar-width: none !important;
@@ -7328,9 +7391,11 @@ html[data-theme="light"] .age-pill {
     height: 0 !important;
     width: 0 !important;
   }
-  .ad-page,
+  .ad-page {
+    padding-top: 158px !important;
+  }
   .sv-page {
-    padding-top: 170px;
+    padding-top: 104px !important;
   }
 }
 
@@ -9958,14 +10023,24 @@ html[data-theme="light"] .sv-page .sv-roster-sub {
 /* Search Box in Supervisor Portal */
 html[data-theme="light"] .sv-search-wrap,
 html[data-theme="light"] .sv-page .sv-search-wrap {
-  background: #F8FAFC !important;
-  border: 1px solid #CBD5E1 !important;
-  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.04) !important;
+  background: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
 }
 html[data-theme="light"] .sv-search,
 html[data-theme="light"] .sv-page .sv-search {
-  color: #000000 !important;
-  background: transparent !important;
+  color: #0f172a !important;
+  background: #F8FAFC !important;
+  border: 1px solid #CBD5E1 !important;
+  border-radius: 14px !important;
+  padding: 10px 38px 10px 42px !important;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.04) !important;
+}
+html[data-theme="light"] .sv-search:focus,
+html[data-theme="light"] .sv-page .sv-search:focus {
+  border-color: #0284C7 !important;
+  background: #FFFFFF !important;
+  box-shadow: 0 0 0 3px rgba(2, 132, 199, 0.16) !important;
 }
 html[data-theme="light"] .sv-search::placeholder,
 html[data-theme="light"] .sv-page .sv-search::placeholder {
@@ -9974,6 +10049,7 @@ html[data-theme="light"] .sv-page .sv-search::placeholder {
 html[data-theme="light"] .sv-search-icon,
 html[data-theme="light"] .sv-page .sv-search-icon {
   color: #475569 !important;
+  z-index: 2 !important;
 }
 
 /* Filter Chips in Supervisor Portal */
@@ -12649,14 +12725,14 @@ html[data-theme="dark"] .modal.modal-annual .modal-actions {
 
 .ad-kpi-eyebrow {
   font-family: var(--font-display);
-  font-size: 12px;
+  font-size: 11px;
   font-weight: 700;
-  letter-spacing: 0.055em;
+  line-height: 1.25;
+  letter-spacing: 0.04em;
   text-transform: uppercase;
   color: #64748b;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  white-space: normal;
+  overflow-wrap: break-word;
 }
 
 .ad-kpi-val {
@@ -13956,7 +14032,13 @@ html[data-theme="dark"] .ad-hero-banner .ad-hero-sub {
 /* ============================================================
    DARK THEME ADAPTATIONS FOR EXECUTIVE DASHBOARD
    ============================================================ */
-html[data-theme="dark"] .ad-range-seg,
+html[data-theme="dark"] .ad-range-seg {
+  background-color: rgba(16, 28, 56, 0.92);
+  background-image: none;
+  border-color: rgba(148, 163, 184, 0.2);
+  color: #e2e8f0;
+}
+
 html[data-theme="dark"] .ad-pill-select {
   background-color: rgba(16, 28, 56, 0.92);
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%23cbd5e1' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'%3E%3C/polyline%3E%3C/svg%3E");
@@ -15224,8 +15306,8 @@ html[data-theme="dark"] .ad-hours-card .ad-bar-yaxis span:first-child {
 }
 
 .pa-search-input {
-  width: 220px;
-  padding: 7px 12px !important;
+  width: 100%;
+  padding: 8px 34px 8px 38px !important;
   font-size: 13px !important;
 }
 
@@ -16213,6 +16295,118 @@ body {
   .ad-sticky-topbar .top-signout-btn {
     padding: 7px 10px !important;
   }
+}
+
+/* ========================================================================
+   UI Contrast, Dark-Mode Polish & Alignment Fixes
+   ======================================================================== */
+
+/* Make Open Payroll pill crisp & legible over bright white+blue ShaderMetal ribbon */
+.ad-expense-card .ad-card-link,
+html[data-theme="dark"] .ad-expense-card .ad-card-link {
+  background: rgba(255, 255, 255, 0.92) !important;
+  color: #0a2259 !important;
+  border: 1px solid rgba(12, 68, 168, 0.28) !important;
+  border-radius: 999px !important;
+  padding: 6px 14px !important;
+  box-shadow: 0 4px 12px rgba(6, 26, 74, 0.16) !important;
+  text-decoration: none !important;
+  transition: transform 0.16s ease, box-shadow 0.16s ease, background 0.16s ease !important;
+}
+.ad-expense-card .ad-card-link:hover,
+html[data-theme="dark"] .ad-expense-card .ad-card-link:hover {
+  background: #ffffff !important;
+  color: #0050c8 !important;
+  transform: translateY(-1px);
+  box-shadow: 0 6px 16px rgba(6, 26, 74, 0.22) !important;
+}
+
+/* Dark mode donut center surface (fixes invisible white-on-white AED total!) */
+html[data-theme="dark"] .ad-donut-wrap {
+  background: rgba(8, 18, 42, 0.92) !important;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.45), inset 0 0 0 1px rgba(56, 189, 248, 0.2) !important;
+}
+html[data-theme="dark"] .ad-donut-track {
+  stroke: rgba(148, 163, 184, 0.22) !important;
+}
+
+/* Dark mode Present/Absent date stepper capsule matching Today/Week/Month */
+html[data-theme="dark"] .pa-date-capsule {
+  background: rgba(16, 28, 56, 0.92) !important;
+  border-color: rgba(56, 189, 248, 0.34) !important;
+  box-shadow: 0 8px 22px -4px rgba(0, 0, 0, 0.4), 0 0 12px rgba(56, 189, 248, 0.14) !important;
+}
+html[data-theme="dark"] .pa-capsule-date {
+  color: #f1f5f9 !important;
+  color-scheme: dark !important;
+}
+html[data-theme="dark"] .pa-capsule-label,
+html[data-theme="dark"] .pa-capsule-select {
+  color: #f1f5f9 !important;
+}
+html[data-theme="dark"] .pa-capsule-select option {
+  background: #0f172a;
+  color: #f8fafc;
+}
+html[data-theme="dark"] .pa-capsule-step {
+  background: rgba(56, 189, 248, 0.14) !important;
+  color: #7dd3fc !important;
+}
+html[data-theme="dark"] .pa-capsule-step:hover {
+  background: linear-gradient(135deg, #0050c8 0%, #0284c7 100%) !important;
+  color: #ffffff !important;
+}
+
+/* Theme-aware Company Manager text */
+.company-add-title {
+  color: #0f172a;
+}
+.company-count-badge {
+  color: #475569;
+}
+html[data-theme="dark"] .company-add-title {
+  color: #e2e8f0;
+}
+html[data-theme="dark"] .company-count-badge {
+  color: #94a3b8;
+}
+
+/* Compact mobile search sizing across Admin tabs */
+@media (max-width: 640px) {
+  .ad-search-wrap.ad-pay-search-wrap,
+  .ad-search-wrap.ad-compact-search,
+  .ad-search-wrap.pa-search-wrap {
+    width: 100% !important;
+    max-width: 100% !important;
+  }
+  .ad-sticky-topbar .bi-docked-sub {
+    color: #e0f2fe !important;
+  }
+  .landing-top-bar .bi-docked-pill {
+    background: rgba(6, 14, 34, 0.42);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+    padding: 5px 10px;
+    border-radius: 999px;
+    border: 1px solid rgba(255, 255, 255, 0.18);
+  }
+  .overlay {
+    align-items: center !important;
+  }
+}
+
+/* Annual Leave modal clean pill labels & top spacing */
+.al-picker-status {
+  white-space: nowrap !important;
+  flex-shrink: 0 !important;
+}
+.al-date-header {
+  gap: 8px;
+  align-items: center;
+}
+.overlay .modal {
+  max-height: 90dvh;
+  overflow-y: auto;
 }
 
 

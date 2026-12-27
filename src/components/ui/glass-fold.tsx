@@ -183,11 +183,11 @@ export function GlassFold({
       resolution: uniform("u_resolution"),
     }
 
-    // Render soft ambient glass backdrop at 0.35x density (no forced layout reads in rAF)
+    // Render crisp glass backdrop at 0.75x density (capped at 1280×720 for smooth Chrome playback)
     const applySize = (w: number, h: number) => {
-      const renderScale = 0.35
-      const width = Math.max(1, Math.min(640, Math.round(w * renderScale)))
-      const height = Math.max(1, Math.min(380, Math.round(h * renderScale)))
+      const renderScale = 0.75
+      const width = Math.max(1, Math.min(1280, Math.round(w * renderScale)))
+      const height = Math.max(1, Math.min(720, Math.round(h * renderScale)))
       if (canvas.width !== width || canvas.height !== height) {
         canvas.width = width
         canvas.height = height
@@ -219,9 +219,43 @@ export function GlassFold({
     }
 
     const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches
-    // Render a single crisp WebGL glass-fold frame on mount/resize (zero idle rAF loop
-    // so Chrome never re-blurs an animating full-screen WebGL canvas behind sticky glass).
     draw(performance.now())
+
+    // Live smooth ~24fps ambient animation; pauses while hidden, paused, or actively scrolling
+    const AMBIENT_MS = 42
+    const tick = (now: number) => {
+      frame = 0
+      if (tabHidden) return
+      const p = props.current
+      if (!still && !p.paused) {
+        if (!isScrollingNow() && now - lastDraw >= AMBIENT_MS) {
+          lastDraw = now
+          draw(now)
+        } else if (isScrollingNow()) {
+          last = now
+        }
+        frame = requestAnimationFrame(tick)
+      }
+    }
+
+    const startLoop = () => {
+      if (!still && !tabHidden && !frame) {
+        last = performance.now()
+        frame = requestAnimationFrame(tick)
+      }
+    }
+
+    const onVisibility = () => {
+      tabHidden = document.visibilityState === "hidden"
+      if (tabHidden) {
+        cancelAnimationFrame(frame)
+        frame = 0
+      } else {
+        startLoop()
+      }
+    }
+    document.addEventListener("visibilitychange", onVisibility)
+    startLoop()
 
     const observer = new ResizeObserver((entries) => {
       const rect = entries[0]?.contentRect
@@ -232,6 +266,7 @@ export function GlassFold({
 
     return () => {
       cancelAnimationFrame(frame)
+      document.removeEventListener("visibilitychange", onVisibility)
       observer.disconnect()
       gl.deleteBuffer(buffer)
       gl.deleteProgram(program)

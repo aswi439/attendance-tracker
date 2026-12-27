@@ -542,16 +542,14 @@ export default function GradientWaves({
       state.swells = state.swells.filter(swell => state.clock - swell.at < SWELL_SECONDS);
 
       const interactiveActive = moving || turning || state.swells.length > 0 || introProgress(s, reduced) < 1;
-      if (state.seen !== s || interactiveActive) state.quiet = 0;
-      else state.quiet += 1;
-      state.seen = s;
-      if (state.lastDraw === 0 || (interactiveActive && !isScrollingNow())) {
+      const minInterval = interactiveActive ? 0 : 50;
+      if (state.lastDraw === 0 || (!isScrollingNow() && now - state.lastDraw >= minInterval)) {
         state.lastDraw = now;
         fit();
         render(reduced);
       }
-      if (state.quiet > 2) return;
-      state.raf = requestAnimationFrame(tick);
+      if (s.paused && reduced && !interactiveActive) return;
+      if ((!s.paused && !reduced) || interactiveActive) state.raf = requestAnimationFrame(tick);
     };
 
     const wake = () => {

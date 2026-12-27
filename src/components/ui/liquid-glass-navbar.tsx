@@ -372,12 +372,13 @@ export function LiquidNavbar({
       const dt = Math.min((now - s.last) / 1000, 1 / 30)
       s.last = now
       step(dt, now)
-      // Full 60fps during tab transitions/hover/ripples; zero idle GPU/CPU burn in Chrome
-      if (busy || !lastAmbientDraw) {
+      // Full 60fps during tab transitions/hover/ripples; live ~16fps water shimmer when idle
+      const ambientInterval = busy ? 0 : 62
+      if (!lastAmbientDraw || (!isScrollingNow() && now - lastAmbientDraw >= ambientInterval)) {
         lastAmbientDraw = now
         draw()
       }
-      if (s.visible && busy) s.raf = requestAnimationFrame(tick)
+      if (s.visible && (!s.reduce || busy)) s.raf = requestAnimationFrame(tick)
       else s.raf = 0
     }
     s.raf = requestAnimationFrame(tick)

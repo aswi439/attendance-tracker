@@ -508,11 +508,14 @@ export default function WorkerDetail({ me, onSignOut }) {
 
   useEffect(() => {
     const handler = (e) => {
-      if (e.key === 'Escape') setShowDlMenu(false);
+      if (e.key === 'Escape') {
+        if (showPayslip) setShowPayslip(false);
+        setShowDlMenu(false);
+      }
     };
     document.addEventListener('keydown', handler);
     return () => document.removeEventListener('keydown', handler);
-  }, []);
+  }, [showPayslip]);
 
   const monthly = data?.monthly || [];
   const stat = (m) => monthly.find((r) => r.month === String(m).padStart(2, '0')) || null;

@@ -82,7 +82,7 @@ const ADMIN_NAV_ITEMS = [
   },
   {
     label: 'Payroll',
-    fx: 'pulse',
+    fx: 'pop',
     icon: (
       <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
         <rect x="2" y="4" width="20" height="16" rx="2" />
@@ -224,7 +224,7 @@ async function downloadExpense(fmt, eRows, mp, period, year, filterLabel) {
   }
 }
 
-const PAYROLL_EXPORT_COLS = ['#', 'Employee', 'ID', 'Department', 'Type', 'Designation', 'Duty Hrs', 'OT Hrs', 'Base Pay (AED)', 'OT Pay (AED)', 'Allowances (AED)', 'Lunch Allow (Daily, AED)', 'Deductions (AED)', 'Housing Expense (AED)', 'LULU Charge (AED)', 'Net Pay (AED)', 'Exact Net (AED)', 'Gratuity (AED)', 'Gratuity/Mo (AED)'];
+const PAYROLL_EXPORT_COLS = ['#', 'Employee', 'ID', 'Department', 'Type', 'Designation', 'Duty Hrs', 'OT Hrs', 'Base Pay (AED)', 'OT Pay (AED)', 'Allowances (AED)', 'Lunch Allow (Daily, AED)', 'Deductions (AED)', 'Housing Expense (AED)', 'AAE Charge (AED)', 'Net Pay (AED)', 'Exact Net (AED)', 'Gratuity (AED)', 'Gratuity/Mo (AED)'];
 
 async function downloadPayrollReport(fmt, payrollWorkers, period, year, filterLabel, monthNum, overrides = {}) {
   const tag = filterLabel === 'all' ? 'All' : filterLabel === 'company' ? 'Company' : 'ExtWorkers';
@@ -600,13 +600,18 @@ export default function Admin({ me, onSignOut, initialTab = 'dashboard' }) {
   useEffect(() => {
     const handler = (e) => {
       if (e.key === 'Escape') {
-        setSearch('');
-        setDeptFilter('All');
+        if (editingPayslip) setEditingPayslip(null);
+        else if (editingWorker) setEditingWorker(null);
+        else if (addingWorker) setAddingWorker(false);
+        else {
+          setSearch('');
+          setDeptFilter('All');
+        }
       }
     };
     document.addEventListener('keydown', handler);
     return () => document.removeEventListener('keydown', handler);
-  }, []);
+  }, [editingPayslip, editingWorker, addingWorker]);
 
   const period = month ? `${year}-${month}` : year;
   const csvHref = `/api/admin/report/all.csv?year=${year}${month ? `&month=${month}` : ''}`;
@@ -1395,42 +1400,36 @@ export default function Admin({ me, onSignOut, initialTab = 'dashboard' }) {
                   </div>
 
                   <div className="ad-toolbar-actions">
-                    <div style={{ position: 'relative', display: 'flex', alignItems: 'center' }}>
+                    <div className="ad-search-wrap ad-pay-search-wrap">
                       <svg
-                        width="14"
-                        height="14"
+                        className="ad-search-icon"
+                        width="15"
+                        height="15"
                         fill="none"
                         stroke="currentColor"
                         strokeWidth="2"
                         viewBox="0 0 24 24"
-                        style={{ position: 'absolute', left: 12, opacity: 0.5, pointerEvents: 'none' }}
+                        aria-hidden="true"
                       >
                         <circle cx="11" cy="11" r="8" />
                         <line x1="21" y1="21" x2="16.65" y2="16.65" />
                       </svg>
                       <input
-                        className="ad-input"
+                        className="ad-search ad-search-compact"
                         placeholder="Search employee, designation, ID..."
                         value={paySearch}
                         onChange={e => setPaySearch(e.target.value)}
-                        style={{ paddingLeft: 34, width: 280 }}
+                        aria-label="Search payroll employees"
                       />
                       {paySearch && (
                         <button
+                          type="button"
+                          className="ad-search-clear"
                           onClick={() => setPaySearch('')}
-                          style={{
-                            position: 'absolute',
-                            right: 10,
-                            background: 'transparent',
-                            border: 'none',
-                            cursor: 'pointer',
-                            opacity: 0.6,
-                            padding: 2,
-                            display: 'flex',
-                          }}
                           title="Clear search"
+                          aria-label="Clear search"
                         >
-                          ✕
+                          ×
                         </button>
                       )}
                     </div>
@@ -1464,7 +1463,7 @@ export default function Admin({ me, onSignOut, initialTab = 'dashboard' }) {
                           <th className="num th-col-wage">OT Pay</th>
                           <th className="num th-col-wage">Deduction</th>
                           <th className="num th-col-wage">Housing</th>
-                          <th className="num th-col-wage">LULU</th>
+                          <th className="num th-col-wage">AAE</th>
                           <th className="num th-col-wage-total">Net Pay (AED)</th>
                           <th style={{ width: 190, textAlign: 'center' }}>Payslip</th>
                         </tr>
@@ -1631,7 +1630,7 @@ export default function Admin({ me, onSignOut, initialTab = 'dashboard' }) {
                         {payTypeFilter !== 'all' ? ` (${payTypeFilter === 'company' ? 'Company Workers' : 'External Manpower'})` : ''}
                         {paySearch ? ` matching "${paySearch}"` : ''} · Currency: AED
                         {sumTotalHousing > 0 ? ` · Total Housing Expense: AED ${sumTotalHousing.toFixed(2)}` : ''}
-                        {sumTotalLulu > 0 ? ` · Total LULU Charge: AED ${sumTotalLulu.toFixed(2)}` : ''}
+                        {sumTotalLulu > 0 ? ` · Total AAE Charge: AED ${sumTotalLulu.toFixed(2)}` : ''}
                         {sumMonthlyGratuity > 0 ? ` · UAE Gratuity Accrual (as of ${gratuityAsOfIso}): AED ${sumMonthlyGratuity.toFixed(2)}/mo (Total accrued: AED ${sumTotalGratuity.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })})` : ''}
                       </div>
                     )}
@@ -2487,7 +2486,7 @@ function EditWorkerModal({ worker, onClose, onSaved }) {
             </div>
             {!isContract && (
               <div className="field">
-                <label>LULU Charge (AED)</label>
+                <label>AAE Charge (AED)</label>
                 <input className="input" type="number" step="0.01" min="0" value={form.luluCharge} onChange={e => set('luluCharge', e.target.value)} placeholder="e.g. 5" />
               </div>
             )}
@@ -2679,7 +2678,7 @@ function AddWorkerModal({ onClose, onSaved }) {
             </div>
             {!isContract && (
               <div className="field">
-                <label>LULU Charge (AED)</label>
+                <label>AAE Charge (AED)</label>
                 <input className="input" type="number" step="0.01" min="0" value={form.luluCharge} onChange={e => set('luluCharge', e.target.value)} placeholder="e.g. 5" />
               </div>
             )}
@@ -2852,8 +2851,8 @@ function CompanyManager() {
         {err && <div className="error-msg">{err}</div>}
 
         {showAdd && (
-          <form className="company-add-form" onSubmit={handleAdd} style={{ marginBottom: 20, padding: '16px 20px', borderRadius: 12, background: 'rgba(255, 255, 255, 0.04)', border: '1px solid rgba(255, 255, 255, 0.1)' }}>
-            <h4 style={{ margin: '0 0 10px', fontSize: 14, color: '#e2e8f0' }}>Add New Company / Client Site</h4>
+          <form className="company-add-form" onSubmit={handleAdd} style={{ marginBottom: 20, padding: '16px 20px', borderRadius: 12, background: 'rgba(148, 163, 184, 0.08)', border: '1px solid rgba(148, 163, 184, 0.24)' }}>
+            <h4 className="company-add-title" style={{ margin: '0 0 10px', fontSize: 14 }}>Add New Company / Client Site</h4>
             <div style={{ display: 'flex', gap: 12, alignItems: 'center', flexWrap: 'wrap' }}>
               <div style={{ flex: '1 1 300px' }}>
                 <input
@@ -2874,18 +2873,24 @@ function CompanyManager() {
         )}
 
         <div className="company-search-row" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16, flexWrap: 'wrap', gap: 12 }}>
-          <div className="company-count-badge" style={{ fontSize: 13, color: '#94a3b8' }}>
+          <div className="company-count-badge" style={{ fontSize: 13 }}>
             Total Companies: <strong>{companies.length}</strong> (Active: {companies.filter(c => c.active).length})
           </div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-            <span style={{ fontSize: 13, color: '#94a3b8' }}>Search:</span>
+          <div className="ad-search-wrap ad-compact-search">
+            <svg className="ad-search-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+              <circle cx="11" cy="11" r="8" />
+              <line x1="21" y1="21" x2="16.65" y2="16.65" />
+            </svg>
             <input
-              className="input"
-              style={{ width: 220, padding: '6px 12px', fontSize: 13 }}
-              placeholder="Filter by name..."
+              className="ad-search ad-search-compact"
+              placeholder="Filter companies..."
               value={search}
               onChange={(e) => setSearch(e.target.value)}
+              aria-label="Filter companies by name"
             />
+            {search && (
+              <button type="button" className="ad-search-clear" onClick={() => setSearch('')} aria-label="Clear company search">×</button>
+            )}
           </div>
         </div>
 

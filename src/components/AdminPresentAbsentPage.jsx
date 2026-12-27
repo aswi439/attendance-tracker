@@ -692,13 +692,30 @@ export default function AdminPresentAbsentPage({ yearsList }) {
                   ))}
                 </select>
 
-                <input
-                  type="text"
-                  className="input pa-search-input"
-                  placeholder="Search name, ID, site..."
-                  value={search}
-                  onChange={(e) => setSearch(e.target.value)}
-                />
+                <div className="ad-search-wrap pa-search-wrap">
+                  <svg className="ad-search-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+                    <circle cx="11" cy="11" r="8" />
+                    <line x1="21" y1="21" x2="16.65" y2="16.65" />
+                  </svg>
+                  <input
+                    type="text"
+                    className="ad-search ad-search-compact pa-search-input"
+                    placeholder="Search name, ID, site..."
+                    value={search}
+                    onChange={(e) => setSearch(e.target.value)}
+                    aria-label="Search attendance register"
+                  />
+                  {search && (
+                    <button
+                      type="button"
+                      className="ad-search-clear"
+                      onClick={() => setSearch('')}
+                      aria-label="Clear search"
+                    >
+                      ×
+                    </button>
+                  )}
+                </div>
               </div>
             </div>
 
