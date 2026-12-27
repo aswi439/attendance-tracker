@@ -805,12 +805,12 @@ export function MultiSeriesChart({
   );
 }
 
-export function DonutShareChart({ segments = [], format = 'currency', centerLabel = 'Total', size = 168 }) {
+export function DonutShareChart({ segments = [], format = 'currency', centerLabel = 'Total', size = 160 }) {
   const [hoverIdx, setHoverIdx] = useState(null);
   const filtered = segments.filter((s) => Number(s.value) > 0);
   const total = filtered.reduce((s, x) => s + Number(x.value || 0), 0);
-  const radius = size * 0.37;
-  const stroke = size * 0.135;
+  const radius = size * 0.375;
+  const stroke = size * 0.14;
   const circ = 2 * Math.PI * radius;
 
   if (total <= 0) {
@@ -824,11 +824,14 @@ export function DonutShareChart({ segments = [], format = 'currency', centerLabe
 
   let offset = 0;
   const hovered = hoverIdx != null ? filtered[hoverIdx] : null;
+  const formatRowAmt = (v) => (format === 'currency'
+    ? `AED ${Math.round(Number(v) || 0).toLocaleString()}`
+    : formatMetricValue(v, format, false));
 
   return (
     <div className="an-donut-layout">
       <div className="an-donut-svg-wrap" style={{ width: size, height: size }}>
-        <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`}>
+        <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} className="an-donut-svg">
           <circle
             cx={size / 2}
             cy={size / 2}
@@ -855,7 +858,7 @@ export function DonutShareChart({ segments = [], format = 'currency', centerLabe
                 strokeDasharray={`${dash} ${circ - dash}`}
                 strokeDashoffset={-segOffset}
                 transform={`rotate(-90 ${size / 2} ${size / 2})`}
-                opacity={hoverIdx != null && !isActive ? 0.45 : 1}
+                opacity={hoverIdx != null && !isActive ? 0.42 : 1}
                 style={{ transition: 'stroke-width 0.18s ease, opacity 0.18s ease', cursor: 'pointer' }}
                 onMouseEnter={() => setHoverIdx(i)}
                 onMouseLeave={() => setHoverIdx(null)}
@@ -868,9 +871,9 @@ export function DonutShareChart({ segments = [], format = 'currency', centerLabe
           <strong className="an-donut-center-val">
             {hovered ? formatMetricValue(hovered.value, format, true) : formatMetricValue(total, format, true)}
           </strong>
-          {hovered && (
-            <span className="an-donut-center-pct">{((hovered.value / total) * 100).toFixed(1)}%</span>
-          )}
+          <span className="an-donut-center-pct">
+            {hovered ? `${((hovered.value / total) * 100).toFixed(1)}%` : `${filtered.length} items`}
+          </span>
         </div>
       </div>
 
@@ -881,13 +884,26 @@ export function DonutShareChart({ segments = [], format = 'currency', centerLabe
             <div
               key={seg.label}
               className={`an-donut-item${hoverIdx === i ? ' is-active' : ''}`}
+              style={{ '--seg-color': seg.color }}
               onMouseEnter={() => setHoverIdx(i)}
               onMouseLeave={() => setHoverIdx(null)}
             >
-              <span className="an-donut-dot" style={{ background: seg.color }} />
-              <span className="an-donut-name">{seg.label}</span>
-              <span className="an-donut-pct">{pct.toFixed(1)}%</span>
-              <strong className="an-donut-amt">{formatMetricValue(seg.value, format, true)}</strong>
+              <div className="an-donut-item-top">
+                <span className="an-donut-label-wrap">
+                  <span className="an-donut-dot" style={{ background: seg.color }} />
+                  <span className="an-donut-name">{seg.label}</span>
+                </span>
+                <span className="an-donut-nums">
+                  <strong className="an-donut-amt">{formatRowAmt(seg.value)}</strong>
+                  <span className="an-donut-pct">{pct.toFixed(1)}%</span>
+                </span>
+              </div>
+              <div className="an-donut-bar-track" aria-hidden="true">
+                <div
+                  className="an-donut-bar-fill"
+                  style={{ width: `${Math.max(pct > 0 ? 1.5 : 0, Math.min(100, pct))}%`, background: seg.color }}
+                />
+              </div>
             </div>
           );
         })}

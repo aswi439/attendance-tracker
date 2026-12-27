@@ -1236,54 +1236,78 @@ export default function AdminAnalyticsPage({ yearsList = [], initialYear, initia
     if (!prevS) return [];
     const list = [
       {
+        key: 'inv',
         title: 'Invoice Turnover',
+        color: '#0EA5E9',
         curr: formatMetricValue(totals.invoiceAmount, 'currency'),
-        prev: formatMetricValue(prevS.invoiceAmount, 'currency'),
+        prev: prevS.invoiceAmount > 0 ? formatMetricValue(prevS.invoiceAmount, 'currency') : 'No prior invoice',
         delta: computeDelta(totals.invoiceAmount, prevS.invoiceAmount),
+        icon: 'M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6',
       },
       {
+        key: 'exp',
         title: 'Total Expense',
+        color: '#8B5CF6',
         curr: formatMetricValue(totals.totalExpense, 'currency'),
-        prev: formatMetricValue(prevS.totalExpense, 'currency'),
+        prev: prevS.totalExpense > 0 ? formatMetricValue(prevS.totalExpense, 'currency') : 'No prior expense',
         delta: computeDelta(totals.totalExpense, prevS.totalExpense, { invertGood: true }),
+        icon: 'M2 7h20v12a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V7zm0 4h20M7 3h10',
       },
       {
+        key: 'bal',
         title: 'Net Balance',
+        color: totals.balance >= 0 ? '#10B981' : '#EF4444',
         curr: formatMetricValue(totals.balance, 'currency'),
-        prev: formatMetricValue(prevS.balance, 'currency'),
+        prev: prevS.invoiceAmount > 0 || prevS.totalExpense > 0 ? formatMetricValue(prevS.balance, 'currency') : 'No prior records',
         delta: computeDelta(totals.balance, prevS.balance),
+        icon: 'M3 17l6-6 4 4 8-8M14 7h7v7',
       },
       {
+        key: 'att',
         title: 'Attendance Rate',
+        color: '#10B981',
         curr: totals.attendancePct != null ? `${totals.attendancePct.toFixed(1)}%` : '—',
-        prev: prevS.attendancePct != null ? `${prevS.attendancePct.toFixed(1)}%` : '—',
+        prev: prevS.attendancePct != null ? `${prevS.attendancePct.toFixed(1)}%` : 'No prior records',
         delta: totals.attendancePct != null && prevS.attendancePct != null
           ? computeDelta(totals.attendancePct, prevS.attendancePct, { isPctPoints: true })
-          : null,
+          : { text: 'No baseline', dir: 'flat', good: true },
+        icon: 'M9 11l3 3L22 4M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11',
       },
       {
+        key: 'duty',
         title: 'Total Duty Hours',
+        color: '#3B82F6',
         curr: formatMetricValue(totals.dutyHours, 'hours'),
-        prev: formatMetricValue(prevS.dutyHours, 'hours'),
+        prev: prevS.dutyHours > 0 ? formatMetricValue(prevS.dutyHours, 'hours') : 'No prior hours',
         delta: computeDelta(totals.dutyHours, prevS.dutyHours),
+        icon: 'M12 6v6l4 2M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20z',
       },
       {
+        key: 'ot',
         title: 'Overtime Hours',
+        color: '#F59E0B',
         curr: formatMetricValue(totals.overtimeHours, 'hours'),
-        prev: formatMetricValue(prevS.overtimeHours, 'hours'),
+        prev: prevS.overtimeHours > 0 ? formatMetricValue(prevS.overtimeHours, 'hours') : 'No prior OT',
         delta: computeDelta(totals.overtimeHours, prevS.overtimeHours, { invertGood: true }),
+        icon: 'M13 2L3 14h9l-1 8 10-12h-9l1-8z',
       },
       {
+        key: 'abs',
         title: 'Absent Marks',
-        curr: String(totals.absent),
-        prev: String(prevS.absent),
+        color: '#EF4444',
+        curr: `${totals.absent} marks`,
+        prev: prevS.absent > 0 ? `${prevS.absent} marks` : 'No prior records',
         delta: computeDelta(totals.absent, prevS.absent, { invertGood: true }),
+        icon: 'M12 8v4m0 4h.01M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z',
       },
       {
+        key: 'late',
         title: 'Late Arrivals',
-        curr: String(totals.late),
-        prev: String(prevS.late),
+        color: '#F97316',
+        curr: `${totals.late} marks`,
+        prev: prevS.late > 0 ? `${prevS.late} marks` : '0 marks',
         delta: computeDelta(totals.late, prevS.late, { invertGood: true }),
+        icon: 'M12 8v4l3 3m6-3a9 9 0 1 1-18 0 9 9 0 0 1 18 0z',
       },
     ];
     return list;
@@ -1819,21 +1843,82 @@ export default function AdminAnalyticsPage({ yearsList = [], initialYear, initia
       <div className="an-insights-grid">
         <div className="ad-card-wrapper">
           <div className="ad-card-border-glow" aria-hidden="true" />
-          <div className="ad-card an-compact-card">
+          <div className="ad-card an-compact-card an-insight-card">
             <div className="ad-card-shine-line" aria-hidden="true" />
-            <h3 className="an-sub-title">Expense Cost Share</h3>
-            <p className="an-sub-desc">Where total spending goes in {periodLabel}</p>
-            <DonutShareChart segments={expenseShareSegments} format="currency" centerLabel="Total Exp." size={166} />
+            <div className="an-insight-head">
+              <div className="an-insight-head-left">
+                <span className="an-insight-icon is-blue" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                    <path d="M21 12V7H5a2 2 0 0 1 0-4h14v4" />
+                    <path d="M3 5v14a2 2 0 0 0 2 2h16v-5" />
+                    <path d="M18 12a2 2 0 0 0 0 4h4v-4z" />
+                  </svg>
+                </span>
+                <div>
+                  <h3 className="an-sub-title">Expense Cost Share</h3>
+                  <p className="an-sub-desc">Where total spending goes in {periodLabel}</p>
+                </div>
+              </div>
+              <span className="an-total-badge is-blue">
+                AED {Math.round(totals.totalExpense).toLocaleString()}
+              </span>
+            </div>
+            <DonutShareChart segments={expenseShareSegments} format="currency" centerLabel="Total Exp." size={160} />
+            {totals.totalExpense > 0 && (() => {
+              const sorted = [...expenseShareSegments].sort((a, b) => b.value - a.value);
+              const top = sorted[0];
+              const directWages = totals.companySalary + totals.extSalary;
+              const overheads = totals.otherExpense + totals.sponsorExpense;
+              return (
+                <div className="an-insight-foot">
+                  <div className="an-insight-foot-chip">
+                    <span className="an-foot-lbl">Largest Spend</span>
+                    <strong className="an-foot-val">{top.label} ({((top.value / totals.totalExpense) * 100).toFixed(1)}%)</strong>
+                  </div>
+                  <div className="an-insight-foot-chip">
+                    <span className="an-foot-lbl">Wages vs Overhead</span>
+                    <strong className="an-foot-val">{((directWages / totals.totalExpense) * 100).toFixed(0)}% / {((overheads / totals.totalExpense) * 100).toFixed(0)}%</strong>
+                  </div>
+                </div>
+              );
+            })()}
           </div>
         </div>
 
         <div className="ad-card-wrapper">
           <div className="ad-card-border-glow" aria-hidden="true" />
-          <div className="ad-card an-compact-card">
+          <div className="ad-card an-compact-card an-insight-card">
             <div className="ad-card-shine-line" aria-hidden="true" />
-            <h3 className="an-sub-title">Attendance &amp; Status Mix</h3>
-            <p className="an-sub-desc">Distribution across marked shifts</p>
-            <DonutShareChart segments={statusShareSegments} format="number" centerLabel="Marks" size={166} />
+            <div className="an-insight-head">
+              <div className="an-insight-head-left">
+                <span className="an-insight-icon is-green" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                    <path d="M9 11l3 3L22 4" />
+                    <path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11" />
+                  </svg>
+                </span>
+                <div>
+                  <h3 className="an-sub-title">Attendance &amp; Status Mix</h3>
+                  <p className="an-sub-desc">Distribution across marked shifts</p>
+                </div>
+              </div>
+              <span className="an-total-badge is-green">
+                {(totals.onTime + totals.late + totals.absent + totals.noWork).toLocaleString()} Marks
+              </span>
+            </div>
+            <DonutShareChart segments={statusShareSegments} format="number" centerLabel="Marks" size={160} />
+            {(totals.onTime + totals.late + totals.absent + totals.noWork) > 0 && (
+              <div className="an-insight-foot">
+                <div className="an-insight-foot-chip">
+                  <span className="an-foot-lbl">Attendance Rate</span>
+                  <strong className="an-foot-val an-pos">{totals.attendancePct != null ? `${totals.attendancePct.toFixed(1)}%` : '—'}</strong>
+                </div>
+                <div className="an-insight-foot-chip">
+                  <span className="an-foot-lbl">Late / Absent</span>
+                  <strong className="an-foot-val">{totals.late} Late · {totals.absent} Absent</strong>
+                </div>
+              </div>
+            )}
           </div>
         </div>
 
@@ -1841,29 +1926,51 @@ export default function AdminAnalyticsPage({ yearsList = [], initialYear, initia
           <div className="ad-card-border-glow" aria-hidden="true" />
           <div className="ad-card an-compact-card">
             <div className="ad-card-shine-line" aria-hidden="true" />
-            <h3 className="an-sub-title">Period Increase &amp; Decrease Summary</h3>
-            <p className="an-sub-desc">
-              {isUnfiltered && payload?.prevStart
-                ? `${periodLabel} vs ${fmtShortDate(payload.prevStart)} – ${fmtShortDate(payload.prevEnd)}`
-                : 'Clear site/department/employee filters to compare overall totals vs previous period.'}
-            </p>
+            <div className="an-insight-head">
+              <div className="an-insight-head-left">
+                <span className="an-insight-icon is-cyan" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                    <path d="M3 17l6-6 4 4 8-8" />
+                    <path d="M14 7h7v7" />
+                  </svg>
+                </span>
+                <div>
+                  <h3 className="an-sub-title">Period Increase &amp; Decrease Summary</h3>
+                  <p className="an-sub-desc">
+                    {isUnfiltered && payload?.prevStart
+                      ? `${periodLabel} compared against ${fmtShortDate(payload.prevStart)} – ${fmtShortDate(payload.prevEnd)}`
+                      : 'Clear site/department/employee filters to compare overall totals vs previous period.'}
+                  </p>
+                </div>
+              </div>
+              {isUnfiltered && payload?.prevStart && (
+                <span className="an-total-badge is-slate">
+                  vs {fmtCompactDate(payload.prevStart)} – {fmtCompactDate(payload.prevEnd)}
+                </span>
+              )}
+            </div>
             {isUnfiltered && insights.length > 0 ? (
               <div className="an-change-grid">
                 {insights.map((item) => (
-                  <div key={item.title} className="an-change-row">
-                    <div>
-                      <div className="an-change-title">{item.title}</div>
-                      <div className="an-change-prev">Prev: {item.prev}</div>
-                    </div>
-                    <div className="an-change-right">
-                      <strong>{item.curr}</strong>
+                  <div key={item.key || item.title} className="an-change-card" style={{ '--tile-accent': item.color }}>
+                    <div className="an-change-card-top">
+                      <span className="an-change-tile-title">
+                        <span className="an-change-icon" aria-hidden="true">
+                          <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round">
+                            <path d={item.icon} />
+                          </svg>
+                        </span>
+                        {item.title}
+                      </span>
                       <DeltaPill delta={item.delta} />
                     </div>
+                    <div className="an-change-val">{item.curr}</div>
+                    <div className="an-change-foot">Prev: <span>{item.prev}</span></div>
                   </div>
                 ))}
               </div>
             ) : (
-              <div className="an-empty-chart" style={{ minHeight: 140 }}>
+              <div className="an-empty-chart" style={{ minHeight: 120 }}>
                 <p>Overall period-over-period deltas appear when viewing All Staff, Sites, Departments &amp; Employees.</p>
                 {hasFilters && (
                   <button type="button" className="an-btn-ghost" onClick={resetFilters}>Show All Data</button>
