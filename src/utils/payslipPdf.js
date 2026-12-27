@@ -68,7 +68,7 @@ async function fetchFontBase64(url) {
 export async function loadPayslipAssets() {
   if (!_assetCachePromise) {
     _assetCachePromise = Promise.all([
-      fetchAsDataUrl('/payslip-template-v3.jpg?v=3'),
+      fetchAsDataUrl('/payslip-template-v4.jpg?v=4'),
       fetchFontBase64('/fonts/PlusJakartaSans-Medium.ttf').catch(() => null),
       fetchFontBase64('/fonts/PlusJakartaSans-SemiBold.ttf').catch(() => null),
       fetchFontBase64('/fonts/PlusJakartaSans-Bold.ttf').catch(() => null),
@@ -264,6 +264,6 @@ export function drawPayslipPage(doc, assets, w, monthLabel, year, mp = 1, isFirs
   doc.setFontSize(9.5);
   doc.text(pv.paidIn, x(103), rPay, { baseline: 'middle', maxWidth: x(150) });
   setFont('semibold');
-  doc.text(pv.wpsProvider, x(322), rPay, { baseline: 'middle', maxWidth: x(150) });
+  doc.text(pv.wpsProvider === '–' ? 'AL ANSARI EXCHANGE' : pv.wpsProvider, x(322), rPay, { baseline: 'middle', maxWidth: x(150) });
   doc.text(pv.referenceNo, x(551), rPay, { baseline: 'middle', maxWidth: x(135) });
 }

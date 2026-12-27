@@ -219,44 +219,19 @@ export function GlassFold({
     }
 
     const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches
-    // Draw initial frame once so background is ready under any reveal curtain
+    // Render a single crisp WebGL glass-fold frame on mount/resize (zero idle rAF loop
+    // so Chrome never re-blurs an animating full-screen WebGL canvas behind sticky glass).
     draw(performance.now())
-
-    // Pause during active scroll and cap soft ambient fold shader to ~12fps
-    const loop = (now: number) => {
-      if (still || tabHidden) {
-        frame = 0
-        return
-      }
-      if (!props.current.paused && !isScrollingNow() && now - lastDraw >= 85) {
-        lastDraw = now
-        draw(now)
-      }
-      frame = requestAnimationFrame(loop)
-    }
-    if (!still && !tabHidden) {
-      frame = requestAnimationFrame(loop)
-    }
-
-    const onVisibility = () => {
-      tabHidden = document.visibilityState === "hidden"
-      if (!tabHidden && !still && !frame) {
-        last = null
-        frame = requestAnimationFrame(loop)
-      }
-    }
-    document.addEventListener("visibilitychange", onVisibility)
 
     const observer = new ResizeObserver((entries) => {
       const rect = entries[0]?.contentRect
       if (rect) applySize(rect.width, rect.height)
-      if (still || props.current.paused) draw(performance.now())
+      draw(performance.now())
     })
     observer.observe(canvas)
 
     return () => {
       cancelAnimationFrame(frame)
-      document.removeEventListener("visibilitychange", onVisibility)
       observer.disconnect()
       gl.deleteBuffer(buffer)
       gl.deleteProgram(program)

@@ -541,19 +541,17 @@ export default function GradientWaves({
       const turning = Math.abs(steerX - state.steer[0]) + Math.abs(steerY - state.steer[1]) > 0.0005;
       state.swells = state.swells.filter(swell => state.clock - swell.at < SWELL_SECONDS);
 
-      const still = s.paused || reduced;
       const interactiveActive = moving || turning || state.swells.length > 0 || introProgress(s, reduced) < 1;
-      if (state.seen !== s || interactiveActive || !still) state.quiet = 0;
+      if (state.seen !== s || interactiveActive) state.quiet = 0;
       else state.quiet += 1;
       state.seen = s;
-      if (state.quiet > 3) return;
-
-      state.raf = requestAnimationFrame(tick);
-      if (state.lastDraw === 0 || interactiveActive || (!isScrollingNow() && now - state.lastDraw >= 90)) {
+      if (state.lastDraw === 0 || (interactiveActive && !isScrollingNow())) {
         state.lastDraw = now;
         fit();
         render(reduced);
       }
+      if (state.quiet > 2) return;
+      state.raf = requestAnimationFrame(tick);
     };
 
     const wake = () => {

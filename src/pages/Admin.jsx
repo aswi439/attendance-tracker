@@ -2375,7 +2375,7 @@ function EditWorkerModal({ worker, onClose, onSaved }) {
         <div className="msub">Update details for {worker.name}.</div>
         {error && <div className="error-msg">{error}</div>}
         <form onSubmit={submit}>
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px 16px' }}>
+          <div className="ad-modal-form-grid" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px 16px' }}>
             <div className="field">
               <label>Name *</label>
               <input className="input" value={form.name} onChange={e => set('name', e.target.value)} required />
@@ -2479,7 +2479,7 @@ function EditWorkerModal({ worker, onClose, onSaved }) {
             </div>
             <div className="field">
               <label>WPS Provider</label>
-              <input className="input" value={form.wpsProvider} onChange={e => set('wpsProvider', e.target.value)} placeholder="e.g. Lulu exchange" />
+              <input className="input" value={form.wpsProvider} onChange={e => set('wpsProvider', e.target.value)} placeholder="e.g. AL ANSARI EXCHANGE" />
             </div>
             <div className="field">
               <label>Reference No</label>
@@ -2567,7 +2567,7 @@ function AddWorkerModal({ onClose, onSaved }) {
         <div className="msub">Fill in the details for the new employee.</div>
         {error && <div className="error-msg">{error}</div>}
         <form onSubmit={submit}>
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px 16px' }}>
+          <div className="ad-modal-form-grid" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px 16px' }}>
             <div className="field">
               <label>Name *</label>
               <input className="input" autoFocus value={form.name} onChange={e => set('name', e.target.value)} placeholder="e.g. Ahmed Hassan" required />
@@ -2671,7 +2671,7 @@ function AddWorkerModal({ onClose, onSaved }) {
             </div>
             <div className="field">
               <label>WPS Provider</label>
-              <input className="input" value={form.wpsProvider} onChange={e => set('wpsProvider', e.target.value)} placeholder="e.g. Lulu exchange" />
+              <input className="input" value={form.wpsProvider} onChange={e => set('wpsProvider', e.target.value)} placeholder="e.g. AL ANSARI EXCHANGE" />
             </div>
             <div className="field">
               <label>Reference No</label>

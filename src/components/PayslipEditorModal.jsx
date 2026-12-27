@@ -352,7 +352,7 @@ export default function PayslipEditorModal({
           </div>
 
           {/* Summary Bar */}
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1.2fr', gap: 10, marginTop: 12, alignItems: 'stretch' }}>
+          <div className="ps-edit-summary-grid" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1.2fr', gap: 10, marginTop: 12, alignItems: 'stretch' }}>
             <div style={{ padding: 10, borderRadius: 10, background: '#f8fafc', border: '1px solid #cbd5e1', textAlign: 'center' }}>
               <div style={{ fontSize: 11, fontWeight: 700, color: '#334155' }}>Total Earnings</div>
               <div style={{ fontSize: 16, fontWeight: 800, color: '#0a2259' }}>AED {liveTotals.totalEarnings.toFixed(2)}</div>
@@ -376,14 +376,14 @@ export default function PayslipEditorModal({
           </div>
 
           {/* Payment Info Bar */}
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 10, marginTop: 10 }}>
+          <div className="ps-edit-pay-grid" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 10, marginTop: 10 }}>
             <div>
               <div style={{ fontSize: 10, fontWeight: 700, color: '#475569', marginBottom: 3 }}>Paid in</div>
               <input value={draft.paidIn} onChange={(e) => set('paidIn', e.target.value)} placeholder="Cash / WPS" style={{ ...cellInputStyle, textAlign: 'left' }} />
             </div>
             <div>
-              <div style={{ fontSize: 10, fontWeight: 700, color: '#475569', marginBottom: 3 }}>AAE</div>
-              <input value={draft.wpsProvider} onChange={(e) => set('wpsProvider', e.target.value)} placeholder="e.g. AAE / Lulu exchange" style={{ ...cellInputStyle, textAlign: 'left' }} />
+              <div style={{ fontSize: 10, fontWeight: 700, color: '#475569', marginBottom: 3 }}>WPS</div>
+              <input value={draft.wpsProvider} onChange={(e) => set('wpsProvider', e.target.value)} placeholder="e.g. AL ANSARI EXCHANGE" style={{ ...cellInputStyle, textAlign: 'left' }} />
             </div>
             <div>
               <div style={{ fontSize: 10, fontWeight: 700, color: '#475569', marginBottom: 3 }}>Reference No.</div>

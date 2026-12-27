@@ -1106,8 +1106,8 @@ export function MarketCard({
       }
 
       const settledIdle = rt >= T_END && st.vel === 0 && L.hover == null && Math.abs(st.idx - target) < 1e-4;
-      if (settledIdle && st.lastDraw > 0 && (isScrollingNow() || now - st.lastDraw < 200)) {
-        if (st.visible && !document.hidden) st.raf = requestAnimationFrame(frame);
+      if (settledIdle && st.lastDraw > 0) {
+        st.raf = 0;
         return;
       }
       st.lastDraw = now;

@@ -372,13 +372,12 @@ export function LiquidNavbar({
       const dt = Math.min((now - s.last) / 1000, 1 / 30)
       s.last = now
       step(dt, now)
-      // Run full framerate when active/interacting; pause during scroll and cap ambient shimmer to ~10fps
-      if (busy || (!isScrollingNow() && now - lastAmbientDraw >= 100)) {
+      // Full 60fps during tab transitions/hover/ripples; zero idle GPU/CPU burn in Chrome
+      if (busy || !lastAmbientDraw) {
         lastAmbientDraw = now
         draw()
       }
-      // ambient water keeps moving while visible; reduced-motion only animates on change
-      if (s.visible && (!s.reduce || busy)) s.raf = requestAnimationFrame(tick)
+      if (s.visible && busy) s.raf = requestAnimationFrame(tick)
       else s.raf = 0
     }
     s.raf = requestAnimationFrame(tick)

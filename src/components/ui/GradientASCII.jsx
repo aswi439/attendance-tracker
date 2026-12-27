@@ -772,12 +772,12 @@ const GradientASCII = ({
       }
       updateInput(dt);
       const activeFx = clicks.length > 0 || trail.length > 0 || introClock < 1;
-      if (lastDraw === 0 || activeFx || (!isScrollingNow() && now - lastDraw >= 90)) {
+      if (lastDraw === 0 || (activeFx && !isScrollingNow())) {
         lastDraw = now;
         draw();
       }
-      const busy = !reduce || activeFx;
-      if (busy) raf = requestAnimationFrame(frame);
+      // Zero idle rAF loop: animate on intro/hover/click, then stay crisp and static
+      if (activeFx) raf = requestAnimationFrame(frame);
       else last = 0;
     };
 

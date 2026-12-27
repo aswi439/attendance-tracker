@@ -541,7 +541,7 @@ export function createShaderMetal(
     syncMetal()
     const speed = numberOr(options.speed, DEFAULT_SPEED, 0, 4)
     const activeInteractive = pull > 0.01 || pullTarget > 0.01 || settling()
-    const shouldDraw = lastDraw === 0 || activeInteractive || (!isScrollingNow() && now - lastDraw >= 66)
+    const shouldDraw = lastDraw === 0 || (activeInteractive && !isScrollingNow())
     if (shouldDraw) {
       lastDraw = now
       gl.uniform2f(uResolution, canvas.width, canvas.height)
@@ -565,7 +565,8 @@ export function createShaderMetal(
       gl.drawArrays(gl.TRIANGLES, 0, 6)
     }
 
-    if (flowing || settling()) raf = requestAnimationFrame(tick)
+    // Zero idle rAF churn in Chrome: animate smoothly only while interacting/settling
+    if (activeInteractive && flowing) raf = requestAnimationFrame(tick)
   }
 
   /**

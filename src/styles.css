@@ -2656,33 +2656,30 @@ html[data-theme="dark"] .dash-premium .topbar::after {
   background: transparent;
   border-bottom: 1px solid transparent;
   box-shadow: none;
-  backdrop-filter: blur(0px);
-  -webkit-backdrop-filter: blur(0px);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
   overflow: visible !important;
   pointer-events: auto;
-  will-change: background, border-color, box-shadow;
-  transition: background 0.28s cubic-bezier(0.16, 1, 0.3, 1),
-              backdrop-filter 0.28s cubic-bezier(0.16, 1, 0.3, 1),
-              -webkit-backdrop-filter 0.28s cubic-bezier(0.16, 1, 0.3, 1),
-              border-color 0.28s cubic-bezier(0.16, 1, 0.3, 1),
-              box-shadow 0.28s cubic-bezier(0.16, 1, 0.3, 1);
+  transition: background 0.22s ease,
+              border-color 0.22s ease,
+              box-shadow 0.22s ease;
 }
 
 /* Frosted glass backdrop blur activated on scroll behind logo, menu, and actions */
 .ad-sticky-topbar.is-scrolled {
-  background: linear-gradient(180deg, rgba(6, 14, 34, 0.78) 0%, rgba(9, 24, 58, 0.64) 100%) !important;
-  backdrop-filter: blur(24px) saturate(185%) !important;
-  -webkit-backdrop-filter: blur(24px) saturate(185%) !important;
+  background: linear-gradient(180deg, rgba(6, 14, 34, 0.80) 0%, rgba(9, 24, 58, 0.68) 100%) !important;
+  backdrop-filter: blur(16px) saturate(160%) !important;
+  -webkit-backdrop-filter: blur(16px) saturate(160%) !important;
   border-bottom: 1px solid rgba(56, 189, 248, 0.22) !important;
-  box-shadow: 0 10px 32px -4px rgba(2, 10, 32, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.08) !important;
+  box-shadow: 0 10px 28px -4px rgba(2, 10, 32, 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.08) !important;
 }
 
 html[data-theme="light"] .ad-sticky-topbar.is-scrolled {
-  background: linear-gradient(180deg, rgba(8, 26, 68, 0.64) 0%, rgba(12, 42, 98, 0.48) 100%) !important;
-  backdrop-filter: blur(24px) saturate(185%) !important;
-  -webkit-backdrop-filter: blur(24px) saturate(185%) !important;
+  background: linear-gradient(180deg, rgba(8, 26, 68, 0.68) 0%, rgba(12, 42, 98, 0.54) 100%) !important;
+  backdrop-filter: blur(16px) saturate(160%) !important;
+  -webkit-backdrop-filter: blur(16px) saturate(160%) !important;
   border-bottom: 1px solid rgba(56, 189, 248, 0.28) !important;
-  box-shadow: 0 10px 28px -4px rgba(2, 60, 140, 0.24), inset 0 1px 0 rgba(255, 255, 255, 0.16) !important;
+  box-shadow: 0 10px 24px -4px rgba(2, 60, 140, 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.16) !important;
 }
 
 .ad-sticky-topbar .top-left-bar {
@@ -16080,6 +16077,41 @@ body {
   .track-info-grid {
     grid-template-columns: 1fr;
     padding: 12px;
+  }
+  .ad-modal-form-grid,
+  .ps-edit-summary-grid,
+  .ps-edit-pay-grid {
+    grid-template-columns: 1fr !important;
+  }
+  .ad-empty-month-banner {
+    padding: 10px 12px;
+    font-size: 12px;
+  }
+  .ad-sticky-topbar.is-scrolled {
+    backdrop-filter: blur(14px) saturate(160%) !important;
+    -webkit-backdrop-filter: blur(14px) saturate(160%) !important;
+  }
+  .ad-card-wrapper,
+  .ad-card,
+  .ad-white-card,
+  .ad-kpi-card {
+    max-width: 100%;
+    min-width: 0;
+  }
+  .tbl th,
+  .tbl td {
+    padding: 9px 10px;
+    font-size: 12.5px;
+  }
+  .ad-table-container {
+    width: 100%;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+  .ad-portal-root .ad-orb-1,
+  .ad-portal-root .ad-orb-3,
+  .ad-portal-root .ad-orb-5 {
+    opacity: 0.45;
   }
 }
 
