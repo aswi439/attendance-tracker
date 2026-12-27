@@ -17298,6 +17298,16 @@ html[data-theme="dark"] .company-count-badge {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 18px;
+  align-items: stretch;
+}
+
+.an-insights-grid > .ad-card-wrapper {
+  display: flex;
+  flex-direction: column;
+}
+
+.an-insights-grid > .ad-card-wrapper > .ad-card {
+  flex: 1 1 auto;
 }
 
 .an-span-wide {
@@ -17313,6 +17323,7 @@ html[data-theme="dark"] .company-count-badge {
   flex-direction: column;
   justify-content: space-between;
   gap: 14px;
+  height: 100%;
 }
 
 .an-insight-head {
