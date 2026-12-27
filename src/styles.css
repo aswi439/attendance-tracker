@@ -6135,7 +6135,16 @@ html[data-theme="light"] .ad-search {
   background: #F8FAFC !important;
   border: 1px solid #CBD5E1 !important;
   color: #0f172a !important;
+  border-radius: 14px !important;
+  padding: 11px 36px 11px 40px !important;
   box-shadow: 0 2px 6px rgba(15, 23, 42, 0.04) !important;
+}
+
+html[data-theme="light"] .ad-search.ad-search-compact {
+  border-radius: 12px !important;
+  padding: 8px 34px 8px 38px !important;
+  font-size: 13px !important;
+  height: 38px !important;
 }
 
 html[data-theme="light"] .ad-search::placeholder {
@@ -7354,7 +7363,7 @@ html[data-theme="light"] .age-pill {
   }
 }
 
-@media (max-width: 1219px) {
+@media (max-width: 1320px) {
   .ad-sticky-topbar {
     height: auto;
     min-height: 68px;
@@ -8704,8 +8713,8 @@ html[data-theme="light"] select option {
   padding: 8px 12px !important;
 }
 
-/* General Text & Date Inputs in Light Mode */
-html[data-theme="light"] input:not([type="checkbox"]):not([type="radio"]),
+/* General Text & Date Inputs in Light Mode (exclude icon-padded searches & capsule date picker) */
+html[data-theme="light"] input:not([type="checkbox"]):not([type="radio"]):not(.ad-search):not(.sv-search):not(.pa-capsule-date),
 html[data-theme="light"] .sv-date-pick,
 html[data-theme="light"] textarea.input {
   background-color: #FFFFFF !important;
@@ -8718,7 +8727,7 @@ html[data-theme="light"] textarea.input {
   transition: all 0.2s ease !important;
 }
 
-html[data-theme="light"] input:not([type="checkbox"]):not([type="radio"]):focus,
+html[data-theme="light"] input:not([type="checkbox"]):not([type="radio"]):not(.ad-search):not(.sv-search):not(.pa-capsule-date):focus,
 html[data-theme="light"] .sv-date-pick:focus,
 html[data-theme="light"] textarea.input:focus {
   border-color: #0072FF !important;
