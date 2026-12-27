@@ -1,5 +1,18 @@
 export const PAID_LEAVE_KEYS = ['ml', 'annual', 'casual', 'emergency', 'work_related'];
 
+/**
+ * Custom payslip salary rounding rule:
+ * - Fraction <= 0.50 rounds DOWN (e.g. 372.50 -> 372)
+ * - Fraction > 0.50 rounds UP (e.g. 372.51 -> 373)
+ */
+export function roundSalaryHalfDown(n) {
+  const val = Number(n) || 0;
+  if (val <= 0) return 0;
+  const whole = Math.floor(val);
+  const frac = val - whole;
+  return frac > 0.5 + 1e-9 ? whole + 1 : whole;
+}
+
 export function getDaysInYearMonth(year, month) {
   const y = Number(year) || new Date().getFullYear();
   const m = Number(month);
@@ -83,6 +96,7 @@ export function computeWorkerPayroll(w, { year, month, daysInMonth, mp = 1, roun
   const addlAllowRaw = Number(w?.additional_allowance || 0);
   const dailyLunchTotal = Math.round(Number(w?.totalLunchAllow || 0) * 100) / 100;
   const luluChargeRaw = Number(w?.lulu_charge || 0);
+  const housingRaw = Math.max(0, Number(w?.housing_expense || 0));
 
   const presentDays = Number(w?.presentDays || 0);
   const absentDays = Number(w?.absentDays || 0);
@@ -105,11 +119,16 @@ export function computeWorkerPayroll(w, { year, month, daysInMonth, mp = 1, roun
   const monthDays = Number(daysInMonth) || getDaysInYearMonth(year, month);
 
   if (isContract || (basic === 0 && allowance === 0)) {
-    const addlAllow = (earnedDays > 0 || dutyHrs > 0 || otHrs > 0) ? addlAllowRaw * mp : 0;
+    const active = earnedDays > 0 || dutyHrs > 0 || otHrs > 0;
+    const addlAllow = active ? addlAllowRaw * mp : 0;
+    const housingExpense = active ? Math.round(housingRaw * mp * 100) / 100 : 0;
     const basePay = dutyPay;
     const allowancesTotal = addlAllow;
     const totalEarnings = Math.round((dutyPay + otPay + addlAllow) * 100) / 100;
-    const netPay = roundMode === 'floor' ? Math.floor(totalEarnings + 1e-9) : totalEarnings;
+    const totalDeductions = housingExpense;
+    const netPayExact = Math.max(0, Math.round((totalEarnings - totalDeductions) * 100) / 100);
+    const netPayRounded = roundSalaryHalfDown(netPayExact);
+    const netPay = roundMode === 'floor' ? Math.floor(netPayExact + 1e-9) : roundMode === 'exact' ? netPayRounded : netPayExact;
     return {
       isContract,
       hasAttendance,
@@ -127,17 +146,21 @@ export function computeWorkerPayroll(w, { year, month, daysInMonth, mp = 1, roun
       otPay: Math.round(otPay * 100) / 100,
       totalEarnings,
       deduction: 0,
+      housingExpense,
+      totalDeductions,
       luluCharge: 0,
       netPay,
-      netPayExact: totalEarnings,
-      netPayInt: Math.floor(totalEarnings + 1e-9),
+      netPayExact,
+      netPayRounded,
+      netPayInt: Math.floor(netPayExact + 1e-9),
     };
   }
 
   // Salaried Company Staff with zero attendance records in the period -> 0 earned pay
   if (!hasAttendance) {
     const otRounded = Math.round(otPay * 100) / 100;
-    const netPay = roundMode === 'floor' ? Math.floor(otRounded + 1e-9) : otRounded;
+    const netPayRounded = roundSalaryHalfDown(otRounded);
+    const netPay = roundMode === 'floor' ? Math.floor(otRounded + 1e-9) : netPayRounded;
     return {
       isContract: false,
       hasAttendance: false,
@@ -155,9 +178,12 @@ export function computeWorkerPayroll(w, { year, month, daysInMonth, mp = 1, roun
       otPay: otRounded,
       totalEarnings: otRounded,
       deduction: 0,
+      housingExpense: 0,
+      totalDeductions: 0,
       luluCharge: 0,
       netPay,
       netPayExact: otRounded,
+      netPayRounded,
       netPayInt: Math.floor(otRounded + 1e-9),
     };
   }
@@ -177,9 +203,12 @@ export function computeWorkerPayroll(w, { year, month, daysInMonth, mp = 1, roun
       ? monthlyPackage
       : Math.min(monthlyPackage, Math.round(unpaidAbsentDays * dailyPkgRate * 100) / 100);
   const deduction = Math.max(0, Math.round(rawDeduction * 100) / 100);
-  const netPayExact = Math.max(0, Math.round((totalEarnings - deduction) * 100) / 100);
+  const housingExpense = earnedDays > 0 ? Math.round(housingRaw * mp * 100) / 100 : 0;
+  const totalDeductions = Math.round((deduction + housingExpense) * 100) / 100;
+  const netPayExact = Math.max(0, Math.round((totalEarnings - totalDeductions) * 100) / 100);
+  const netPayRounded = roundSalaryHalfDown(netPayExact);
   const netPayInt = Math.floor(netPayExact + 1e-9);
-  const netPay = roundMode === 'floor' ? netPayInt : netPayExact;
+  const netPay = roundMode === 'floor' ? netPayInt : netPayRounded;
   const luluCharge = earnedDays > 0 ? Math.round(luluChargeRaw * mp * 100) / 100 : 0;
 
   return {
@@ -199,9 +228,92 @@ export function computeWorkerPayroll(w, { year, month, daysInMonth, mp = 1, roun
     otPay: Math.round(otPay * 100) / 100,
     totalEarnings,
     deduction,
+    housingExpense,
+    totalDeductions,
     luluCharge,
     netPay,
     netPayExact,
+    netPayRounded,
     netPayInt,
+  };
+}
+
+/**
+ * Merges a manually saved monthly payslip override (if any) over auto-calculated payroll values,
+ * keeping Total Earnings, Total Deductions, and rounded Net Salary consistent everywhere.
+ */
+export function resolvePayslipValues(w, { year, month, daysInMonth, mp = 1, override = null } = {}) {
+  const payroll = computeWorkerPayroll(w, { year, month, daysInMonth, mp });
+  const ov = override || w?.payslipOverride || null;
+  const num = (v, fb) => (v !== '' && v != null && Number.isFinite(Number(v)) ? Number(v) : fb);
+  const str = (v, fb) => (v != null && String(v).trim() !== '' ? String(v) : fb);
+
+  const isContract = payroll.isContract;
+  const dutyHrs = Math.max(0, num(ov?.dutyHrs, Number(w?.totalDutyHours || 0)));
+  const otHrs = Math.max(0, num(ov?.otHrs, Number(w?.totalOvertimeHours || 0)));
+  const dutyPayRaw = Number(w?.totalDailyWage || 0);
+  const otPayAuto = Number(w?.totalOvertimeWage || 0);
+  const dutyRateAuto = dutyHrs > 0 ? dutyPayRaw / Math.max(0.0001, Number(w?.totalDutyHours || dutyHrs)) : Number(w?.duty_rate_hr || 0);
+  const otRateAuto = Number(w?.totalOvertimeHours || 0) > 0 ? otPayAuto / Number(w.totalOvertimeHours) : Number(w?.ot_rate || 0);
+
+  const dutyPay = Math.max(0, Math.round(num(ov?.dutyPay, dutyPayRaw) * 100) / 100);
+  const dutyRate = Math.max(0, num(ov?.dutyRate, dutyRateAuto));
+  const otRate = Math.max(0, num(ov?.otRate, otRateAuto));
+  const absentDays = Math.max(0, num(ov?.absentDays, Number(w?.absentDays || 0)));
+  const leaveDays = Math.max(0, num(ov?.leaveDays, absentDays));
+
+  const basic = Math.max(0, Math.round(num(ov?.basic, payroll.basic) * 100) / 100);
+  const allowance = Math.max(0, Math.round(num(ov?.allowance, payroll.allowance) * 100) / 100);
+  const specialAllowAuto = Math.round(((payroll.lunchAllow || 0) + (payroll.addlAllow || 0)) * 100) / 100;
+  const specialAllow = Math.max(0, Math.round(num(ov?.specialAllow, specialAllowAuto) * 100) / 100);
+  const otPay = Math.max(0, Math.round(num(ov?.otPay, payroll.otPay) * 100) / 100);
+  const deduction = Math.max(0, Math.round(num(ov?.deduction, payroll.deduction) * 100) / 100);
+  const housingExpense = Math.max(0, Math.round(num(ov?.housingExpense, payroll.housingExpense || 0) * 100) / 100);
+
+  const totalEarnings = Math.round(((isContract ? dutyPay : 0) + basic + allowance + specialAllow + otPay) * 100) / 100;
+  const totalDeductions = Math.round((deduction + housingExpense) * 100) / 100;
+  const netPayExact = Math.max(0, Math.round((totalEarnings - totalDeductions) * 100) / 100);
+  const netPay = roundSalaryHalfDown(netPayExact);
+
+  return {
+    ...payroll,
+    isEdited: Boolean(ov),
+    name: str(ov?.name, String(w?.name || '—')),
+    designation: str(ov?.designation, String(w?.designation || w?.department || '–')),
+    doj: str(ov?.doj, w?.doj ? String(w.doj).slice(0, 10) : '–'),
+    absentDays,
+    leaveDays,
+    dutyHrs,
+    dutyRate,
+    dutyPay,
+    otHrs,
+    otRate,
+    otPay,
+    basic: isContract ? Math.max(0, Math.round(num(ov?.basic, 0) * 100) / 100) : basic,
+    allowance: isContract ? Math.max(0, Math.round(num(ov?.allowance, 0) * 100) / 100) : allowance,
+    specialAllow,
+    specialAllowLabel: str(
+      ov?.specialAllowLabel,
+      payroll.lunchAllow > 0 && payroll.addlAllow > 0
+        ? 'Lunch + Addl'
+        : payroll.lunchAllow > 0
+        ? 'Special / Lunch'
+        : payroll.addlAllow > 0
+        ? 'Monthly'
+        : '–'
+    ),
+    allowancesTotal: Math.round(((isContract ? Math.max(0, num(ov?.allowance, 0)) : allowance) + specialAllow) * 100) / 100,
+    basePay: isContract ? dutyPay : basic,
+    deduction,
+    housingExpense,
+    totalEarnings,
+    totalDeductions,
+    netPayExact,
+    netPayRounded: netPay,
+    netPay,
+    paidIn: str(ov?.paidIn, w?.paid_in ? String(w.paid_in) : 'Cash / WPS'),
+    wpsProvider: str(ov?.wpsProvider, w?.wps_provider ? String(w.wps_provider) : '–'),
+    referenceNo: str(ov?.referenceNo, w?.reference_no ? String(w.reference_no) : (w?.pay_slip_no ? `PS-${w.pay_slip_no}` : '–')),
+    paySlipNo: str(ov?.paySlipNo, w?.pay_slip_no ? String(w.pay_slip_no) : ''),
   };
 }

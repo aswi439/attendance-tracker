@@ -598,6 +598,7 @@ app.get('/api/workers', async (c) => {
       if (ex.wps_provider) w.wps_provider = ex.wps_provider;
       if (ex.reference_no) w.reference_no = ex.reference_no;
       if (ex.lulu_charge != null) w.lulu_charge = ex.lulu_charge;
+      if (ex.housing_expense != null) w.housing_expense = ex.housing_expense;
     }
     else {
       w.worker_type = 'company';
@@ -686,6 +687,7 @@ app.post('/api/workers', async (c) => {
     wps_provider: body.wpsProvider ? String(body.wpsProvider).trim() : null,
     reference_no: body.referenceNo ? String(body.referenceNo).trim() : null,
     lulu_charge: Math.max(0, Number(body.luluCharge) || 0),
+    housing_expense: Math.max(0, Number(body.housingExpense) || 0),
   }) });
 
   return c.json({ ok: true, worker: { id: workerId, name, department, email: email || null, phone: phone || null, daily_rate: dailyRate, basic_salary: basicSalary, allowance: allowanceAmt, ot_rate: otRateVal, designation, worker_type: workerType, duty_rate_hr: dutyRateHr, doj: body.doj || null, dob: body.dob || null } });
@@ -715,7 +717,7 @@ app.patch('/api/workers/:id', async (c) => {
   if ('otRate' in body) updates.ot_rate = Math.max(0, Number(body.otRate) || 0);
   if ('designation' in body) updates.designation = (body.designation || '').trim() || null;
 
-  const hasExtraFields = ['photo', 'workerType', 'dutyRateHr', 'basicSalary', 'allowance', 'otRate', 'designation', 'doj', 'dob', 'rovMonthly', 'transportMonthly', 'otherExpenseHr', 'additionalAllowance', 'lunchAllowance', 'lunchHours', 'paySlipNo', 'paidIn', 'wpsProvider', 'referenceNo', 'luluCharge'].some(k => k in body);
+  const hasExtraFields = ['photo', 'workerType', 'dutyRateHr', 'basicSalary', 'allowance', 'otRate', 'designation', 'doj', 'dob', 'rovMonthly', 'transportMonthly', 'otherExpenseHr', 'additionalAllowance', 'lunchAllowance', 'lunchHours', 'paySlipNo', 'paidIn', 'wpsProvider', 'referenceNo', 'luluCharge', 'housingExpense'].some(k => k in body);
   if (Object.keys(updates).length === 0 && !hasExtraFields) return c.json({ error: 'No valid fields to update' }, 400);
 
   let data = null;
@@ -765,6 +767,7 @@ app.patch('/api/workers/:id', async (c) => {
     if ('wpsProvider' in body) extra.wps_provider = body.wpsProvider ? String(body.wpsProvider).trim() : null;
     if ('referenceNo' in body) extra.reference_no = body.referenceNo ? String(body.referenceNo).trim() : null;
     if ('luluCharge' in body) extra.lulu_charge = Math.max(0, Number(body.luluCharge) || 0);
+    if ('housingExpense' in body) extra.housing_expense = Math.max(0, Number(body.housingExpense) || 0);
     await sb.from('meta').upsert({ key: metaKey, value: JSON.stringify(extra) });
     Object.assign(data, extra);
   }
@@ -2576,6 +2579,10 @@ app.get('/api/admin/worker/:id/payslip', async (c) => {
     totalLunchAllow,
   }, { year, month, daysInMonth, mp: 1 });
 
+  const { data: ovRow } = await sb.from('meta').select('value').eq('key', `payslip_override:${year}-${month}:${id}`).single();
+  let savedOverride = null;
+  if (ovRow?.value) { try { savedOverride = JSON.parse(ovRow.value); } catch {} }
+
   return c.json({
     worker: {
       id: worker.id, name: worker.name, department: worker.department,
@@ -2588,8 +2595,10 @@ app.get('/api/admin/worker/:id/payslip', async (c) => {
       wps_provider: worker.wps_provider || null,
       reference_no: worker.reference_no || null,
       lulu_charge: Number(worker.lulu_charge) || 0,
+      housing_expense: Number(worker.housing_expense) || 0,
     },
     month, year, daysInMonth,
+    override: savedOverride,
     salary: {
       basic, allowance: allow, lunch_allowance: lunchAllow, additional_allowance: addlAllow,
       totalLunchAllow: Math.round(totalLunchAllow * 100) / 100,
@@ -2600,15 +2609,81 @@ app.get('/api/admin/worker/:id/payslip', async (c) => {
       unpaidAbsentDays: payrollCalc.unpaidAbsentDays,
       paidLeaveDays: payrollCalc.paidLeaveDays,
       deduction: payrollCalc.deduction,
+      housingExpense: payrollCalc.housingExpense || 0,
+      totalDeductions: payrollCalc.totalDeductions ?? payrollCalc.deduction,
       luluCharge: payrollCalc.luluCharge,
       totalDutyHours: Math.round(totalDutyHours * 100) / 100,
       totalOvertimeHours: Math.round(totalOvertimeHours * 100) / 100,
       dutyWage: Math.round(totalDutyWage * 100) / 100,
       overtimeWage: Math.round(totalOvertimeWage * 100) / 100,
       totalSalary: payrollCalc.netPay,
+      totalSalaryExact: payrollCalc.netPayExact,
       totalSalaryInt: payrollCalc.netPayInt,
     },
   });
+});
+
+// --- Monthly Payslip Manual Overrides --------------------------------------
+app.get('/api/admin/payslip-overrides', async (c) => {
+  const sb = c.get('sb');
+  const year = (c.req.query('year') || String(new Date().getUTCFullYear())).slice(0, 4);
+  const month = String(c.req.query('month') || '').padStart(2, '0').slice(0, 2);
+  if (!month || month === '00') return c.json({ overrides: {} });
+  const prefix = `payslip_override:${year}-${month}:`;
+  const { data } = await sb.from('meta').select('key, value').like('key', `${prefix}%`);
+  const overrides = {};
+  for (const row of data || []) {
+    const wid = row.key.slice(prefix.length);
+    try { overrides[wid] = JSON.parse(row.value); } catch {}
+  }
+  return c.json({ overrides });
+});
+
+app.put('/api/admin/payslip-override', async (c) => {
+  const sb = c.get('sb');
+  const body = await c.req.json();
+  const workerId = String(body.workerId || '').trim();
+  const year = String(body.year || '').slice(0, 4);
+  const month = String(body.month || '').padStart(2, '0').slice(0, 2);
+  if (!workerId || !/^\d{4}$/.test(year) || !/^\d{2}$/.test(month)) {
+    return c.json({ error: 'Invalid workerId, year, or month' }, 400);
+  }
+  const key = `payslip_override:${year}-${month}:${workerId}`;
+  if (!body.override) {
+    const { error } = await sb.from('meta').delete().eq('key', key);
+    if (error) return c.json({ error: error.message }, 500);
+    return c.json({ ok: true, deleted: true });
+  }
+  const ov = body.override;
+  const cleanNum = (v) => (v !== '' && v != null && Number.isFinite(Number(v)) ? Math.max(0, Number(v)) : null);
+  const cleanStr = (v) => (v != null && String(v).trim() !== '' ? String(v).trim() : null);
+  const value = {
+    name: cleanStr(ov.name),
+    designation: cleanStr(ov.designation),
+    doj: cleanStr(ov.doj),
+    absentDays: cleanNum(ov.absentDays),
+    leaveDays: cleanNum(ov.leaveDays),
+    dutyHrs: cleanNum(ov.dutyHrs),
+    dutyRate: cleanNum(ov.dutyRate),
+    dutyPay: cleanNum(ov.dutyPay),
+    otHrs: cleanNum(ov.otHrs),
+    otRate: cleanNum(ov.otRate),
+    otPay: cleanNum(ov.otPay),
+    basic: cleanNum(ov.basic),
+    allowance: cleanNum(ov.allowance),
+    specialAllow: cleanNum(ov.specialAllow),
+    specialAllowLabel: cleanStr(ov.specialAllowLabel),
+    deduction: cleanNum(ov.deduction),
+    housingExpense: cleanNum(ov.housingExpense),
+    paidIn: cleanStr(ov.paidIn),
+    wpsProvider: cleanStr(ov.wpsProvider),
+    referenceNo: cleanStr(ov.referenceNo),
+    paySlipNo: cleanStr(ov.paySlipNo),
+    updated_at: new Date().toISOString(),
+  };
+  const { error } = await sb.from('meta').upsert({ key, value: JSON.stringify(value) });
+  if (error) return c.json({ error: error.message }, 500);
+  return c.json({ ok: true, override: value });
 });
 
 // --- Monthly Income & Expense Statement (invoice / sponsor expense) --------

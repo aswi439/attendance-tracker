@@ -7,7 +7,8 @@ import { LiquidNavbar } from '@/components/ui/liquid-glass-navbar';
 import TeamLanyardRail from '@/components/ui/team-lanyard-rail';
 import { BrandLogoHeader } from '../components/BrandIntro.jsx';
 import AdminExecutiveDashboard from '../components/AdminExecutiveDashboard.jsx';
-import { computeWorkerPayroll, computeWorkerOverhead, computeWorkerGratuity, getMonthEndDateIso } from '../utils/payrollCalc.js';
+import PayslipEditorModal from '../components/PayslipEditorModal.jsx';
+import { computeWorkerPayroll, computeWorkerOverhead, computeWorkerGratuity, getMonthEndDateIso, resolvePayslipValues } from '../utils/payrollCalc.js';
 
 const AdminPresentAbsentPage = lazy(() => import('../components/AdminPresentAbsentPage.jsx'));
 
@@ -223,32 +224,33 @@ async function downloadExpense(fmt, eRows, mp, period, year, filterLabel) {
   }
 }
 
-const PAYROLL_EXPORT_COLS = ['#', 'Employee', 'ID', 'Department', 'Type', 'Designation', 'Duty Hrs', 'OT Hrs', 'Base Pay (AED)', 'OT Pay (AED)', 'Allowances (AED)', 'Lunch Allow (Daily, AED)', 'Deductions (AED)', 'LULU Charge (AED)', 'Net Pay (AED)', 'Net Pay Whole (AED)', 'Gratuity (AED)', 'Gratuity/Mo (AED)'];
+const PAYROLL_EXPORT_COLS = ['#', 'Employee', 'ID', 'Department', 'Type', 'Designation', 'Duty Hrs', 'OT Hrs', 'Base Pay (AED)', 'OT Pay (AED)', 'Allowances (AED)', 'Lunch Allow (Daily, AED)', 'Deductions (AED)', 'Housing Expense (AED)', 'LULU Charge (AED)', 'Net Pay (AED)', 'Exact Net (AED)', 'Gratuity (AED)', 'Gratuity/Mo (AED)'];
 
-async function downloadPayrollReport(fmt, payrollWorkers, period, year, filterLabel, monthNum) {
+async function downloadPayrollReport(fmt, payrollWorkers, period, year, filterLabel, monthNum, overrides = {}) {
   const tag = filterLabel === 'all' ? 'All' : filterLabel === 'company' ? 'Company' : 'ExtWorkers';
   const fname = `Payroll_${tag}_${period}_${year}`;
   const asOfIso = getMonthEndDateIso(year, monthNum || 12);
   const rows = payrollWorkers.map((w, idx) => {
-    const calc = computeWorkerPayroll(w, { year, month: monthNum, mp: 1 });
+    const calc = resolvePayslipValues(w, { year, month: monthNum, mp: 1, override: overrides?.[w.id] });
     const grat = computeWorkerGratuity(w, asOfIso);
     return [
       idx + 1,
-      w.name,
+      calc.name,
       w.id || '–',
       w.department || '–',
       calc.isContract ? 'Contract' : 'Company',
-      w.designation || '–',
-      Number((w.totalDutyHours || 0).toFixed(1)),
-      Number((w.totalOvertimeHours || 0).toFixed(1)),
+      calc.designation || '–',
+      Number((calc.dutyHrs || 0).toFixed(1)),
+      Number((calc.otHrs || 0).toFixed(1)),
       Math.round(calc.basePay * 100) / 100,
       Math.round(calc.otPay * 100) / 100,
       Math.round(calc.allowancesTotal * 100) / 100,
       Math.round(calc.dailyLunchTotal * 100) / 100,
       Math.round(calc.deduction * 100) / 100,
+      Math.round(calc.housingExpense * 100) / 100,
       Math.round(calc.luluCharge * 100) / 100,
-      Math.round(calc.netPay * 100) / 100,
-      calc.netPayInt,
+      calc.netPay,
+      Math.round(calc.netPayExact * 100) / 100,
       grat.totalGratuity,
       grat.monthlyAccrual,
     ];
@@ -271,6 +273,7 @@ async function downloadPayrollReport(fmt, payrollWorkers, period, year, filterLa
     sumCol(15),
     sumCol(16),
     sumCol(17),
+    sumCol(18),
   ];
 
   if (fmt === 'pdf') {
@@ -305,30 +308,30 @@ async function downloadPayrollReport(fmt, payrollWorkers, period, year, filterLa
   }
 }
 
-async function downloadAllPayslips(workers, monthNum, year, mp) {
+async function downloadAllPayslips(workers, monthNum, year, mp, overrides = {}) {
   const [{ jsPDF }, { loadPayslipAssets, drawPayslipPage }] = await Promise.all([
     loadPdfTools(),
     import('../utils/payslipPdf.js'),
   ]);
   const assets = await loadPayslipAssets();
   const doc = new jsPDF();
-  workers.forEach((w, i) => drawPayslipPage(doc, assets, w, monthNum, year, mp, i === 0));
+  workers.forEach((w, i) => drawPayslipPage(doc, assets, { ...w, payslipOverride: overrides?.[w.id] || null }, monthNum, year, mp, i === 0));
   const MONTHS = ['','January','February','March','April','May','June','July','August','September','October','November','December'];
   const mName = mp === 1 ? (MONTHS[Number(monthNum)] || monthNum) : monthNum;
   doc.save(`Payslips_All_${mName}_${year}.pdf`);
 }
 
-async function downloadSinglePayslip(w, monthNum, year, mp) {
+async function downloadSinglePayslip(w, monthNum, year, mp, override = null) {
   const [{ jsPDF }, { loadPayslipAssets, drawPayslipPage }] = await Promise.all([
     loadPdfTools(),
     import('../utils/payslipPdf.js'),
   ]);
   const assets = await loadPayslipAssets();
   const doc = new jsPDF();
-  drawPayslipPage(doc, assets, w, monthNum, year, mp, true);
+  drawPayslipPage(doc, assets, { ...w, payslipOverride: override || null }, monthNum, year, mp, true);
   const MONTHS = ['','January','February','March','April','May','June','July','August','September','October','November','December'];
   const mName = mp === 1 ? (MONTHS[Number(monthNum)] || monthNum) : monthNum;
-  doc.save(`Payslip_${w.name.replace(/\s+/g, '_')}_${mName}_${year}.pdf`);
+  doc.save(`Payslip_${(override?.name || w.name).replace(/\s+/g, '_')}_${mName}_${year}.pdf`);
 }
 
 const WORKER_REPORT_COLS = ['#', 'Worker', 'ID', 'Department', 'Type', 'Site (most freq.)', 'Service', 'Present', 'Late', 'Absent', 'No Work', 'ML', 'Annual', 'Emer.', 'Work', 'Casual', 'Unpaid', 'Unspec.', 'Avg %'];
@@ -462,6 +465,17 @@ export default function Admin({ me, onSignOut, initialTab = 'dashboard' }) {
   const [paySearch, setPaySearch] = useState('');
   const [payTypeFilter, setPayTypeFilter] = useState('all');
   const [downloadingAll, setDownloadingAll] = useState(false);
+  const [payslipOverrides, setPayslipOverrides] = useState({});
+  const [editingPayslip, setEditingPayslip] = useState(null); // { initialWorkerId, workers }
+
+  useEffect(() => {
+    let alive = true;
+    const mStr = String(payMonth).padStart(2, '0');
+    api.getPayslipOverrides(payYear, mStr)
+      .then((res) => { if (alive) setPayslipOverrides(res?.overrides || {}); })
+      .catch(() => { if (alive) setPayslipOverrides({}); });
+    return () => { alive = false; };
+  }, [payYear, payMonth]);
 
   // Keep Payroll month/year synchronized with Dashboard/Expense filter and ensure Payroll always views a single month
   useEffect(() => {
@@ -1166,18 +1180,20 @@ export default function Admin({ me, onSignOut, initialTab = 'dashboard' }) {
         let sumTotalOtHrs = 0;
         let sumTotalOtPay = 0;
         let sumTotalDeductions = 0;
+        let sumTotalHousing = 0;
         let sumTotalLulu = 0;
         let sumTotalGratuity = 0;
         let sumMonthlyGratuity = 0;
 
         allWorkers.forEach(w => {
-          const calc = computeWorkerPayroll(w, { year: payYear, month: payMonth, mp: 1 });
+          const calc = resolvePayslipValues(w, { year: payYear, month: payMonth, mp: 1, override: payslipOverrides[w.id] });
           const grat = computeWorkerGratuity(w, gratuityAsOfIso);
           sumTotalDisbursed += calc.netPay;
-          sumTotalDeductions += calc.deduction;
+          sumTotalDeductions += calc.totalDeductions;
+          sumTotalHousing += calc.housingExpense;
           sumTotalLulu += calc.luluCharge;
-          sumTotalDutyHrs += (w.totalDutyHours || 0);
-          sumTotalOtHrs += (w.totalOvertimeHours || 0);
+          sumTotalDutyHrs += (calc.dutyHrs || 0);
+          sumTotalOtHrs += (calc.otHrs || 0);
           sumTotalOtPay += calc.otPay;
           sumTotalGratuity += grat.totalGratuity;
           sumMonthlyGratuity += grat.monthlyAccrual;
@@ -1190,22 +1206,24 @@ export default function Admin({ me, onSignOut, initialTab = 'dashboard' }) {
         let footAllowances = 0;
         let footOtPay = 0;
         let footDeductions = 0;
+        let footHousing = 0;
         let footLulu = 0;
         let footTotalPay = 0;
-        let footTotalPayInt = 0;
+        let footTotalPayExact = 0;
 
         const filteredWithPayroll = filtered.map(w => {
-          const calc = computeWorkerPayroll(w, { year: payYear, month: payMonth, mp: 1 });
+          const calc = resolvePayslipValues(w, { year: payYear, month: payMonth, mp: 1, override: payslipOverrides[w.id] });
           const grat = computeWorkerGratuity(w, gratuityAsOfIso);
-          footDutyHrs += (w.totalDutyHours || 0);
-          footOtHrs += (w.totalOvertimeHours || 0);
+          footDutyHrs += (calc.dutyHrs || 0);
+          footOtHrs += (calc.otHrs || 0);
           footBasePay += calc.basePay;
           footAllowances += calc.allowancesTotal;
           footOtPay += calc.otPay;
           footDeductions += calc.deduction;
+          footHousing += calc.housingExpense;
           footLulu += calc.luluCharge;
           footTotalPay += calc.netPay;
-          footTotalPayInt += calc.netPayInt;
+          footTotalPayExact += calc.netPayExact;
           return { w, calc, grat };
         });
 
@@ -1293,7 +1311,17 @@ export default function Admin({ me, onSignOut, initialTab = 'dashboard' }) {
                       </select>
                     </div>
 
-                    <div className="ad-export-btns" style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                    <div className="ad-export-btns" style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+                      <button
+                        className="ad-btn"
+                        style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12, padding: '7px 14px' }}
+                        disabled={!filtered.length}
+                        onClick={() => setEditingPayslip({ initialWorkerId: filtered[0]?.id, workers: filtered })}
+                        title="Open payslip editor to edit any employee's payslip before downloading"
+                      >
+                        <span>Edit Payslips</span>
+                      </button>
+
                       <button
                         className="ad-btn ad-btn-export-pdf"
                         style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12, padding: '7px 14px' }}
@@ -1302,7 +1330,7 @@ export default function Admin({ me, onSignOut, initialTab = 'dashboard' }) {
                           if (!filtered.length || downloadingAll) return;
                           setDownloadingAll(true);
                           try {
-                            await downloadAllPayslips(filtered, payMonth, payYear, 1);
+                            await downloadAllPayslips(filtered, payMonth, payYear, 1, payslipOverrides);
                           } finally {
                             setDownloadingAll(false);
                           }
@@ -1320,7 +1348,7 @@ export default function Admin({ me, onSignOut, initialTab = 'dashboard' }) {
                       <button
                         className="ad-btn ad-btn-export-xlsx"
                         style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12, padding: '7px 14px' }}
-                        onClick={() => downloadPayrollReport('xlsx', filtered, monthName(payMonth), payYear, payTypeFilter, payMonth)}
+                        onClick={() => downloadPayrollReport('xlsx', filtered, monthName(payMonth), payYear, payTypeFilter, payMonth, payslipOverrides)}
                         title="Export payroll table to Excel"
                       >
                         <svg width="15" height="15" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
@@ -1335,7 +1363,7 @@ export default function Admin({ me, onSignOut, initialTab = 'dashboard' }) {
                       <button
                         className="ad-btn ad-btn-export-csv"
                         style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12, padding: '7px 14px' }}
-                        onClick={() => downloadPayrollReport('csv', filtered, monthName(payMonth), payYear, payTypeFilter, payMonth)}
+                        onClick={() => downloadPayrollReport('csv', filtered, monthName(payMonth), payYear, payTypeFilter, payMonth, payslipOverrides)}
                         title="Export payroll table to CSV"
                       >
                         CSV
@@ -1435,35 +1463,43 @@ export default function Admin({ me, onSignOut, initialTab = 'dashboard' }) {
                           <th className="num th-col-wage">Allowances</th>
                           <th className="num th-col-wage">OT Pay</th>
                           <th className="num th-col-wage">Deduction</th>
+                          <th className="num th-col-wage">Housing</th>
                           <th className="num th-col-wage">LULU</th>
                           <th className="num th-col-wage-total">Net Pay (AED)</th>
-                          <th style={{ width: 130, textAlign: 'center' }}>Payslip</th>
+                          <th style={{ width: 190, textAlign: 'center' }}>Payslip</th>
                         </tr>
                       </thead>
                       <tbody>
                         {filteredWithPayroll.map(({ w, calc, grat }, idx) => {
-                          const { isContract, basePay, allowancesTotal, lunchAllow, otPay, deduction, luluCharge, netPay, netPayInt, unpaidAbsentDays } = calc;
+                          const { isContract, basePay, allowancesTotal, lunchAllow, otPay, deduction, housingExpense, luluCharge, netPay, netPayExact, unpaidAbsentDays, isEdited } = calc;
 
                           return (
                             <tr key={w.id || idx}>
                               <td className="num th-col-id">{idx + 1}</td>
                               <td className="th-col-worker">
-                                <div className="name">{w.name}</div>
+                                <div className="name">
+                                  {calc.name}
+                                  {isEdited && (
+                                    <span style={{ marginLeft: 6, fontSize: 10, fontWeight: 700, padding: '1px 6px', borderRadius: 999, background: '#dbeafe', color: '#1d4ed8' }}>
+                                      Edited
+                                    </span>
+                                  )}
+                                </div>
                                 <div className="dep">
                                   {w.department || '–'} · {w.id}
                                   {grat.monthlyAccrual > 0 ? ` · Gratuity: AED ${grat.monthlyAccrual.toFixed(2)}/mo` : ''}
                                 </div>
                               </td>
-                              <td className="th-col-desig">{cleanDesignation(w.designation)}</td>
+                              <td className="th-col-desig">{cleanDesignation(calc.designation)}</td>
                               <td className="th-col-type">
                                 <span className={`worker-type-badge ${isContract ? 'contract' : 'company'}`}>
                                   {isContract ? 'Contract' : 'Company'}
                                 </span>
                               </td>
-                              <td className="num th-col-hours">{(w.totalDutyHours || 0).toFixed(1)}</td>
+                              <td className="num th-col-hours">{(calc.dutyHrs || 0).toFixed(1)}</td>
                               <td className="num th-col-hours">
-                                {(w.totalOvertimeHours || 0) > 0 ? (
-                                  <span style={{ color: '#F59E0B' }}>{(w.totalOvertimeHours).toFixed(1)}</span>
+                                {(calc.otHrs || 0) > 0 ? (
+                                  <span style={{ color: '#F59E0B' }}>{(calc.otHrs).toFixed(1)}</span>
                                 ) : (
                                   '–'
                                 )}
@@ -1481,8 +1517,17 @@ export default function Admin({ me, onSignOut, initialTab = 'dashboard' }) {
                               </td>
                               <td className="num th-col-wage">
                                 {deduction > 0 ? (
-                                  <span style={{ color: '#EF4444' }} title={unpaidAbsentDays > 0 ? `${unpaidAbsentDays} unpaid/no-work day(s)` : 'Zero paid days'}>
+                                  <span style={{ color: '#EF4444' }} title={unpaidAbsentDays > 0 ? `${unpaidAbsentDays} unpaid/no-work day(s)` : 'Deduction'}>
                                     −{deduction.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                                  </span>
+                                ) : (
+                                  '–'
+                                )}
+                              </td>
+                              <td className="num th-col-wage">
+                                {housingExpense > 0 ? (
+                                  <span style={{ color: '#EF4444' }}>
+                                    −{housingExpense.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                                   </span>
                                 ) : (
                                   '–'
@@ -1493,31 +1538,41 @@ export default function Admin({ me, onSignOut, initialTab = 'dashboard' }) {
                               </td>
                               <td className="num th-col-wage-total">
                                 <strong style={{ whiteSpace: 'nowrap' }}>AED {netPay.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</strong>
-                                {netPay !== netPayInt && (
-                                  <div style={{ fontSize: 10, opacity: 0.65 }}>Whole: {netPayInt.toLocaleString()}</div>
+                                {netPay !== netPayExact && (
+                                  <div style={{ fontSize: 10, opacity: 0.65 }}>Exact: {netPayExact.toFixed(2)}</div>
                                 )}
                               </td>
                               <td style={{ textAlign: 'center' }}>
-                                <button
-                                  className="ad-btn ad-btn-primary"
-                                  style={{ padding: '6px 14px', fontSize: 12, borderRadius: 8, display: 'inline-flex', alignItems: 'center', gap: 5 }}
-                                  onClick={() => downloadSinglePayslip(w, payMonth, payYear, 1)}
-                                  title={`Download A4 payslip PDF for ${w.name}`}
-                                >
-                                  <svg width="13" height="13" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
-                                    <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
-                                    <polyline points="7 10 12 15 17 10" />
-                                    <line x1="12" y1="15" x2="12" y2="3" />
-                                  </svg>
-                                  <span>Payslip</span>
-                                </button>
+                                <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                                  <button
+                                    className="ad-btn"
+                                    style={{ padding: '6px 10px', fontSize: 12, borderRadius: 8 }}
+                                    onClick={() => setEditingPayslip({ initialWorkerId: w.id, workers: filtered })}
+                                    title={`Edit payslip values for ${w.name}`}
+                                  >
+                                    Edit
+                                  </button>
+                                  <button
+                                    className="ad-btn ad-btn-primary"
+                                    style={{ padding: '6px 12px', fontSize: 12, borderRadius: 8, display: 'inline-flex', alignItems: 'center', gap: 5 }}
+                                    onClick={() => downloadSinglePayslip(w, payMonth, payYear, 1, payslipOverrides[w.id] || null)}
+                                    title={`Download A4 payslip PDF for ${w.name}`}
+                                  >
+                                    <svg width="13" height="13" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
+                                      <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+                                      <polyline points="7 10 12 15 17 10" />
+                                      <line x1="12" y1="15" x2="12" y2="3" />
+                                    </svg>
+                                    <span>Payslip</span>
+                                  </button>
+                                </div>
                               </td>
                             </tr>
                           );
                         })}
                         {filtered.length === 0 && (
                           <tr>
-                            <td colSpan={13} className="muted" style={{ textAlign: 'center', padding: '36px 12px' }}>
+                            <td colSpan={14} className="muted" style={{ textAlign: 'center', padding: '36px 12px' }}>
                               <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 8, opacity: 0.7 }}>
                                 <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5">
                                   <circle cx="11" cy="11" r="8" />
@@ -1553,13 +1608,16 @@ export default function Admin({ me, onSignOut, initialTab = 'dashboard' }) {
                             <td className="num th-col-wage" style={{ color: footDeductions > 0 ? '#EF4444' : 'inherit' }}>
                               {footDeductions > 0 ? `−AED ${footDeductions.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}` : '–'}
                             </td>
+                            <td className="num th-col-wage" style={{ color: footHousing > 0 ? '#EF4444' : 'inherit' }}>
+                              {footHousing > 0 ? `−AED ${footHousing.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}` : '–'}
+                            </td>
                             <td className="num th-col-wage">
                               {footLulu > 0 ? `AED ${footLulu.toFixed(2)}` : '–'}
                             </td>
                             <td className="num th-col-wage-total">
                               <strong>AED {footTotalPay.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</strong>
-                              {footTotalPay !== footTotalPayInt && (
-                                <div style={{ fontSize: 10, opacity: 0.65 }}>Whole: AED {footTotalPayInt.toLocaleString()}</div>
+                              {Math.abs(footTotalPay - footTotalPayExact) > 0.005 && (
+                                <div style={{ fontSize: 10, opacity: 0.65 }}>Exact: AED {footTotalPayExact.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</div>
                               )}
                             </td>
                             <td></td>
@@ -1572,6 +1630,7 @@ export default function Admin({ me, onSignOut, initialTab = 'dashboard' }) {
                         Showing {filtered.length} of {allWorkers.length} employees
                         {payTypeFilter !== 'all' ? ` (${payTypeFilter === 'company' ? 'Company Workers' : 'External Manpower'})` : ''}
                         {paySearch ? ` matching "${paySearch}"` : ''} · Currency: AED
+                        {sumTotalHousing > 0 ? ` · Total Housing Expense: AED ${sumTotalHousing.toFixed(2)}` : ''}
                         {sumTotalLulu > 0 ? ` · Total LULU Charge: AED ${sumTotalLulu.toFixed(2)}` : ''}
                         {sumMonthlyGratuity > 0 ? ` · UAE Gratuity Accrual (as of ${gratuityAsOfIso}): AED ${sumMonthlyGratuity.toFixed(2)}/mo (Total accrued: AED ${sumTotalGratuity.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })})` : ''}
                       </div>
@@ -1636,6 +1695,7 @@ export default function Admin({ me, onSignOut, initialTab = 'dashboard' }) {
                       <th className="num th-col-overhead">Transport/mo</th>
                       <th className="num th-col-overhead">Other Exp/hr</th>
                       <th className="num th-col-overhead">Addl. Allow/mo</th>
+                      <th className="num th-col-overhead">Housing/mo</th>
                       <th></th>
                     </tr>
                   </thead>
@@ -1676,6 +1736,7 @@ export default function Admin({ me, onSignOut, initialTab = 'dashboard' }) {
                         <td className="num th-col-overhead">{w.transport_monthly || '–'}</td>
                         <td className="num th-col-overhead">{w.other_expense_hr || '–'}</td>
                         <td className="num th-col-overhead">{w.additional_allowance || '–'}</td>
+                        <td className="num th-col-overhead">{w.housing_expense > 0 ? w.housing_expense : '–'}</td>
                         <td style={{ textAlign: 'right' }}><button className="rowlink" onClick={() => setEditingWorker(w)}>Edit</button></td>
                       </tr>
                     ))}
@@ -1707,6 +1768,35 @@ export default function Admin({ me, onSignOut, initialTab = 'dashboard' }) {
           setData(d);
         });
       }} />}
+
+      {editingPayslip && (
+        <PayslipEditorModal
+          workers={editingPayslip.workers}
+          initialWorkerId={editingPayslip.initialWorkerId}
+          year={payYear}
+          month={payMonth}
+          overrides={payslipOverrides}
+          onClose={() => setEditingPayslip(null)}
+          onSave={async (worker, override) => {
+            const res = await api.savePayslipOverride({ workerId: worker.id, year: payYear, month: payMonth, override });
+            setPayslipOverrides((prev) => ({ ...prev, [worker.id]: res.override || override }));
+          }}
+          onSaveAndDownload={async (worker, override) => {
+            const res = await api.savePayslipOverride({ workerId: worker.id, year: payYear, month: payMonth, override });
+            const saved = res.override || override;
+            setPayslipOverrides((prev) => ({ ...prev, [worker.id]: saved }));
+            await downloadSinglePayslip(worker, payMonth, payYear, 1, saved);
+          }}
+          onReset={async (worker) => {
+            await api.savePayslipOverride({ workerId: worker.id, year: payYear, month: payMonth, override: null });
+            setPayslipOverrides((prev) => {
+              const next = { ...prev };
+              delete next[worker.id];
+              return next;
+            });
+          }}
+        />
+      )}
 
       {addingWorker && <AddWorkerModal onClose={() => setAddingWorker(false)} onSaved={() => {
         setAddingWorker(false);
@@ -2249,6 +2339,7 @@ function EditWorkerModal({ worker, onClose, onSaved }) {
     wpsProvider: worker.wps_provider || '',
     referenceNo: worker.reference_no || '',
     luluCharge: worker.lulu_charge || 0,
+    housingExpense: worker.housing_expense || 0,
   });
   const [workHrs, setWorkHrs] = useState(8);
   const [error, setError] = useState('');
@@ -2375,6 +2466,10 @@ function EditWorkerModal({ worker, onClose, onSaved }) {
               <input className="input" type="number" step="0.01" value={form.additionalAllowance} onChange={e => set('additionalAllowance', e.target.value)} />
             </div>
             <div className="field">
+              <label>Housing Expense / mo (AED)</label>
+              <input className="input" type="number" step="0.01" min="0" value={form.housingExpense} onChange={e => set('housingExpense', e.target.value)} placeholder="0 (leave blank if none)" />
+            </div>
+            <div className="field">
               <label>Pay Slip No</label>
               <input className="input" value={form.paySlipNo} onChange={e => set('paySlipNo', e.target.value)} placeholder="e.g. 1" />
             </div>
@@ -2416,7 +2511,7 @@ function AddWorkerModal({ onClose, onSaved }) {
     lunchAllowance: '', lunchHours: '',
     otRate: '', dutyRateHr: '', doj: '', dob: '',
     rovMonthly: '', transportMonthly: '', otherExpenseHr: '', additionalAllowance: '',
-    paySlipNo: '', paidIn: '', wpsProvider: '', referenceNo: '', luluCharge: '',
+    paySlipNo: '', paidIn: '', wpsProvider: '', referenceNo: '', luluCharge: '', housingExpense: '',
   });
   const [workHrs, setWorkHrs] = useState(8);
   const [error, setError] = useState('');
@@ -2456,6 +2551,7 @@ function AddWorkerModal({ onClose, onSaved }) {
         wpsProvider: form.wpsProvider || null,
         referenceNo: form.referenceNo || null,
         luluCharge: Number(form.luluCharge) || 0,
+        housingExpense: Number(form.housingExpense) || 0,
       });
       onSaved();
     } catch (err) {
@@ -2560,6 +2656,10 @@ function AddWorkerModal({ onClose, onSaved }) {
             <div className="field">
               <label>Additional Allowance / mo (AED)</label>
               <input className="input" type="number" step="0.01" value={form.additionalAllowance} onChange={e => set('additionalAllowance', e.target.value)} placeholder="0" />
+            </div>
+            <div className="field">
+              <label>Housing Expense / mo (AED)</label>
+              <input className="input" type="number" step="0.01" min="0" value={form.housingExpense} onChange={e => set('housingExpense', e.target.value)} placeholder="0 (leave blank if none)" />
             </div>
             <div className="field">
               <label>Pay Slip No</label>

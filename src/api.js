@@ -46,6 +46,8 @@ export const api = {
   updateAttendanceSite: (payload) => request('/api/attendance/site', { method: 'POST', body: payload }),
   getIncomeExpense: (year, month) => request(`/api/admin/income-expense?year=${year}${month ? `&month=${month}` : ''}`),
   saveIncomeExpense: (payload) => request('/api/admin/income-expense', { method: 'PUT', body: payload }),
+  getPayslipOverrides: (year, month) => request(`/api/admin/payslip-overrides?year=${year}&month=${String(month).padStart(2, '0')}`),
+  savePayslipOverride: (payload) => request('/api/admin/payslip-override', { method: 'PUT', body: payload }),
 };
 
 export function todayStr() {

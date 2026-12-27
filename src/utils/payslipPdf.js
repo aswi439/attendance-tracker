@@ -1,6 +1,6 @@
 // Shared calibrated A4 Payslip PDF generator using the AL TABA royal-blue template
 // Template native pixel dimensions: 724 x 1024 (exact A4 proportion 210mm x 297.01mm)
-import { computeWorkerPayroll } from './payrollCalc.js';
+import { resolvePayslipValues } from './payrollCalc.js';
 
 const TPL_W = 724;
 const TPL_H = 1024;
@@ -68,7 +68,7 @@ async function fetchFontBase64(url) {
 export async function loadPayslipAssets() {
   if (!_assetCachePromise) {
     _assetCachePromise = Promise.all([
-      fetchAsDataUrl('/payslip-template.png?v=2'),
+      fetchAsDataUrl('/payslip-template-v3.jpg?v=3'),
       fetchFontBase64('/fonts/PlusJakartaSans-Medium.ttf').catch(() => null),
       fetchFontBase64('/fonts/PlusJakartaSans-SemiBold.ttf').catch(() => null),
       fetchFontBase64('/fonts/PlusJakartaSans-Bold.ttf').catch(() => null),
@@ -111,28 +111,29 @@ export function drawPayslipPage(doc, assets, w, monthLabel, year, mp = 1, isFirs
     else doc.setFont('Jakarta', 'normal');
   };
 
-  doc.addImage(assets.tplImg, 'PNG', 0, 0, 210, IMG_H);
+  doc.addImage(assets.tplImg, 'JPEG', 0, 0, 210, IMG_H);
 
-  const dutyHrs = Number(w.totalDutyHours || 0);
-  const otHrs = Number(w.totalOvertimeHours || 0);
-  const dutyPay = Number(w.totalDailyWage || 0);
-  const otPay = Number(w.totalOvertimeWage || 0);
-  const isContract = w.worker_type === 'contract' || w.department === 'Ext. Manpower';
-  const dutyRate = dutyHrs > 0 ? dutyPay / dutyHrs : Number(w.duty_rate_hr || 0);
-  const otRate = otHrs > 0 ? otPay / otHrs : Number(w.ot_rate || 0);
-  const absent = Number(w.absentDays || 0);
-  const doj = w.doj ? String(w.doj).slice(0, 10) : '–';
-  const desig = w.designation || w.department || '–';
+  const pv = resolvePayslipValues(w, { year, month: mp === 1 ? monthLabel : null, mp });
+  const isContract = pv.isContract;
+  const dutyHrs = pv.dutyHrs;
+  const otHrs = pv.otHrs;
+  const dutyPay = pv.dutyPay;
+  const otPay = pv.otPay;
+  const dutyRate = pv.dutyRate;
+  const otRate = pv.otRate;
+  const absent = pv.absentDays;
+  const leaveDays = pv.leaveDays;
+  const doj = pv.doj;
+  const desig = pv.designation;
 
-  const payroll = computeWorkerPayroll(w, { year, month: mp === 1 ? monthLabel : null, mp });
-  const basic = payroll.basic;
-  const allowance = payroll.allowance;
-  const lunchAllow = payroll.lunchAllow || 0;
-  const addlAllow = payroll.addlAllow;
-  const specialAllow = Math.round((lunchAllow + addlAllow) * 100) / 100;
-  const totalEarnings = payroll.totalEarnings;
-  const totalDeductions = payroll.deduction;
-  const netSalary = payroll.netPay;
+  const basic = pv.basic;
+  const allowance = pv.allowance;
+  const specialAllow = pv.specialAllow;
+  const totalEarnings = pv.totalEarnings;
+  const deduction = pv.deduction;
+  const housingExpense = pv.housingExpense;
+  const totalDeductions = pv.totalDeductions;
+  const netSalary = pv.netPay;
 
   const mName = mp === 1 ? (MONTHS[Number(monthLabel)] || String(monthLabel || '')) : String(monthLabel || '');
   const periodText = mName ? `${mName} ${year}` : String(year);
@@ -150,35 +151,31 @@ export function drawPayslipPage(doc, assets, w, monthLabel, year, mp = 1, isFirs
   setFont('bold');
   doc.setFontSize(9.2);
   doc.text(periodText, x(639), y(171.5), { align: 'center', baseline: 'middle', maxWidth: x(102) });
-  if (w.pay_slip_no) {
+  if (pv.paySlipNo) {
     doc.setTextColor(...SLATE_NAVY);
     setFont('bold');
     doc.setFontSize(7.5);
-    doc.text(`PAY SLIP NO: ${w.pay_slip_no}`, x(639), y(141), { align: 'center', baseline: 'middle' });
+    doc.text(`PAY SLIP NO: ${pv.paySlipNo}`, x(639), y(141), { align: 'center', baseline: 'middle' });
   }
 
   // ── 2. Employee Info Strip (y = 207..274; empty slot midpoint y = 252) ──
-  // Employee Name (under "Employee Name" label left edge x = 111, divider at x = 280)
   setFont('bold');
-  const rawName = String(w.name || '—');
+  const rawName = String(pv.name || '—');
   doc.setFontSize(10);
   const nameFontSize = doc.getTextWidth(rawName) > x(160) ? 8.4 : 10;
   doc.setFontSize(nameFontSize);
   doc.text(rawName, x(111), y(251.5), { baseline: 'middle', maxWidth: x(162) });
 
-  // Designation (box x = 281..429 -> center = 355)
   doc.setTextColor(...NAVY);
   setFont('semibold');
   doc.setFontSize(9.2);
   doc.text(String(desig), x(355), y(251.5), { align: 'center', baseline: 'middle', maxWidth: x(138) });
 
-  // DOJ (icon ends at x = 473, divider at x = 571 -> clean placement at x = 483, y = 250)
   doc.setTextColor(...NAVY);
   setFont('semibold');
   doc.setFontSize(9.2);
   doc.text(doj, x(483), y(250), { baseline: 'middle', maxWidth: x(84) });
 
-  // Absent Days (icon ends at x = 612, right edge x = 700 -> centered at x = 656, y = 250)
   doc.setTextColor(...NAVY);
   setFont('bold');
   doc.setFontSize(11);
@@ -193,35 +190,28 @@ export function drawPayslipPage(doc, assets, w, monthLabel, year, mp = 1, isFirs
     doc.setTextColor(...SLATE_NAVY);
     setFont('semibold');
     doc.setFontSize(8.8);
-    doc.text(det, cDet, rowY, { align: 'center', baseline: 'middle' });
-    doc.text(rate, cRate, rowY, { align: 'center', baseline: 'middle' });
+    if (det) doc.text(det, cDet, rowY, { align: 'center', baseline: 'middle' });
+    if (rate) doc.text(rate, cRate, rowY, { align: 'center', baseline: 'middle' });
 
     doc.setTextColor(...(boldAmt ? NAVY : SLATE_NAVY));
     setFont(boldAmt ? 'bold' : 'semibold');
     doc.setFontSize(boldAmt ? 9.2 : 8.8);
-    doc.text(amt, cAmt, rowY, { align: 'center', baseline: 'middle' });
+    if (amt) doc.text(amt, cAmt, rowY, { align: 'center', baseline: 'middle' });
   };
 
-  // Row 1: Working Hours (y = 334..362 -> 348.5)
+  // Row 1: Working Hours (y = 335..362 -> 348.5)
   drawRow(y(348.5), `${dutyHrs.toFixed(1)} hrs`, `${dutyRate.toFixed(2)} /hr`, dutyPay.toFixed(2));
   // Row 2: Overtime Hours (y = 362..391 -> 376.5)
   drawRow(y(376.5), `${otHrs.toFixed(1)} hrs`, `${otRate.toFixed(2)} /hr`, otPay.toFixed(2));
-  // Row 3: Leave (y = 391..420 -> 405.5)
-  drawRow(y(405.5), `${absent} days`, '–', '–', false);
+  // Row 3: Leave (y = 391..419 -> 405.5)
+  drawRow(y(405.5), `${leaveDays} days`, '–', '–', false);
 
-  // Row 5: EARNINGS Basic (y = 448..476 -> 462.5)
-  drawRow(y(462.5), isContract ? '–' : 'Monthly', isContract ? '–' : basic.toFixed(2), isContract ? '0.00' : basic.toFixed(2));
-  // Row 6: EARNINGS Allowance (y = 476..503 -> 490.0)
-  drawRow(y(490.0), isContract ? '–' : 'Monthly', isContract ? '–' : allowance.toFixed(2), isContract ? '0.00' : allowance.toFixed(2));
+  // Row 5: EARNINGS Basic (y = 447..475 -> 461.5)
+  drawRow(y(461.5), isContract && basic === 0 ? '–' : 'Monthly', isContract && basic === 0 ? '–' : basic.toFixed(2), basic.toFixed(2));
+  // Row 6: EARNINGS Allowance (y = 475..503 -> 489.5)
+  drawRow(y(489.5), isContract && allowance === 0 ? '–' : 'Monthly', isContract && allowance === 0 ? '–' : allowance.toFixed(2), allowance.toFixed(2));
   // Row 7: EARNINGS Additional / Special (Lunch) Allowance (y = 503..531 -> 517.5)
-  const spclLabel = lunchAllow > 0 && addlAllow > 0
-    ? 'Lunch + Addl'
-    : lunchAllow > 0
-    ? 'Special / Lunch'
-    : addlAllow > 0
-    ? 'Monthly'
-    : '–';
-  drawRow(y(517.5), spclLabel, specialAllow > 0 ? specialAllow.toFixed(2) : '0.00', specialAllow.toFixed(2));
+  drawRow(y(517.5), pv.specialAllowLabel, specialAllow > 0 ? specialAllow.toFixed(2) : '0.00', specialAllow.toFixed(2));
 
   // Row 8: EARNINGS Overtime ( ___ Hrs ) (y = 531..562 -> 546.5, paren gap center = 188)
   doc.setTextColor(...ROYAL);
@@ -230,14 +220,19 @@ export function drawPayslipPage(doc, assets, w, monthLabel, year, mp = 1, isFirs
   doc.text(`${otHrs.toFixed(1)}`, x(188), y(544.0), { align: 'center', baseline: 'middle' });
   drawRow(y(546.5), `${otHrs.toFixed(1)} hrs`, `${otRate.toFixed(2)} /hr`, otPay.toFixed(2));
 
-  // Row 10: DEDUCTIONS Deduction (y = 591..623 -> 607.0)
-  const dedLabel = totalDeductions > 0 && payroll.unpaidAbsentDays > 0
-    ? `${payroll.unpaidAbsentDays} unpaid ${payroll.unpaidAbsentDays === 1 ? 'day' : 'days'}`
+  // Row 10: DEDUCTIONS Deduction (y = 592..618 -> 605.0)
+  const dedLabel = deduction > 0 && pv.unpaidAbsentDays > 0
+    ? `${pv.unpaidAbsentDays} unpaid ${pv.unpaidAbsentDays === 1 ? 'day' : 'days'}`
     : '–';
-  drawRow(y(607.0), dedLabel, '–', totalDeductions.toFixed(2), totalDeductions > 0);
+  drawRow(y(605.0), dedLabel, '–', deduction.toFixed(2), deduction > 0);
 
-  // ── 4. Summary Bar (y = 648..717; value row midpoint y = 696.5) ──
-  const rSum = y(696.5);
+  // Row 11: DEDUCTIONS Housing Expense (y = 618..647 -> 632.5) — blank when 0/empty
+  if (housingExpense > 0) {
+    drawRow(y(632.5), 'Monthly', '–', housingExpense.toFixed(2), true);
+  }
+
+  // ── 4. Summary Bar (y = 672..740; value row midpoint y = 719.0) ──
+  const rSum = y(719.0);
   doc.setTextColor(...NAVY);
   setFont('bold');
   doc.setFontSize(10.5);
@@ -250,7 +245,7 @@ export function drawPayslipPage(doc, assets, w, monthLabel, year, mp = 1, isFirs
   doc.setFontSize(12);
   doc.text(`AED ${netSalary.toFixed(2)}`, x(604), rSum, { align: 'center', baseline: 'middle' });
 
-  // ── 5. Amount in Words (pill y = 736..772 -> center 754.0, label ends at x = 203) ──
+  // ── 5. Amount in Words (pill y = 758..794 -> center 776.5, label ends at x = 203) ──
   const wordsText = numToWords(netSalary);
   doc.setTextColor(...NAVY);
   setFont('bold');
@@ -260,15 +255,15 @@ export function drawPayslipPage(doc, assets, w, monthLabel, year, mp = 1, isFirs
     wordsFontSize -= 0.4;
     doc.setFontSize(wordsFontSize);
   }
-  doc.text(wordsText, x(218), y(754.5), { maxWidth: x(474), baseline: 'middle' });
+  doc.text(wordsText, x(218), y(776.5), { maxWidth: x(474), baseline: 'middle' });
 
-  // ── 6. Payment Information Bar (y = 785..843; value row midpoint y = 824.5) ──
-  const rPay = y(824.5);
+  // ── 6. Payment Information Bar (y = 807..868; value row midpoint y = 846.5) ──
+  const rPay = y(846.5);
   doc.setTextColor(...NAVY);
   setFont('bold');
   doc.setFontSize(9.5);
-  doc.text(w.paid_in ? String(w.paid_in) : 'Cash / WPS', x(103), rPay, { baseline: 'middle', maxWidth: x(150) });
+  doc.text(pv.paidIn, x(103), rPay, { baseline: 'middle', maxWidth: x(150) });
   setFont('semibold');
-  doc.text(w.wps_provider ? String(w.wps_provider) : '–', x(322), rPay, { baseline: 'middle', maxWidth: x(150) });
-  doc.text(w.reference_no ? String(w.reference_no) : (w.pay_slip_no ? `PS-${w.pay_slip_no}` : '–'), x(551), rPay, { baseline: 'middle', maxWidth: x(135) });
+  doc.text(pv.wpsProvider, x(322), rPay, { baseline: 'middle', maxWidth: x(150) });
+  doc.text(pv.referenceNo, x(551), rPay, { baseline: 'middle', maxWidth: x(135) });
 }

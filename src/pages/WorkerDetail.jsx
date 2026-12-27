@@ -361,6 +361,8 @@ async function generatePaySlip(id, year, month) {
     wps_provider: w.wps_provider || null,
     reference_no: w.reference_no || null,
     lulu_charge: Number(s.luluCharge ?? w.lulu_charge ?? 0),
+    housing_expense: Number(s.housingExpense ?? w.housing_expense ?? 0),
+    payslipOverride: data.override || null,
     duty_rate_hr: s.hourlyRate || 0,
     ot_rate: s.otRate || 0,
     presentDays: s.presentDays || 0,
