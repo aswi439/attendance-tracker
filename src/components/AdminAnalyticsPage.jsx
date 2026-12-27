@@ -1582,12 +1582,12 @@ export default function AdminAnalyticsPage({ yearsList = [], initialYear, initia
                   <thead>
                     <tr>
                       <th className="an-col-site">Site Name</th>
-                      <th className="num">Ext. Manpower Salary</th>
-                      <th className="num">Company Emp. Salary</th>
-                      <th className="num">Other Expense</th>
-                      <th className="num an-col-edit">Sponsor Work Expense</th>
+                      <th className="num">Ext. Manpower</th>
+                      <th className="num">Company Salary</th>
+                      <th className="num">Other Exp.</th>
+                      <th className="num an-col-edit">Sponsor Exp.</th>
                       <th className="num">Total Expense</th>
-                      <th className="num an-col-edit">Invoice Amount</th>
+                      <th className="num an-col-edit">Invoice Amt.</th>
                       <th className="num">Balance</th>
                       <th className="num">Profit %</th>
                     </tr>

@@ -88,9 +88,17 @@ function buildRoundedBarPath(x, y, w, h, r, positive) {
   return `M${x},${y} L${x + w},${y} L${x + w},${y + h - rad} Q${x + w},${y + h} ${x + w - rad},${y + h} L${x + rad},${y + h} Q${x},${y + h} ${x},${y + h - rad} Z`;
 }
 
-function buildSmoothLinePath(points) {
+function buildSmoothLinePath(points, yMinBound = null, yMaxBound = null) {
   if (!points.length) return '';
   if (points.length === 1) return `M${points[0].x},${points[0].y}`;
+  const clampY = (y, a, b) => {
+    const lo = Math.min(a, b);
+    const hi = Math.max(a, b);
+    let out = Math.max(lo, Math.min(hi, y));
+    if (yMinBound != null) out = Math.max(yMinBound, out);
+    if (yMaxBound != null) out = Math.min(yMaxBound, out);
+    return out;
+  };
   let d = `M${points[0].x.toFixed(2)},${points[0].y.toFixed(2)}`;
   for (let i = 0; i < points.length - 1; i++) {
     const p0 = points[i - 1] || points[i];
@@ -99,9 +107,9 @@ function buildSmoothLinePath(points) {
     const p3 = points[i + 2] || p2;
     const t = 0.18;
     const cp1x = p1.x + (p2.x - p0.x) * t;
-    const cp1y = p1.y + (p2.y - p0.y) * t;
+    const cp1y = clampY(p1.y + (p2.y - p0.y) * t, p1.y, p2.y);
     const cp2x = p2.x - (p3.x - p1.x) * t;
-    const cp2y = p2.y - (p3.y - p1.y) * t;
+    const cp2y = clampY(p2.y - (p3.y - p1.y) * t, p1.y, p2.y);
     d += ` C${cp1x.toFixed(2)},${cp1y.toFixed(2)} ${cp2x.toFixed(2)},${cp2y.toFixed(2)} ${p2.x.toFixed(2)},${p2.y.toFixed(2)}`;
   }
   return d;
@@ -686,7 +694,7 @@ export function MultiSeriesChart({
           {/* Line & Area */}
           {(chartType === 'line' || chartType === 'area') && activeSeries.map((s) => {
             const pts = data.map((d, i) => ({ x: xCenterOf(i), y: yOf(getVal(d, s.key)), v: getVal(d, s.key) }));
-            const linePath = buildSmoothLinePath(pts);
+            const linePath = buildSmoothLinePath(pts, padT, padT + plotH);
             const areaPath = pts.length > 1
               ? `${linePath} L${pts[pts.length - 1].x.toFixed(2)},${yZero.toFixed(2)} L${pts[0].x.toFixed(2)},${yZero.toFixed(2)} Z`
               : '';
@@ -736,7 +744,10 @@ export function MultiSeriesChart({
 
           {/* X-axis labels */}
           {data.map((d, i) => {
-            if (i % labelStride !== 0 && i !== data.length - 1) return null;
+            const lastIdx = data.length - 1;
+            const prevPrinted = Math.floor(lastIdx / labelStride) * labelStride;
+            const isForcedLast = i === lastIdx && lastIdx - prevPrinted >= Math.max(1, Math.round(labelStride * 0.8));
+            if (i % labelStride !== 0 && !isForcedLast) return null;
             const cx = xCenterOf(i);
             const lbl = truncateLabel(d.label, rotateX ? 14 : 16);
             if (rotateX) {

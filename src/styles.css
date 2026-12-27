@@ -16443,7 +16443,8 @@ html[data-theme="dark"] .company-count-badge {
   font-weight: 700;
   letter-spacing: 0.14em;
   text-transform: uppercase;
-  color: rgba(147, 210, 255, 0.88);
+  color: rgba(196, 232, 255, 0.96);
+  text-shadow: 0 1px 10px rgba(2, 8, 23, 0.65);
   margin-bottom: 4px;
 }
 
@@ -16453,20 +16454,23 @@ html[data-theme="dark"] .company-count-badge {
   font-weight: 800;
   letter-spacing: -0.025em;
   line-height: 1.1;
-  color: #f8fafc;
+  color: #ffffff;
+  text-shadow: 0 2px 16px rgba(2, 8, 23, 0.55);
 }
 
 .an-title span {
-  background: linear-gradient(135deg, #38bdf8, #818cf8);
+  background: linear-gradient(135deg, #67e8f9, #93c5fd 55%, #c4b5fd);
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
+  filter: drop-shadow(0 2px 10px rgba(2, 8, 23, 0.65));
 }
 
 .an-sub {
   margin: 6px 0 0;
   font-size: 13px;
-  color: rgba(226, 232, 240, 0.82);
+  color: rgba(241, 245, 249, 0.92);
+  text-shadow: 0 1px 10px rgba(2, 8, 23, 0.65);
 }
 
 .an-period-controls {
@@ -16787,11 +16791,18 @@ html[data-theme="dark"] .company-count-badge {
   margin-bottom: 16px;
 }
 
+.an-card-head > div:first-child {
+  flex: 1 1 340px;
+  min-width: 0;
+}
+
 .an-card-actions {
   display: flex;
   align-items: center;
+  justify-content: flex-end;
   flex-wrap: wrap;
   gap: 8px;
+  flex-shrink: 0;
 }
 
 .an-export-group {
@@ -16857,15 +16868,19 @@ html[data-theme="dark"] .company-count-badge {
 
 .an-stmt-tbl th {
   white-space: nowrap;
+  padding: 10px 9px !important;
+  font-size: 10.5px !important;
 }
 
 .an-stmt-tbl td {
   vertical-align: middle;
   white-space: nowrap;
+  padding: 10px 9px !important;
+  font-size: 13px !important;
 }
 
 .an-col-site {
-  min-width: 180px;
+  min-width: 145px;
 }
 
 .an-site-name {
@@ -16874,18 +16889,18 @@ html[data-theme="dark"] .company-count-badge {
 }
 
 .an-col-edit {
-  min-width: 136px;
+  min-width: 106px;
 }
 
 .an-cell-input {
-  width: 122px;
-  height: 32px;
-  padding: 0 9px;
+  width: 96px;
+  height: 30px;
+  padding: 0 8px;
   border-radius: 8px;
   border: 1.5px solid rgba(148, 197, 255, 0.35);
   background: rgba(15, 29, 58, 0.8);
   color: #f8fafc;
-  font-size: 13px;
+  font-size: 12.5px;
   font-weight: 700;
   text-align: right;
   font-variant-numeric: tabular-nums;
@@ -17445,15 +17460,18 @@ html[data-theme="light"] .an-page {
 }
 
 html[data-theme="light"] .an-eyebrow {
-  color: #0369a1;
+  color: rgba(219, 234, 254, 0.96);
+  text-shadow: 0 1px 10px rgba(2, 8, 23, 0.72);
 }
 
 html[data-theme="light"] .an-title {
-  color: #0f172a;
+  color: #ffffff;
+  text-shadow: 0 2px 16px rgba(2, 8, 23, 0.65);
 }
 
 html[data-theme="light"] .an-sub {
-  color: #334155;
+  color: rgba(241, 245, 249, 0.94);
+  text-shadow: 0 1px 10px rgba(2, 8, 23, 0.7);
 }
 
 html[data-theme="light"] .an-seg-group,
@@ -17614,6 +17632,9 @@ html[data-theme="light"] .an-metric-chip.is-on {
   color: #0f172a;
 }
 
+html[data-theme="light"] .an-axis-title { fill: #475569; }
+html[data-theme="light"] .an-profit-cell.is-pos { background: #dcfce7; color: #047857; }
+html[data-theme="light"] .an-profit-cell.is-neg { background: #fee2e2; color: #b91c1c; }
 html[data-theme="light"] .an-grid-line { stroke: #e2e8f0; }
 html[data-theme="light"] .an-axis-zero { stroke: #475569; }
 html[data-theme="light"] .an-axis-tick { fill: #475569; }
