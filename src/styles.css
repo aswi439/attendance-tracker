@@ -12927,23 +12927,25 @@ html[data-theme="dark"] .modal.modal-annual .modal-actions {
   gap: 10px;
 }
 
-.ad-hero-title {
+.ad-hero-banner .ad-hero-title,
+html[data-theme="dark"] .ad-hero-banner .ad-hero-title {
   margin: 0;
   font-family: var(--font-display);
   font-size: 27px;
   font-weight: 800;
   letter-spacing: -0.025em;
   line-height: 1.15;
-  color: #061b4d;
-  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.75);
+  color: #061b4d !important;
+  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.85) !important;
 }
 
-.ad-hero-sub {
+.ad-hero-banner .ad-hero-sub,
+html[data-theme="dark"] .ad-hero-banner .ad-hero-sub {
   margin: -3px 0 0;
   font-size: 13.5px;
   font-weight: 600;
-  color: #1e3a6e;
-  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.65);
+  color: #1e3a6e !important;
+  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.72) !important;
 }
 
 .ad-hero-stats-pill {
@@ -15863,9 +15865,25 @@ body {
   }
   .ad-sticky-topbar .bi-docked-name {
     font-size: 14px;
+    text-shadow: 0 1px 8px rgba(4, 12, 32, 0.88);
   }
   .ad-sticky-topbar .bi-docked-sub {
     font-size: 9px;
+    color: #bae6fd !important;
+    text-shadow: 0 1px 8px rgba(4, 12, 32, 0.92);
+  }
+  .ad-btn-primary .ad-btn-primary-inner {
+    width: 100%;
+    justify-content: center;
+  }
+  .ps-edit-table th,
+  .ps-edit-table td {
+    padding: 5px 4px !important;
+    font-size: 11.5px !important;
+  }
+  .ps-edit-table input {
+    padding: 4px 4px !important;
+    font-size: 11.5px !important;
   }
   .ad-white-card {
     padding: 18px 15px;

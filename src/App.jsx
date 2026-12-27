@@ -37,10 +37,10 @@ function Guard({ role, me, children }) {
 export default function App() {
   const { me, setMe, signOut } = useAuth();
   const [introKey, setIntroKey] = useState(0);
-  const [showIntro, setShowIntro] = useState(() => {
-    try { return !sessionStorage.getItem('al_taba_intro_seen'); } catch { return true; }
-  });
-  const [introActive, setIntroActive] = useState(() => showIntro);
+  // Skip auto-playing the 2MB intro video on page load so Chrome & mobile open instantly;
+  // clicking the company logo still replays the full animated intro anytime.
+  const [showIntro, setShowIntro] = useState(false);
+  const [introActive, setIntroActive] = useState(false);
 
   const replayIntro = () => {
     try { sessionStorage.removeItem('al_taba_intro_seen'); } catch {}

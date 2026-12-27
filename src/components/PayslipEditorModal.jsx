@@ -167,13 +167,13 @@ export default function PayslipEditorModal({
   return (
     <div className="overlay" onClick={onClose} style={{ zIndex: 1200 }}>
       <div
-        className="modal"
+        className="modal ps-edit-modal"
         onClick={(e) => e.stopPropagation()}
-        style={{ maxWidth: 820, width: '96vw', maxHeight: '92vh', overflowY: 'auto', background: '#f8fafc', color: '#0a2259', padding: 20 }}
+        style={{ maxWidth: 820, width: '96vw', maxHeight: '92vh', overflowY: 'auto', overflowX: 'hidden', background: '#f8fafc', color: '#0a2259', padding: 18 }}
       >
         {/* Top Controls: Employee Switcher + Close */}
-        <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 10, marginBottom: 14, paddingBottom: 12, borderBottom: '1px solid #cbd5e1' }}>
-          <div>
+        <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 10, marginBottom: 14, paddingBottom: 12, borderBottom: '1px solid #cbd5e1', minWidth: 0 }}>
+          <div style={{ minWidth: 0, flex: '1 1 220px' }}>
             <h3 style={{ margin: 0, color: '#0a2259', fontSize: 18 }}>
               Edit Payslip — {mName} {year}
               {currentOverride && (
@@ -188,11 +188,11 @@ export default function PayslipEditorModal({
           </div>
 
           {workers.length > 1 && (
-            <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+            <div className="ps-edit-switcher" style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap', width: '100%', maxWidth: '100%', minWidth: 0 }}>
               <button
                 type="button"
                 className="btn ghost"
-                style={{ padding: '5px 10px', color: '#0a2259', borderColor: '#cbd5e1' }}
+                style={{ padding: '5px 10px', color: '#0a2259', borderColor: '#cbd5e1', flex: '0 0 auto' }}
                 disabled={currentIdx <= 0}
                 onClick={() => setSelectedId(workers[currentIdx - 1].id)}
               >
@@ -201,7 +201,7 @@ export default function PayslipEditorModal({
               <select
                 value={worker.id}
                 onChange={(e) => setSelectedId(e.target.value)}
-                style={{ padding: '5px 10px', borderRadius: 8, border: '1px solid #cbd5e1', background: '#fff', color: '#0a2259', fontSize: 12, fontWeight: 600 }}
+                style={{ padding: '6px 8px', borderRadius: 8, border: '1px solid #cbd5e1', background: '#fff', color: '#0a2259', fontSize: 12, fontWeight: 600, flex: '1 1 160px', minWidth: 0, maxWidth: '100%' }}
               >
                 {workers.map((w, i) => (
                   <option key={w.id} value={w.id}>
@@ -212,7 +212,7 @@ export default function PayslipEditorModal({
               <button
                 type="button"
                 className="btn ghost"
-                style={{ padding: '5px 10px', color: '#0a2259', borderColor: '#cbd5e1' }}
+                style={{ padding: '5px 10px', color: '#0a2259', borderColor: '#cbd5e1', flex: '0 0 auto' }}
                 disabled={currentIdx >= workers.length - 1}
                 onClick={() => setSelectedId(workers[currentIdx + 1].id)}
               >
@@ -263,9 +263,9 @@ export default function PayslipEditorModal({
             </div>
           </div>
 
-          {/* Particulars Table matching v3 template */}
-          <div style={{ overflowX: 'auto' }}>
-            <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13 }}>
+          {/* Particulars Table matching v4 template */}
+          <div style={{ overflowX: 'auto', WebkitOverflowScrolling: 'touch' }}>
+            <table className="ps-edit-table" style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13 }}>
               <thead>
                 <tr style={{ background: 'linear-gradient(90deg, #0a2259 0%, #1d4ed8 100%)', color: '#ffffff' }}>
                   <th style={{ padding: '8px 10px', textAlign: 'left' }}>Particulars</th>
