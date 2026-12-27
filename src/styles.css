@@ -18158,24 +18158,6 @@ html[data-theme="light"] .pa-col-worker .dep {
   html[data-theme="light"] .ad-table-container .tbl:has(th.th-col-name:nth-child(2)) tbody tr:hover td:nth-child(2) {
     background: #eff6ff !important;
   }
-
-  /* Clear the heavy 4-color gradient wash directly behind employee names in light mode
-     while preserving the colorful # index rail in column 1 for instant row tracking. */
-  html[data-theme="light"] .ad-card .tbl:not(.daily-records-tbl) tbody tr:nth-child(n):has(td.num:first-child) td.th-col-worker:nth-child(2),
-  html[data-theme="light"] .ad-card .tbl:not(.daily-records-tbl) tbody tr:nth-child(n):has(td.num:first-child) td.th-col-name:nth-child(2),
-  html[data-theme="light"] .tbl:not(.daily-records-tbl) tbody tr:nth-child(n):has(td.num:first-child) td.th-col-worker:nth-child(2),
-  html[data-theme="light"] .tbl:not(.daily-records-tbl) tbody tr:nth-child(n):has(td.num:first-child) td.th-col-name:nth-child(2) {
-    background: #ffffff !important;
-    background-image: none !important;
-  }
-
-  html[data-theme="light"] .ad-card .tbl:not(.daily-records-tbl) tbody tr:hover:has(td.num:first-child) td.th-col-worker:nth-child(2),
-  html[data-theme="light"] .ad-card .tbl:not(.daily-records-tbl) tbody tr:hover:has(td.num:first-child) td.th-col-name:nth-child(2),
-  html[data-theme="light"] .tbl:not(.daily-records-tbl) tbody tr:hover:has(td.num:first-child) td.th-col-worker:nth-child(2),
-  html[data-theme="light"] .tbl:not(.daily-records-tbl) tbody tr:hover:has(td.num:first-child) td.th-col-name:nth-child(2) {
-    background: #eff6ff !important;
-    background-image: none !important;
-  }
 }
 
 /* Also sharpen Present/Absent matrix sticky column subtle divider */
