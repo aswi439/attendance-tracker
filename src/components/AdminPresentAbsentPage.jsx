@@ -1,6 +1,7 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState, useRef } from 'react';
 import { Link } from 'react-router-dom';
 import { api, todayStr } from '../api.js';
+import { MAX_CALENDAR_DATE, MAX_CALENDAR_YEAR, MIN_CALENDAR_YEAR } from '../utils/uaeHolidays.js';
 
 const MONTH_NAMES = [
   '', 'January', 'February', 'March', 'April', 'May', 'June',
@@ -183,7 +184,7 @@ async function exportPresentAbsent(fmt, { mode, periodTitle, dates, workers, fil
   doc.save(`${filename}.pdf`);
 }
 
-export default function AdminPresentAbsentPage({ yearsList }) {
+export default function AdminPresentAbsentPage({ yearsList, onAttendanceChanged }) {
   const today = todayStr();
   const [nowY, nowM] = today.split('-');
 
@@ -205,6 +206,37 @@ export default function AdminPresentAbsentPage({ yearsList }) {
   const [sheet, setSheet] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [refreshTick, setRefreshTick] = useState(0);
+  const [markTarget, setMarkTarget] = useState(null);
+  const [companies, setCompanies] = useState([]);
+  const [shiftCfg, setShiftCfg] = useState({ shift_start: '07:00', shift_end: '16:00' });
+  const [markToast, setMarkToast] = useState(null);
+  const toastRef = useRef(null);
+
+  const showMarkToast = (msg, isErr = false) => {
+    setMarkToast({ msg, isErr });
+    clearTimeout(toastRef.current);
+    toastRef.current = setTimeout(() => setMarkToast(null), 3200);
+  };
+
+  useEffect(() => () => clearTimeout(toastRef.current), []);
+
+  const openMarkModal = (worker = null, dateIso = null, rec = null) => {
+    if (!companies.length) {
+      api.companies().then((res) => setCompanies(res.companies || [])).catch(() => {});
+    }
+    api.shiftConfig().then((res) => {
+      if (res?.config) setShiftCfg(res.config);
+    }).catch(() => {});
+    const fallbackWorker = worker || sheet?.workers?.[0] || null;
+    const fallbackDate = dateIso || (mode === 'today' ? selectedDay : today);
+    setMarkTarget({
+      worker: fallbackWorker,
+      workerId: fallbackWorker?.id || '',
+      date: fallbackDate,
+      rec: rec || (fallbackWorker ? fallbackWorker.recordsByDate?.[fallbackDate] : null) || null,
+    });
+  };
 
   const activeRange = useMemo(() => {
     if (mode === 'today') {
@@ -251,7 +283,7 @@ export default function AdminPresentAbsentPage({ yearsList }) {
         setLoading(false);
       });
     return () => { alive = false; };
-  }, [activeRange.start, activeRange.end, today]);
+  }, [activeRange.start, activeRange.end, today, refreshTick]);
 
   const derived = useMemo(() => {
     const workers = sheet?.workers || [];
@@ -375,14 +407,22 @@ export default function AdminPresentAbsentPage({ yearsList }) {
 
   const shiftPeriod = (step) => {
     if (mode === 'today') {
-      setSelectedDay((d) => addDaysIso(d, step));
+      setSelectedDay((d) => {
+        const next = addDaysIso(d, step);
+        return next > MAX_CALENDAR_DATE ? MAX_CALENDAR_DATE : next < '2020-01-01' ? '2020-01-01' : next;
+      });
     } else if (mode === 'week') {
-      setWeekAnchor((d) => addDaysIso(d, step * 7));
+      setWeekAnchor((d) => {
+        const next = addDaysIso(d, step * 7);
+        return next > MAX_CALENDAR_DATE ? MAX_CALENDAR_DATE : next < '2020-01-01' ? '2020-01-01' : next;
+      });
     } else {
       let y = Number(monthYear);
       let m = Number(monthNum) + step;
       if (m < 1) { m = 12; y -= 1; }
       if (m > 12) { m = 1; y += 1; }
+      if (y > MAX_CALENDAR_YEAR) { y = MAX_CALENDAR_YEAR; m = 12; }
+      if (y < MIN_CALENDAR_YEAR) { y = MIN_CALENDAR_YEAR; m = 1; }
       setMonthYear(String(y));
       setMonthNum(String(m).padStart(2, '0'));
     }
@@ -446,6 +486,8 @@ export default function AdminPresentAbsentPage({ yearsList }) {
                 <input
                   type="date"
                   className="pa-capsule-date"
+                  min="2020-01-01"
+                  max={MAX_CALENDAR_DATE}
                   value={selectedDay}
                   onChange={(e) => e.target.value && setSelectedDay(e.target.value)}
                   aria-label="Select date"
@@ -716,6 +758,15 @@ export default function AdminPresentAbsentPage({ yearsList }) {
                     </button>
                   )}
                 </div>
+
+                <button
+                  type="button"
+                  className="ad-btn ad-btn-primary pa-mark-btn"
+                  onClick={() => openMarkModal(null, mode === 'today' ? selectedDay : today, null)}
+                  title="Mark or edit attendance for any employee on any date (up to 2037)"
+                >
+                  <span className="ad-btn-primary-inner">+ Mark Attendance</span>
+                </button>
               </div>
             </div>
 
@@ -776,7 +827,14 @@ export default function AdminPresentAbsentPage({ yearsList }) {
                   </span>
                 </div>
               </div>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+                <button
+                  type="button"
+                  className="pa-edit-inline-btn"
+                  onClick={() => openMarkModal(selectedCell.worker, selectedCell.date, selectedCell.rec)}
+                >
+                  Edit / Mark
+                </button>
                 <Link className="rowlink" to={`/admin/worker/${selectedCell.worker.id}`}>Track record →</Link>
                 <button type="button" className="pa-inspector-close" onClick={() => setSelectedCell(null)} aria-label="Close inspector">×</button>
               </div>
@@ -860,7 +918,15 @@ export default function AdminPresentAbsentPage({ yearsList }) {
                           {rec?.site ? <span className="site-pill">{rec.site}</span> : <span className="exp-dash">—</span>}
                         </td>
                         <td className="pa-notes-cell">{rec?.notes || <span className="exp-dash">—</span>}</td>
-                        <td onClick={(e) => e.stopPropagation()}>
+                        <td onClick={(e) => e.stopPropagation()} style={{ whiteSpace: 'nowrap' }}>
+                          <button
+                            type="button"
+                            className="pa-edit-inline-btn"
+                            style={{ marginRight: 10 }}
+                            onClick={() => openMarkModal(w, derived.dates[0], rec)}
+                          >
+                            {rec && rec.status !== 'unmarked' ? 'Edit' : 'Mark'}
+                          </button>
                           <Link className="rowlink" to={`/admin/worker/${w.id}`}>Track record →</Link>
                         </td>
                       </tr>
@@ -1081,6 +1147,255 @@ export default function AdminPresentAbsentPage({ yearsList }) {
             </div>
           )}
         </div>
+      </div>
+
+      {markTarget && (
+        <AdminMarkAttendanceModal
+          initial={markTarget}
+          workers={sheet?.workers || []}
+          companies={companies}
+          shiftCfg={shiftCfg}
+          today={today}
+          onClose={() => setMarkTarget(null)}
+          onSaved={(savedInfo) => {
+            setMarkTarget(null);
+            showMarkToast(`Saved ${savedInfo.label} for ${savedInfo.workerName} on ${savedInfo.date}`);
+            setRefreshTick((t) => t + 1);
+            if (typeof onAttendanceChanged === 'function') onAttendanceChanged();
+          }}
+        />
+      )}
+
+      {markToast && (
+        <div className={`toast${markToast.isErr ? ' err' : ''}`}>{markToast.msg}</div>
+      )}
+    </div>
+  );
+}
+
+function AdminMarkAttendanceModal({ initial, workers, companies, shiftCfg, today, onClose, onSaved }) {
+  const defaultStart = shiftCfg?.shift_start || '07:00';
+  const defaultEnd = shiftCfg?.shift_end || '16:00';
+  const [workerId, setWorkerId] = useState(initial.workerId || workers[0]?.id || '');
+  const [date, setDate] = useState(initial.date || today);
+  const initRec = initial.rec;
+  const [status, setStatus] = useState(
+    !initRec || initRec.status === 'unmarked'
+      ? 'present'
+      : initRec.status === 'late'
+        ? 'late'
+        : initRec.status
+  );
+  const [leaveType, setLeaveType] = useState(initRec?.leaveType || 'annual');
+  const [timeIn, setTimeIn] = useState(initRec?.timeIn || defaultStart);
+  const [timeOut, setTimeOut] = useState(initRec?.timeOut || defaultEnd);
+  const [otType, setOtType] = useState(initRec?.otType || '');
+  const [site, setSite] = useState(initRec?.site || initial.worker?.primarySite || '');
+  const [notes, setNotes] = useState(initRec?.notes || '');
+  const [saving, setSaving] = useState(false);
+  const [err, setErr] = useState('');
+
+  useEffect(() => {
+    const onKey = (e) => { if (e.key === 'Escape') onClose(); };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [onClose]);
+
+  const siteOptions = useMemo(() => {
+    const set = new Set();
+    for (const c of companies || []) {
+      const n = typeof c === 'string' ? c : c?.name;
+      if (n) set.add(String(n).trim());
+    }
+    for (const w of workers || []) {
+      if (w.primarySite) set.add(w.primarySite);
+    }
+    if (site) set.add(site);
+    return [...set].sort();
+  }, [companies, workers, site]);
+
+  const handleWorkerOrDateChange = (nextWid, nextDate) => {
+    setWorkerId(nextWid);
+    setDate(nextDate);
+    setErr('');
+    const wObj = workers.find((w) => w.id === nextWid);
+    const rec = wObj?.recordsByDate?.[nextDate];
+    if (rec && rec.status && rec.status !== 'unmarked') {
+      setStatus(rec.status === 'late' ? 'late' : rec.status);
+      setLeaveType(rec.leaveType || 'annual');
+      setTimeIn(rec.timeIn || defaultStart);
+      setTimeOut(rec.timeOut || defaultEnd);
+      setOtType(rec.otType || '');
+      setSite(rec.site || wObj?.primarySite || '');
+      setNotes(rec.notes || '');
+    } else if (wObj && wObj.primarySite && !site) {
+      setSite(wObj.primarySite);
+    }
+  };
+
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    if (!workerId) return setErr('Please select an employee.');
+    if (!date || date < '2020-01-01' || date > MAX_CALENDAR_DATE) {
+      return setErr(`Date must be between 2020-01-01 and ${MAX_CALENDAR_DATE}.`);
+    }
+    const isPresentLike = status === 'present' || status === 'late';
+    const apiStatus = isPresentLike ? 'present' : status;
+    setSaving(true);
+    setErr('');
+    try {
+      await api.mark({
+        workerId,
+        date,
+        status: apiStatus,
+        leaveType: apiStatus === 'absent' ? leaveType : null,
+        isLate: status === 'late',
+        otType: isPresentLike && otType ? otType : null,
+        timeIn: isPresentLike ? (timeIn || defaultStart) : null,
+        timeOut: isPresentLike ? (timeOut || defaultEnd) : null,
+        site: site ? site.trim() : null,
+        notes: notes.trim() || null,
+        today,
+      });
+      const wName = workers.find((w) => w.id === workerId)?.name || workerId;
+      const lbl = status === 'late' ? 'Late' : status === 'no_work' ? 'No Work' : status === 'absent' ? `Absent (${LEAVE_META[leaveType]?.label || leaveType})` : 'Present';
+      onSaved({ workerName: wName, date, label: lbl });
+    } catch (ex) {
+      setErr(ex.message || 'Could not save attendance');
+      setSaving(false);
+    }
+  };
+
+  return (
+    <div className="modal-bg" onClick={onClose}>
+      <div className="modal modal-wide pa-mark-modal" onClick={(e) => e.stopPropagation()} role="dialog" aria-modal="true" aria-labelledby="pa-mark-title">
+        <div className="pa-mark-head">
+          <div>
+            <h3 id="pa-mark-title">Admin Mark / Edit Attendance</h3>
+            <p className="muted" style={{ margin: '2px 0 0', fontSize: 12.5 }}>
+              Admin has full date access (2020 – 2037). Supervisors are limited to the last 7 days.
+            </p>
+          </div>
+          <button type="button" className="pa-inspector-close" onClick={onClose} aria-label="Close">×</button>
+        </div>
+
+        <form onSubmit={handleSubmit} className="pa-mark-form">
+          {err && <div className="error-msg" style={{ marginBottom: 12 }}>{err}</div>}
+
+          <div className="pa-mark-grid-2">
+            <label className="pa-mark-field">
+              <span>Employee</span>
+              <select
+                className="input"
+                value={workerId}
+                onChange={(e) => handleWorkerOrDateChange(e.target.value, date)}
+                required
+              >
+                {workers.map((w) => (
+                  <option key={w.id} value={w.id}>
+                    {w.id} — {w.name} ({w.worker_type === 'contract' ? 'Contract' : 'Company'})
+                  </option>
+                ))}
+              </select>
+            </label>
+
+            <label className="pa-mark-field">
+              <span>Date (any date up to 2037)</span>
+              <input
+                type="date"
+                className="input"
+                min="2020-01-01"
+                max={MAX_CALENDAR_DATE}
+                value={date}
+                onChange={(e) => e.target.value && handleWorkerOrDateChange(workerId, e.target.value)}
+                required
+              />
+            </label>
+          </div>
+
+          <div className="pa-mark-field">
+            <span>Status</span>
+            <div className="pa-mark-status-row">
+              {[
+                ['present', 'Present', 'green'],
+                ['late', 'Late', 'amber'],
+                ['absent', 'Absent / Leave', 'red'],
+                ['no_work', 'No Work', 'slate'],
+              ].map(([k, lbl, tone]) => (
+                <button
+                  key={k}
+                  type="button"
+                  className={`pa-mark-pill tone-${tone}${status === k ? ' active' : ''}`}
+                  onClick={() => setStatus(k)}
+                >
+                  {lbl}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {(status === 'present' || status === 'late') && (
+            <div className="pa-mark-grid-3">
+              <label className="pa-mark-field">
+                <span>Time In</span>
+                <input type="time" className="input" value={timeIn} onChange={(e) => setTimeIn(e.target.value)} />
+              </label>
+              <label className="pa-mark-field">
+                <span>Time Out</span>
+                <input type="time" className="input" value={timeOut} onChange={(e) => setTimeOut(e.target.value)} />
+              </label>
+              <label className="pa-mark-field">
+                <span>Shift / OT Type</span>
+                <select className="input" value={otType} onChange={(e) => setOtType(e.target.value)}>
+                  <option value="">Normal Shift</option>
+                  <option value="sunday">Sunday OT</option>
+                  <option value="holiday">Holiday OT</option>
+                  <option value="weekly_off">Weekly Off OT (Sat)</option>
+                </select>
+              </label>
+            </div>
+          )}
+
+          {status === 'absent' && (
+            <label className="pa-mark-field">
+              <span>Leave Type</span>
+              <select className="input" value={leaveType} onChange={(e) => setLeaveType(e.target.value)}>
+                {Object.entries(LEAVE_META).map(([k, meta]) => (
+                  <option key={k} value={k}>{meta.label}</option>
+                ))}
+              </select>
+            </label>
+          )}
+
+          <div className="pa-mark-grid-2">
+            <label className="pa-mark-field">
+              <span>Site</span>
+              <select className="input" value={site} onChange={(e) => setSite(e.target.value)}>
+                <option value="">— None / Unassigned —</option>
+                {siteOptions.map((s) => (
+                  <option key={s} value={s}>{s}</option>
+                ))}
+              </select>
+            </label>
+            <label className="pa-mark-field">
+              <span>Notes (optional)</span>
+              <input
+                type="text"
+                className="input"
+                placeholder="Reason, remarks, or site note…"
+                value={notes}
+                onChange={(e) => setNotes(e.target.value)}
+              />
+            </label>
+          </div>
+
+          <div className="modal-actions" style={{ marginTop: 18 }}>
+            <button type="button" className="btn ghost" onClick={onClose} disabled={saving}>Cancel</button>
+            <button type="submit" className="btn primary" disabled={saving}>
+              {saving ? 'Saving…' : 'Save Attendance'}
+            </button>
+          </div>
+        </form>
       </div>
     </div>
   );

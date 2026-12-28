@@ -124,8 +124,8 @@ export function computeWorkerPayroll(w, { year, month, daysInMonth, mp = 1, roun
     const housingExpense = active ? Math.round(housingRaw * mp * 100) / 100 : 0;
     const basePay = dutyPay;
     const allowancesTotal = addlAllow;
-    const totalEarnings = Math.round((dutyPay + otPay + addlAllow) * 100) / 100;
-    const totalDeductions = housingExpense;
+    const totalEarnings = Math.round((dutyPay + otPay + addlAllow + housingExpense) * 100) / 100;
+    const totalDeductions = 0;
     const netPayExact = Math.max(0, Math.round((totalEarnings - totalDeductions) * 100) / 100);
     const netPayRounded = roundSalaryHalfDown(netPayExact);
     const netPay = roundMode === 'floor' ? Math.floor(netPayExact + 1e-9) : roundMode === 'exact' ? netPayRounded : netPayExact;
@@ -194,7 +194,8 @@ export function computeWorkerPayroll(w, { year, month, daysInMonth, mp = 1, roun
   const addlAllow = earnedDays > 0 ? Math.round(addlAllowRaw * mp * 100) / 100 : 0;
   const allowancesTotal = Math.round((allowancePay + lunchAllowPay + addlAllow) * 100) / 100;
   const monthlyPackage = basePay + allowancePay + lunchAllowPay;
-  const totalEarnings = Math.round((monthlyPackage + addlAllow + otPay) * 100) / 100;
+  const housingExpense = earnedDays > 0 ? Math.round(housingRaw * mp * 100) / 100 : 0;
+  const totalEarnings = Math.round((monthlyPackage + addlAllow + otPay + housingExpense) * 100) / 100;
 
   // Match company Excel payslip formula: absent day deduction = (Basic + Allowance + Lunch/Special Allowance) / daysInMonth
   const dailyPkgRate = (basic + allowance + lunchAllowRaw) / Math.max(1, monthDays);
@@ -203,8 +204,7 @@ export function computeWorkerPayroll(w, { year, month, daysInMonth, mp = 1, roun
       ? monthlyPackage
       : Math.min(monthlyPackage, Math.round(unpaidAbsentDays * dailyPkgRate * 100) / 100);
   const deduction = Math.max(0, Math.round(rawDeduction * 100) / 100);
-  const housingExpense = earnedDays > 0 ? Math.round(housingRaw * mp * 100) / 100 : 0;
-  const totalDeductions = Math.round((deduction + housingExpense) * 100) / 100;
+  const totalDeductions = Math.round(deduction * 100) / 100;
   const netPayExact = Math.max(0, Math.round((totalEarnings - totalDeductions) * 100) / 100);
   const netPayRounded = roundSalaryHalfDown(netPayExact);
   const netPayInt = Math.floor(netPayExact + 1e-9);
@@ -270,8 +270,8 @@ export function resolvePayslipValues(w, { year, month, daysInMonth, mp = 1, over
   const deduction = Math.max(0, Math.round(num(ov?.deduction, payroll.deduction) * 100) / 100);
   const housingExpense = Math.max(0, Math.round(num(ov?.housingExpense, payroll.housingExpense || 0) * 100) / 100);
 
-  const totalEarnings = Math.round(((isContract ? dutyPay : 0) + basic + allowance + specialAllow + otPay) * 100) / 100;
-  const totalDeductions = Math.round((deduction + housingExpense) * 100) / 100;
+  const totalEarnings = Math.round(((isContract ? dutyPay : 0) + basic + allowance + specialAllow + otPay + housingExpense) * 100) / 100;
+  const totalDeductions = Math.round(deduction * 100) / 100;
   const netPayExact = Math.max(0, Math.round((totalEarnings - totalDeductions) * 100) / 100);
   const netPay = roundSalaryHalfDown(netPayExact);
 

@@ -84,8 +84,8 @@ export default function PayslipEditorModal({
     const deduction = toNum(draft.deduction);
     const housingExpense = toNum(draft.housingExpense);
 
-    const totalEarnings = Math.round(((isContract ? dutyPay : 0) + basic + allowance + specialAllow + otPay) * 100) / 100;
-    const totalDeductions = Math.round((deduction + housingExpense) * 100) / 100;
+    const totalEarnings = Math.round(((isContract ? dutyPay : 0) + basic + allowance + specialAllow + otPay + housingExpense) * 100) / 100;
+    const totalDeductions = Math.round(deduction * 100) / 100;
     const netExact = Math.max(0, Math.round((totalEarnings - totalDeductions) * 100) / 100);
     const netRounded = roundSalaryHalfDown(netExact);
     return { totalEarnings, totalDeductions, netExact, netRounded, isContract };
@@ -323,13 +323,7 @@ export default function PayslipEditorModal({
                 </tr>
 
                 <tr style={{ background: '#bfdbfe', color: '#0a2259' }}>
-                  <td colSpan={4} style={{ padding: '6px 10px', fontWeight: 800, letterSpacing: '0.03em' }}>DEDUCTIONS</td>
-                </tr>
-                <tr>
-                  <td style={{ padding: '6px 10px', fontWeight: 600 }}>Deduction</td>
-                  <td style={{ padding: 4, textAlign: 'center', color: '#64748b' }}>–</td>
-                  <td style={{ padding: 4, textAlign: 'center', color: '#64748b' }}>–</td>
-                  <td style={{ padding: 4 }}><input type="number" step="0.01" min="0" value={draft.deduction} onChange={(e) => set('deduction', e.target.value)} style={cellInputStyle} /></td>
+                  <td colSpan={4} style={{ padding: '6px 10px', fontWeight: 800, letterSpacing: '0.03em' }}>HOUSING</td>
                 </tr>
                 <tr style={{ background: '#eff6ff' }}>
                   <td style={{ padding: '6px 10px', fontWeight: 700, color: '#1e3a8a' }}>Housing Expense</td>
@@ -346,6 +340,16 @@ export default function PayslipEditorModal({
                       style={{ ...cellInputStyle, borderColor: '#3b82f6' }}
                     />
                   </td>
+                </tr>
+
+                <tr style={{ background: '#bfdbfe', color: '#0a2259' }}>
+                  <td colSpan={4} style={{ padding: '6px 10px', fontWeight: 800, letterSpacing: '0.03em' }}>DEDUCTIONS</td>
+                </tr>
+                <tr>
+                  <td style={{ padding: '6px 10px', fontWeight: 600 }}>Deduction</td>
+                  <td style={{ padding: 4, textAlign: 'center', color: '#64748b' }}>–</td>
+                  <td style={{ padding: 4, textAlign: 'center', color: '#64748b' }}>–</td>
+                  <td style={{ padding: 4 }}><input type="number" step="0.01" min="0" value={draft.deduction} onChange={(e) => set('deduction', e.target.value)} style={cellInputStyle} /></td>
                 </tr>
               </tbody>
             </table>

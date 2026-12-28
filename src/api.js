@@ -21,7 +21,7 @@ export const api = {
   mark: (payload) => request('/api/attendance', { method: 'POST', body: payload }),
   markLeaveRange: (payload) => request('/api/attendance/leave-range', { method: 'POST', body: payload }),
   closed: (date) => request(`/api/attendance/closed?date=${date}`),
-  clockOut: (workerId, date, timeOut, timeIn, otType) => request('/api/attendance/clock-out', { method: 'POST', body: { workerId, date, timeOut, ...(timeIn ? { timeIn } : {}), ...(otType ? { otType } : {}) } }),
+  clockOut: (workerId, date, timeOut, timeIn, otType, today) => request('/api/attendance/clock-out', { method: 'POST', body: { workerId, date, timeOut, ...(timeIn ? { timeIn } : {}), ...(otType ? { otType } : {}), ...(today ? { today } : {}) } }),
   closeDay: (date) => request('/api/attendance/close', { method: 'POST', body: { date } }),
   shiftConfig: () => request('/api/shift-config'),
   updateShiftConfig: (payload) => request('/api/shift-config', { method: 'PATCH', body: payload }),

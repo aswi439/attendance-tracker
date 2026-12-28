@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState, useCallback, useRef } from 'react';
 import { api, todayStr } from '../api.js';
 import { getDaysInYearMonth, getMonthEndDateIso } from '../utils/payrollCalc.js';
+import { MAX_CALENDAR_DATE, getCalendarYears } from '../utils/uaeHolidays.js';
 import { TurnoverBarChart, MultiSeriesChart, DonutShareChart, formatMetricValue } from './AnalyticsCharts.jsx';
 
 const MONTH_NAMES = [
@@ -587,6 +588,99 @@ export default function AdminAnalyticsPage({ yearsList = [], initialYear, initia
     return map;
   }, [payload, isFullSingleMonth, activeYm, draftSites, statementSiteNames, startDate, endDate, workerMap, siteFilter]);
 
+  // Allocate per-worker effective monthly housing expense (override ?? worker default)
+  // prorated across overlapping days in [startDate, endDate] and split across attended sites.
+  const housingAllocations = useMemo(() => {
+    const bySite = {};
+    const byMonth = {};
+    const byWorker = {};
+    const byDept = {};
+    const byStaffType = {};
+    const byDay = {};
+    let total = 0;
+
+    const workersList = payload?.workers || [];
+    const activeMonths = payload?.activeMonths || [];
+    const overridesByMonth = payload?.housingOverridesByMonth || {};
+    if (!workersList.length || !activeMonths.length) {
+      return { bySite, byMonth, byWorker, byDept, byStaffType, byDay, total: 0 };
+    }
+
+    // Index each worker's attended sites per month so housing distributes proportionally to site shifts
+    const workerMonthSites = {};
+    const workerMonthAllSites = {};
+    for (const r of payload?.records || []) {
+      const ym = r.d.slice(0, 7);
+      const sName = r.site || 'Unassigned Site';
+      const wKey = `${r.w}:${ym}`;
+      if (!workerMonthAllSites[wKey]) workerMonthAllSites[wKey] = {};
+      workerMonthAllSites[wKey][sName] = (workerMonthAllSites[wKey][sName] || 0) + 1;
+      if (r.d >= startDate && r.d <= endDate) {
+        if (!workerMonthSites[wKey]) workerMonthSites[wKey] = {};
+        workerMonthSites[wKey][sName] = (workerMonthSites[wKey][sName] || 0) + 1;
+      }
+    }
+
+    for (const ym of activeMonths) {
+      const [y, m] = ym.split('-').map(Number);
+      const moStart = `${ym}-01`;
+      const moEnd = getMonthEndDateIso(y, m);
+      const ovS = startDate > moStart ? startDate : moStart;
+      const ovE = endDate < moEnd ? endDate : moEnd;
+      if (ovS > ovE) continue;
+      const ovDays = daysBetweenInclusive(ovS, ovE);
+      const dim = getDaysInYearMonth(y, m);
+      const ratio = dim > 0 ? ovDays / dim : 0;
+      if (ratio <= 0) continue;
+
+      const moOverrides = overridesByMonth[ym] || {};
+
+      for (const w of workersList) {
+        const isContract = w.worker_type === 'contract';
+        if (staffFilter === 'company' && isContract) continue;
+        if (staffFilter === 'contract' && !isContract) continue;
+        if (deptFilter !== 'ALL' && (w.department || 'General') !== deptFilter) continue;
+        if (workerFilter !== 'ALL' && w.id !== workerFilter) continue;
+
+        const ovVal = moOverrides[w.id];
+        const monthlyHousing = ovVal != null && ovVal !== '' && Number.isFinite(Number(ovVal))
+          ? Math.max(0, Number(ovVal))
+          : Math.max(0, Number(w.housing_expense) || 0);
+        if (monthlyHousing <= 0) continue;
+
+        const amt = monthlyHousing * ratio;
+        const wKey = `${w.id}:${ym}`;
+        const siteCounts = workerMonthSites[wKey] || workerMonthAllSites[wKey] || null;
+        const siteEntries = siteCounts ? Object.entries(siteCounts) : [['Unassigned Site', 1]];
+        const sumVisits = siteEntries.reduce((s, [, c]) => s + c, 0) || 1;
+
+        for (const [sName, cnt] of siteEntries) {
+          if (siteFilter !== 'ALL' && sName !== siteFilter) continue;
+          const share = amt * (cnt / sumVisits);
+          bySite[sName] = (bySite[sName] || 0) + share;
+          byMonth[ym] = (byMonth[ym] || 0) + share;
+          byWorker[w.id] = (byWorker[w.id] || 0) + share;
+          const dep = w.department || 'General';
+          byDept[dep] = (byDept[dep] || 0) + share;
+          const stKey = isContract ? 'Ext. Manpower' : 'Company Staff';
+          byStaffType[stKey] = (byStaffType[stKey] || 0) + share;
+          total += share;
+
+          if (ovDays > 0) {
+            const perDay = share / ovDays;
+            for (const d of payload?.dates || []) {
+              if (d >= ovS && d <= ovE) {
+                byDay[d] = (byDay[d] || 0) + perDay;
+              }
+            }
+          }
+        }
+      }
+    }
+
+    return { bySite, byMonth, byWorker, byDept, byStaffType, byDay, total };
+  }, [payload, startDate, endDate, staffFilter, deptFilter, workerFilter, siteFilter]);
+
   // Monthly Income & Expense Statement rows (per site) + Grand Total
   const statementData = useMemo(() => {
     const bySite = {};
@@ -635,6 +729,12 @@ export default function AdminAnalyticsPage({ yearsList = [], initialYear, initia
         row.companySalary += r.dw + r.ow + r.la;
       }
       row.otherExpense += r.oe;
+    }
+
+    for (const [sName, hAmt] of Object.entries(housingAllocations.bySite)) {
+      if (hAmt > 0) {
+        ensure(sName).otherExpense += hAmt;
+      }
     }
 
     const rows = Object.values(bySite)
@@ -706,7 +806,7 @@ export default function AdminAnalyticsPage({ yearsList = [], initialYear, initia
     gt.profitPct = gt.invoiceAmount > 0 ? round2((gt.balance / gt.invoiceAmount) * 100) : 0;
 
     return { rows, grandTotal: gt };
-  }, [filteredRecords, workerMap, statementSiteNames, proratedSiteMoney, siteFilter]);
+  }, [filteredRecords, workerMap, statementSiteNames, proratedSiteMoney, siteFilter, housingAllocations]);
 
   // Overall KPI totals for filtered records + leaves + status breakdown
   const totals = useMemo(() => {
@@ -757,6 +857,9 @@ export default function AdminAnalyticsPage({ yearsList = [], initialYear, initia
       if (w.worker_type === 'contract') t.extSalary += r.dw + r.ow;
       else t.companySalary += r.dw + r.ow + r.la;
     }
+    if (housingAllocations.total > 0) {
+      t.otherExpense += housingAllocations.total;
+    }
     const gt = statementData.grandTotal;
     const totalMarks = t.present + t.absent;
     return {
@@ -778,7 +881,7 @@ export default function AdminAnalyticsPage({ yearsList = [], initialYear, initia
       attendancePct: totalMarks > 0 ? round2((t.present / totalMarks) * 100) : null,
       lateRatePct: t.present > 0 ? round2((t.late / t.present) * 100) : 0,
     };
-  }, [filteredRecords, workerMap, statementData]);
+  }, [filteredRecords, workerMap, statementData, housingAllocations]);
 
   const isUnfiltered = staffFilter === 'all' && siteFilter === 'ALL' && deptFilter === 'ALL' && workerFilter === 'ALL';
   const prevS = isUnfiltered ? payload?.prevSummary : null;
@@ -962,6 +1065,45 @@ export default function AdminAnalyticsPage({ yearsList = [], initialYear, initia
       }
     }
 
+    // Add prorated housing expenses into matching explorer buckets so chart & table match Statement totals
+    if (housingAllocations.total > 0) {
+      if (effectiveGroup === 'site') {
+        for (const [sName, hAmt] of Object.entries(housingAllocations.bySite)) {
+          if (hAmt > 0) ensure(sName, sName, sName).otherExpense += hAmt;
+        }
+      } else if (effectiveGroup === 'month') {
+        for (const [ym, hAmt] of Object.entries(housingAllocations.byMonth)) {
+          if (hAmt > 0) ensure(ym, fmtYmLabel(ym, true), fmtYmLabel(ym, false)).otherExpense += hAmt;
+        }
+      } else if (effectiveGroup === 'worker') {
+        for (const [wid, hAmt] of Object.entries(housingAllocations.byWorker)) {
+          const w = workerMap[wid];
+          if (hAmt > 0 && w) {
+            ensure(wid, w.name.split(' ')[0], `${w.name} (${w.id})`).otherExpense += hAmt;
+          }
+        }
+      } else if (effectiveGroup === 'department') {
+        for (const [dep, hAmt] of Object.entries(housingAllocations.byDept)) {
+          if (hAmt > 0) ensure(dep, dep, dep).otherExpense += hAmt;
+        }
+      } else if (effectiveGroup === 'staffType') {
+        for (const [stKey, hAmt] of Object.entries(housingAllocations.byStaffType)) {
+          if (hAmt > 0) ensure(stKey, stKey, stKey).otherExpense += hAmt;
+        }
+      } else if (effectiveGroup === 'day' || effectiveGroup === 'week') {
+        for (const [d, hAmt] of Object.entries(housingAllocations.byDay)) {
+          if (hAmt <= 0) continue;
+          const k = effectiveGroup === 'day' ? d : startOfWeekMon(d);
+          if (effectiveGroup === 'day') {
+            ensure(k, fmtCompactDate(d), fmtShortDate(d)).otherExpense += hAmt;
+          } else {
+            const we = addDaysIso(k, 6);
+            ensure(k, `Wk ${fmtCompactDate(k)}`, `${fmtCompactDate(k)} – ${fmtShortDate(we)}`).otherExpense += hAmt;
+          }
+        }
+      }
+    }
+
     const rows = [...buckets.values()].map((b) => {
       const extSalary = round2(b.extSalary);
       const companySalary = round2(b.companySalary);
@@ -1014,7 +1156,7 @@ export default function AdminAnalyticsPage({ yearsList = [], initialYear, initia
     return { rows, effectiveGroup, isTimeGroup };
   }, [
     filteredRecords, workerMap, groupBy, startDate, endDate, payload,
-    statementData, siteFilter, isFullSingleMonth, activeYm, sortMode, selectedMetrics,
+    statementData, siteFilter, isFullSingleMonth, activeYm, sortMode, selectedMetrics, housingAllocations,
   ]);
 
   const familyDef = METRIC_FAMILIES[metricFamily] || METRIC_FAMILIES.currency;
@@ -1336,7 +1478,7 @@ export default function AdminAnalyticsPage({ yearsList = [], initialYear, initia
   ]), [totals]);
 
   const availableMonths = payload?.availableMonths || [];
-  const yearsOptions = yearsList.length ? yearsList : [String(Number(today.slice(0, 4)) - 1), today.slice(0, 4), String(Number(today.slice(0, 4)) + 1)];
+  const yearsOptions = yearsList.length ? yearsList : getCalendarYears();
 
   return (
     <div className="an-page">
@@ -1381,6 +1523,7 @@ export default function AdminAnalyticsPage({ yearsList = [], initialYear, initia
               <input
                 type="date"
                 className="an-date-input"
+                max={MAX_CALENDAR_DATE}
                 value={anchorDate}
                 onChange={(e) => e.target.value && setAnchorDate(e.target.value)}
                 aria-label="Select date"
@@ -1412,9 +1555,9 @@ export default function AdminAnalyticsPage({ yearsList = [], initialYear, initia
 
             {periodMode === 'custom' && (
               <div className="an-custom-dates">
-                <input type="date" className="an-date-input" value={customStart} onChange={(e) => e.target.value && setCustomStart(e.target.value)} aria-label="From date" />
+                <input type="date" className="an-date-input" max={MAX_CALENDAR_DATE} value={customStart} onChange={(e) => e.target.value && setCustomStart(e.target.value)} aria-label="From date" />
                 <span className="an-date-sep">to</span>
-                <input type="date" className="an-date-input" value={customEnd} onChange={(e) => e.target.value && setCustomEnd(e.target.value)} aria-label="To date" />
+                <input type="date" className="an-date-input" max={MAX_CALENDAR_DATE} value={customEnd} onChange={(e) => e.target.value && setCustomEnd(e.target.value)} aria-label="To date" />
               </div>
             )}
 

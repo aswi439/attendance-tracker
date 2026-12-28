@@ -1,6 +1,7 @@
 import React, { useEffect, useState, useRef } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { api, formatExperience } from '../api.js';
+import { getCalendarYears } from '../utils/uaeHolidays.js';
 import { useTheme, useIntro } from '../App.jsx';
 import Ring from '../Ring.jsx';
 import { GlassFold } from '@/components/ui/glass-fold';
@@ -1850,6 +1851,5 @@ function CalendarCells(month, year, recordsMap, todayIso, holidayMap = {}) {
 }
 
 function years() {
-  const y = new Date().getFullYear();
-  return [y + 1, y, y - 1, y - 2];
+  return getCalendarYears();
 }

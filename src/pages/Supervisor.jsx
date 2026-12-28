@@ -1,5 +1,6 @@
 import React, { useEffect, useState, useRef, useCallback, useMemo } from 'react';
-import { api, todayStr, daysAgoStr, cleanDesignation } from '../api.js';
+import { api, todayStr, cleanDesignation } from '../api.js';
+import { getCalendarYears, MAX_CALENDAR_DATE } from '../utils/uaeHolidays.js';
 import { useTheme, useIntro } from '../App.jsx';
 import { GlassFold } from '@/components/ui/glass-fold';
 import { BrandLogoHeader } from '../components/BrandIntro.jsx';
@@ -27,6 +28,13 @@ function getCurrentTime() {
   const now = new Date();
   return `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
 }
+
+function addDaysIso(iso, deltaDays) {
+  const [y, m, d] = iso.split('-').map(Number);
+  return new Date(Date.UTC(y, m - 1, d + deltaDays)).toISOString().slice(0, 10);
+}
+
+const SUPERVISOR_BACKFILL_DAYS = 6; // Today + previous 6 days = 7 days total
 
 function Toast({ msg, err, onUndo }) {
   if (!msg) return null;
@@ -79,17 +87,32 @@ export default function Supervisor({ me, onSignOut }) {
     };
   }, []);
 
+  const [today, setToday] = useState(todayStr());
   const [date, setDate] = useState(todayStr());
+  const minSupDate = addDaysIso(today, -SUPERVISOR_BACKFILL_DAYS);
 
-  // Continuously ensure attendance date is locked to the current date (no manual date picking for supervisor)
+  // Keep supervisor's 7-day window aligned with midnight rollover without overriding a chosen day inside the window
   useEffect(() => {
     const tick = () => {
       const currentToday = todayStr();
-      setDate((prev) => (prev !== currentToday ? currentToday : prev));
+      const curMin = addDaysIso(currentToday, -SUPERVISOR_BACKFILL_DAYS);
+      setToday((prev) => (prev !== currentToday ? currentToday : prev));
+      setDate((prev) => {
+        if (prev > currentToday) return currentToday;
+        if (prev < curMin) return curMin;
+        return prev;
+      });
     };
     const timer = setInterval(tick, 30000);
     return () => clearInterval(timer);
   }, []);
+
+  const pickSupervisorDate = useCallback((nextIso) => {
+    if (!nextIso) return;
+    if (nextIso > today) setDate(today);
+    else if (nextIso < minSupDate) setDate(minSupDate);
+    else setDate(nextIso);
+  }, [today, minSupDate]);
   const [workers, setWorkers] = useState([]);
   const [marks, setMarks] = useState({});
   const [companies, setCompanies] = useState([]);
@@ -204,7 +227,7 @@ export default function Supervisor({ me, onSignOut }) {
   async function handleSiteChange(workerId, newSite) {
     setSites((prev) => ({ ...prev, [workerId]: newSite }));
     try {
-      await api.updateAttendanceSite({ workerId, date, site: newSite });
+      await api.updateAttendanceSite({ workerId, date, site: newSite, today: todayStr() });
     } catch (err) {
       showToast(err.message, true);
     }
@@ -520,12 +543,51 @@ export default function Supervisor({ me, onSignOut }) {
           <h1 className="sv-greeting">{getGreeting()}, <span className="ad-user-highlight">Supervisor</span></h1>
           <p className="sv-date-label">{new Date(date + 'T00:00:00Z').toLocaleDateString('en-AE', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' })}</p>
         </div>
-        <div className="sv-date-badge" title="Attendance date is locked to current date">
-          <span className="live-dot" aria-hidden="true" />
-          <span className="sv-date-badge-text">
-            {new Date(date + 'T00:00:00Z').toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric', timeZone: 'UTC' })}
-          </span>
-          <span className="sv-date-badge-pill">TODAY</span>
+        <div className="sv-date-picker-wrap" title={`Supervisors can mark or edit attendance for the last 7 days (${minSupDate} to ${today})`}>
+          <div className="sv-date-stepper">
+            <button
+              type="button"
+              className="sv-date-step-btn"
+              onClick={() => pickSupervisorDate(addDaysIso(date, -1))}
+              disabled={date <= minSupDate}
+              aria-label="Previous day"
+              title={date <= minSupDate ? 'Oldest editable day (7-day window)' : 'Previous day'}
+            >
+              ‹
+            </button>
+            <input
+              type="date"
+              className="sv-date-pick-7d"
+              min={minSupDate}
+              max={today}
+              value={date}
+              onChange={(e) => pickSupervisorDate(e.target.value)}
+              aria-label="Select attendance date (last 7 days)"
+            />
+            <button
+              type="button"
+              className="sv-date-step-btn"
+              onClick={() => pickSupervisorDate(addDaysIso(date, 1))}
+              disabled={date >= today}
+              aria-label="Next day"
+              title={date >= today ? 'Cannot mark future dates' : 'Next day'}
+            >
+              ›
+            </button>
+            {date === today ? (
+              <span className="sv-date-badge-pill">TODAY</span>
+            ) : (
+              <button
+                type="button"
+                className="sv-date-today-jump"
+                onClick={() => setDate(today)}
+                title="Jump back to today"
+              >
+                Today
+              </button>
+            )}
+          </div>
+          <span className="sv-date-window-note">7-day access · {minSupDate.slice(5)} to {today.slice(5)}</span>
         </div>
       </div>
 
@@ -1179,7 +1241,7 @@ function ClockOutModal({ worker, mark, date, shiftConfig, onClose, onSaved }) {
     setBusy(true);
     setError('');
     try {
-      const res = await api.clockOut(worker.id, date, timeOut, timeIn, mark.ot_type);
+      const res = await api.clockOut(worker.id, date, timeOut, timeIn, mark.ot_type, todayStr());
       onSaved({ ...res, timeIn, timeOut, otType: mark.ot_type });
     } catch (err) {
       setError(err.message || 'Could not update time');
@@ -1583,6 +1645,8 @@ function AbsentModal({ worker, current, currentDate, onClose, onSave, onSaveRang
                 <input
                   type="date"
                   className="al-type-input"
+                  min="2024-01-01"
+                  max={MAX_CALENDAR_DATE}
                   value={startDate}
                   onClick={(e) => {
                     e.stopPropagation();
@@ -1619,6 +1683,7 @@ function AbsentModal({ worker, current, currentDate, onClose, onSave, onSaveRang
                   className="al-type-input"
                   value={endDate}
                   min={startDate}
+                  max={MAX_CALENDAR_DATE}
                   onClick={(e) => {
                     e.stopPropagation();
                     setPickingTarget('end');
@@ -1663,7 +1728,7 @@ function AbsentModal({ worker, current, currentDate, onClose, onSave, onSaveRang
                     value={calYear}
                     onChange={(e) => setCalYear(Number(e.target.value))}
                   >
-                    {[2024, 2025, 2026, 2027, 2028].map((y) => (
+                    {getCalendarYears(2024, 2037, false).map((y) => (
                       <option key={y} value={y}>{y}</option>
                     ))}
                   </select>

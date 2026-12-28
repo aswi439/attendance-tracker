@@ -8714,7 +8714,7 @@ html[data-theme="light"] select option {
 }
 
 /* General Text & Date Inputs in Light Mode (exclude icon-padded searches & capsule date picker) */
-html[data-theme="light"] input:not([type="checkbox"]):not([type="radio"]):not(.ad-search):not(.sv-search):not(.pa-capsule-date):not(.an-date-input):not(.an-cell-input),
+html[data-theme="light"] input:not([type="checkbox"]):not([type="radio"]):not(.ad-search):not(.sv-search):not(.pa-capsule-date):not(.an-date-input):not(.an-cell-input):not(.sv-date-pick-7d),
 html[data-theme="light"] .sv-date-pick,
 html[data-theme="light"] textarea.input {
   background-color: #FFFFFF !important;
@@ -8727,7 +8727,7 @@ html[data-theme="light"] textarea.input {
   transition: all 0.2s ease !important;
 }
 
-html[data-theme="light"] input:not([type="checkbox"]):not([type="radio"]):not(.ad-search):not(.sv-search):not(.pa-capsule-date):not(.an-date-input):not(.an-cell-input):focus,
+html[data-theme="light"] input:not([type="checkbox"]):not([type="radio"]):not(.ad-search):not(.sv-search):not(.pa-capsule-date):not(.an-date-input):not(.an-cell-input):not(.sv-date-pick-7d):focus,
 html[data-theme="light"] .sv-date-pick:focus,
 html[data-theme="light"] textarea.input:focus {
   border-color: #0072FF !important;
@@ -17999,6 +17999,309 @@ html[data-theme="light"] .an-tip-divider { background: #e2e8f0; }
   }
   .an-insight-foot {
     grid-template-columns: 1fr;
+  }
+}
+
+/* ============================================================================
+   Dashboard Report Hyperlink Button
+   ============================================================================ */
+.ad-report-link-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 38px;
+  padding: 0 16px;
+  border-radius: 999px;
+  border: 1px solid rgba(56, 189, 248, 0.5);
+  background: linear-gradient(135deg, rgba(2, 132, 199, 0.92), rgba(14, 165, 233, 0.88));
+  color: #FFFFFF;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  cursor: pointer;
+  white-space: nowrap;
+  box-shadow: 0 4px 16px rgba(2, 132, 199, 0.34), inset 0 1px 0 rgba(255, 255, 255, 0.28);
+  transition: transform 0.16s ease, box-shadow 0.16s ease, filter 0.16s ease;
+}
+.ad-report-link-btn:hover {
+  transform: translateY(-1px);
+  filter: brightness(1.06);
+  box-shadow: 0 6px 22px rgba(14, 165, 233, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.35);
+}
+.ad-report-link-btn:active {
+  transform: translateY(0);
+}
+html[data-theme="light"] .ad-report-link-btn {
+  background: linear-gradient(135deg, #0284C7, #0EA5E9);
+  border-color: rgba(2, 132, 199, 0.35);
+  color: #FFFFFF;
+  box-shadow: 0 4px 14px rgba(2, 132, 199, 0.28);
+}
+
+/* ============================================================================
+   Supervisor 7-Day Date Selector
+   ============================================================================ */
+.sv-page .sv-date-picker-wrap {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 5px;
+}
+.sv-page .sv-date-stepper {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  background: rgba(14, 23, 42, 0.78);
+  color: #FFFFFF;
+  border-radius: 14px;
+  padding: 6px 10px;
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.1);
+}
+.sv-page .sv-date-step-btn {
+  width: 28px;
+  height: 28px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.08);
+  color: #FFFFFF;
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1;
+  cursor: pointer;
+  transition: background 0.15s ease, opacity 0.15s ease;
+}
+.sv-page .sv-date-step-btn:hover:not(:disabled) {
+  background: rgba(56, 189, 248, 0.24);
+  border-color: rgba(56, 189, 248, 0.5);
+}
+.sv-page .sv-date-step-btn:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+.sv-page .sv-date-pick-7d {
+  appearance: none;
+  border: none;
+  background: transparent;
+  color: #FFFFFF;
+  font: inherit;
+  font-size: 13.5px;
+  font-weight: 700;
+  padding: 4px 6px;
+  border-radius: 8px;
+  outline: none;
+  cursor: pointer;
+  color-scheme: dark;
+}
+.sv-page .sv-date-pick-7d:focus {
+  box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.45);
+}
+.sv-page .sv-date-stepper .sv-date-badge-pill {
+  font-size: 10px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  background: rgba(16, 185, 129, 0.18);
+  color: #34D399;
+  border: 1px solid rgba(16, 185, 129, 0.38);
+  padding: 3px 8px;
+  border-radius: 6px;
+  white-space: nowrap;
+}
+.sv-page .sv-date-today-jump {
+  font: inherit;
+  font-size: 11px;
+  font-weight: 700;
+  color: #38BDF8;
+  background: rgba(14, 165, 233, 0.16);
+  border: 1px solid rgba(56, 189, 248, 0.4);
+  padding: 4px 9px;
+  border-radius: 7px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.sv-page .sv-date-today-jump:hover {
+  background: rgba(14, 165, 233, 0.28);
+}
+.sv-page .sv-date-window-note {
+  font-size: 11px;
+  font-weight: 600;
+  color: rgba(226, 232, 240, 0.72);
+  letter-spacing: 0.01em;
+}
+html[data-theme="light"] .sv-page .sv-date-stepper {
+  background: #FFFFFF;
+  border: 1.5px solid #CBD5E1;
+  color: #0F172A;
+  box-shadow: 0 2px 10px rgba(15, 23, 42, 0.08);
+}
+html[data-theme="light"] .sv-page .sv-date-step-btn {
+  background: #F1F5F9;
+  border-color: #CBD5E1;
+  color: #0F172A;
+}
+html[data-theme="light"] .sv-page .sv-date-step-btn:hover:not(:disabled) {
+  background: #E0F2FE;
+  border-color: #38BDF8;
+  color: #0284C7;
+}
+html[data-theme="light"] .sv-page .sv-date-pick-7d {
+  color: #0F172A;
+  color-scheme: light;
+}
+html[data-theme="light"] .sv-page .sv-date-stepper .sv-date-badge-pill {
+  background: #ECFDF5;
+  color: #059669;
+  border-color: #A7F3D0;
+}
+html[data-theme="light"] .sv-page .sv-date-today-jump {
+  background: #E0F2FE;
+  color: #0284C7;
+  border-color: #7DD3FC;
+}
+html[data-theme="light"] .sv-page .sv-date-window-note {
+  color: rgba(241, 245, 249, 0.92);
+  text-shadow: 0 1px 4px rgba(15, 23, 42, 0.35);
+}
+
+/* ============================================================================
+   Admin Mark / Edit Attendance Modal & Actions
+   ============================================================================ */
+.pa-mark-btn {
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+.pa-edit-inline-btn {
+  appearance: none;
+  border: 1px solid rgba(56, 189, 248, 0.42);
+  background: rgba(14, 165, 233, 0.14);
+  color: #0284C7;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  padding: 4px 10px;
+  border-radius: 8px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+.pa-edit-inline-btn:hover {
+  background: rgba(14, 165, 233, 0.24);
+  border-color: rgba(14, 165, 233, 0.7);
+}
+html[data-theme="dark"] .pa-edit-inline-btn {
+  color: #7DD3FC;
+  background: rgba(56, 189, 248, 0.16);
+}
+.pa-mark-modal {
+  max-width: 620px;
+  width: calc(100% - 28px);
+}
+.pa-mark-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+.pa-mark-head h3 {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 800;
+}
+.pa-mark-form {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.pa-mark-grid-2 {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.pa-mark-grid-3 {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+.pa-mark-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 12.5px;
+  font-weight: 600;
+}
+.pa-mark-field > span {
+  opacity: 0.86;
+}
+.pa-mark-status-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.pa-mark-pill {
+  flex: 1 1 110px;
+  padding: 9px 12px;
+  border-radius: 10px;
+  border: 1.5px solid rgba(148, 163, 184, 0.35);
+  background: rgba(15, 23, 42, 0.04);
+  color: inherit;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+.pa-mark-pill.tone-green.active {
+  background: #10B981;
+  border-color: #059669;
+  color: #FFFFFF;
+}
+.pa-mark-pill.tone-amber.active {
+  background: #F59E0B;
+  border-color: #D97706;
+  color: #FFFFFF;
+}
+.pa-mark-pill.tone-red.active {
+  background: #EF4444;
+  border-color: #DC2626;
+  color: #FFFFFF;
+}
+.pa-mark-pill.tone-slate.active {
+  background: #475569;
+  border-color: #334155;
+  color: #FFFFFF;
+}
+
+@media (max-width: 640px) {
+  .sv-page .sv-date-picker-wrap {
+    align-items: flex-start;
+    width: 100%;
+  }
+  .sv-page .sv-date-stepper {
+    width: 100%;
+    justify-content: space-between;
+    padding: 6px 8px;
+  }
+  .sv-page .sv-date-pick-7d {
+    flex: 1;
+    min-width: 0;
+    font-size: 13px;
+  }
+  .pa-mark-grid-2,
+  .pa-mark-grid-3 {
+    grid-template-columns: 1fr;
+  }
+  .ad-report-link-btn {
+    height: 36px;
+    padding: 0 13px;
+    font-size: 12.5px;
   }
 }
 

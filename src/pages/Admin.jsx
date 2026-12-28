@@ -9,6 +9,7 @@ import { BrandLogoHeader } from '../components/BrandIntro.jsx';
 import AdminExecutiveDashboard from '../components/AdminExecutiveDashboard.jsx';
 import PayslipEditorModal from '../components/PayslipEditorModal.jsx';
 import { computeWorkerPayroll, computeWorkerOverhead, computeWorkerGratuity, getMonthEndDateIso, resolvePayslipValues } from '../utils/payrollCalc.js';
+import { getCalendarYears, getUaeHolidaysForYear, MAX_CALENDAR_DATE } from '../utils/uaeHolidays.js';
 
 const AdminPresentAbsentPage = lazy(() => import('../components/AdminPresentAbsentPage.jsx'));
 const AdminAnalyticsPage = lazy(() => import('../components/AdminAnalyticsPage.jsx'));
@@ -159,6 +160,17 @@ const UAE_GOVT_HOLIDAYS = [
   ['12-03', 'UAE National Day (Day 2)'],
 ];
 
+function getEffectiveHousing(r, mp = 1) {
+  if (r?.effectiveHousingExpense != null && Number.isFinite(Number(r.effectiveHousingExpense))) {
+    return Math.round(Math.max(0, Number(r.effectiveHousingExpense)) * 100) / 100;
+  }
+  const ov = r?.payslipOverride;
+  if (ov && ov.housingExpense != null && ov.housingExpense !== '' && Number.isFinite(Number(ov.housingExpense))) {
+    return Math.round(Math.max(0, Number(ov.housingExpense)) * 100) / 100;
+  }
+  return Math.round(Math.max(0, Number(r?.housing_expense || 0)) * mp * 100) / 100;
+}
+
 function buildExpenseRows(eRows, mp) {
   return eRows.map((r, idx) => {
     const totalHrs = (r.totalDutyHours || 0) + (r.totalOvertimeHours || 0);
@@ -167,7 +179,8 @@ function buildExpenseRows(eRows, mp) {
     const otPayHr = r.totalOvertimeHours > 0 ? Math.round(((r.totalOvertimeWage || 0) / r.totalOvertimeHours) * 100) / 100 : Number(r.ot_rate || 0);
     const lunchAllow = Math.round((r.totalLunchAllow || 0) * 100) / 100;
     const addlAllow = Math.round((r.additional_allowance || 0) * mp * 100) / 100;
-    const totalCostFull = Math.round(((r.totalWage || 0) + overheadTotal + lunchAllow + addlAllow) * 100) / 100;
+    const housingExp = getEffectiveHousing(r, mp);
+    const totalCostFull = Math.round(((r.totalWage || 0) + overheadTotal + lunchAllow + addlAllow + housingExp) * 100) / 100;
     return [
       idx + 1,
       r.name,
@@ -187,11 +200,12 @@ function buildExpenseRows(eRows, mp) {
       otherExp,
       lunchAllow,
       addlAllow,
+      housingExp,
       totalCostFull,
     ];
   });
 }
-const EXP_COLS = ['#', 'Worker', 'Type', 'Site (most freq.)', 'Designation', 'Present', 'Duty Hrs', 'OT Hrs', 'Duty Pay/Hr', 'OT Pay/Hr', 'Duty Pay', 'OT Pay', 'Total Wages', 'Room/Office/Visa', 'Transport', 'Other Expense', 'Lunch Allow', 'Addl. Allowance', 'Total Cost'];
+const EXP_COLS = ['#', 'Worker', 'Type', 'Site (most freq.)', 'Designation', 'Present', 'Duty Hrs', 'OT Hrs', 'Duty Pay/Hr', 'OT Pay/Hr', 'Duty Pay', 'OT Pay', 'Total Wages', 'Room/Office/Visa', 'Transport', 'Other Expense', 'Lunch Allow', 'Addl. Allowance', 'Housing Exp.', 'Total Cost'];
 
 async function downloadExpense(fmt, eRows, mp, period, year, filterLabel) {
   const rows = buildExpenseRows(eRows, mp);
@@ -944,7 +958,18 @@ export default function Admin({ me, onSignOut, initialTab = 'dashboard' }) {
 
       {activeTab === 'presence' && (
         <Suspense fallback={<div className="spin" />}>
-          <AdminPresentAbsentPage yearsList={years()} />
+          <AdminPresentAbsentPage
+            yearsList={years()}
+            onAttendanceChanged={() => {
+              overviewCacheRef.current.clear();
+              api.overview(year, month, todayStr())
+                .then((d) => {
+                  overviewCacheRef.current.set(`${year}-${month || 'ALL'}`, d);
+                  setData(d);
+                })
+                .catch(() => {});
+            }}
+          />
         </Suspense>
       )}
 
@@ -966,15 +991,15 @@ export default function Admin({ me, onSignOut, initialTab = 'dashboard' }) {
         const sumAdditional = eRows.reduce((s, r) => {
           const totalHrs = (r.totalDutyHours || 0) + (r.totalOvertimeHours || 0);
           const { overheadTotal } = computeWorkerOverhead(r, { mp, totalHrs });
-          return s + overheadTotal + (r.totalLunchAllow || 0) + ((r.additional_allowance || 0) * mp);
+          return s + overheadTotal + (r.totalLunchAllow || 0) + ((r.additional_allowance || 0) * mp) + getEffectiveHousing(r, mp);
         }, 0);
         const sumTotal = sumWages + sumAdditional;
         const contractTotalAll = allRows
           .filter(r => r.worker_type === 'contract' || r.department === 'Ext. Manpower')
-          .reduce((s, r) => s + (r.totalWage || 0) + ((r.additional_allowance || 0) * mp), 0);
+          .reduce((s, r) => s + (r.totalWage || 0) + ((r.additional_allowance || 0) * mp) + getEffectiveHousing(r, mp), 0);
         const companyTotalAll = allRows
           .filter(r => !(r.worker_type === 'contract' || r.department === 'Ext. Manpower'))
-          .reduce((s, r) => s + (r.totalWage || 0) + (r.totalLunchAllow || 0) + ((r.additional_allowance || 0) * mp), 0);
+          .reduce((s, r) => s + (r.totalWage || 0) + (r.totalLunchAllow || 0) + ((r.additional_allowance || 0) * mp) + getEffectiveHousing(r, mp), 0);
         const overheadTotalAll = allRows.reduce((s, r) => {
           const totalHrs = (r.totalDutyHours || 0) + (r.totalOvertimeHours || 0);
           return s + computeWorkerOverhead(r, { mp, totalHrs }).overheadTotal;
@@ -1083,6 +1108,7 @@ export default function Admin({ me, onSignOut, initialTab = 'dashboard' }) {
                       <th className="num th-col-overhead">Other Expense</th>
                       <th className="num th-col-overhead">Lunch Allow</th>
                       <th className="num th-col-overhead">Addl. Allowance</th>
+                      <th className="num th-col-overhead">Housing Exp.</th>
                       <th className="num th-col-cost-total">Total Cost</th>
                     </tr>
                   </thead>
@@ -1092,7 +1118,8 @@ export default function Admin({ me, onSignOut, initialTab = 'dashboard' }) {
                       const { rov, trans, otherExp, overheadTotal } = computeWorkerOverhead(r, { mp, totalHrs });
                       const lunchAllow = Math.round((r.totalLunchAllow || 0) * 100) / 100;
                       const addlAllow = (r.additional_allowance || 0) * mp;
-                      const totalCost = Math.round(((r.totalWage || 0) + overheadTotal + lunchAllow + addlAllow) * 100) / 100;
+                      const housingExp = getEffectiveHousing(r, mp);
+                      const totalCost = Math.round(((r.totalWage || 0) + overheadTotal + lunchAllow + addlAllow + housingExp) * 100) / 100;
                       const dutyPayHr = r.totalDutyHours > 0 ? ((r.totalDailyWage || 0) / r.totalDutyHours) : Number(r.duty_rate_hr || 0);
                       const otPayHr = r.totalOvertimeHours > 0 ? ((r.totalOvertimeWage || 0) / r.totalOvertimeHours) : Number(r.ot_rate || 0);
                       return (
@@ -1126,6 +1153,7 @@ export default function Admin({ me, onSignOut, initialTab = 'dashboard' }) {
                           <td className="num th-col-overhead">{otherExp ? otherExp.toLocaleString() : '–'}</td>
                           <td className="num th-col-overhead">{lunchAllow ? lunchAllow.toLocaleString() : '–'}</td>
                           <td className="num th-col-overhead">{addlAllow ? addlAllow.toLocaleString() : '–'}</td>
+                          <td className="num th-col-overhead">{housingExp ? housingExp.toLocaleString() : '–'}</td>
                           <td className="num th-col-cost-total"><strong>{totalCost ? totalCost.toLocaleString() : '–'}</strong></td>
                         </tr>
                       );
@@ -1153,6 +1181,7 @@ export default function Admin({ me, onSignOut, initialTab = 'dashboard' }) {
                         <td className="num th-col-overhead">{Math.round(eRows.reduce((s, r) => s + computeWorkerOverhead(r, { mp, totalHrs: (r.totalDutyHours || 0) + (r.totalOvertimeHours || 0) }).otherExp, 0)).toLocaleString()}</td>
                         <td className="num th-col-overhead">{Math.round(eRows.reduce((s, r) => s + (r.totalLunchAllow || 0), 0)).toLocaleString()}</td>
                         <td className="num th-col-overhead">{Math.round(eRows.reduce((s, r) => s + (r.additional_allowance || 0) * mp, 0)).toLocaleString()}</td>
+                        <td className="num th-col-overhead">{Math.round(eRows.reduce((s, r) => s + getEffectiveHousing(r, mp), 0)).toLocaleString()}</td>
                         <td className="num th-col-cost-total"><strong>{Math.round(sumTotal).toLocaleString()}</strong></td>
                       </tr>
                     </tfoot>
@@ -1263,7 +1292,9 @@ export default function Admin({ me, onSignOut, initialTab = 'dashboard' }) {
                     {!data ? '—' : `AED ${Math.round(sumTotalDisbursed).toLocaleString()}`}
                   </div>
                   <div className="ad-stat-label">
-                    Total Payroll · {monthName(payMonth)} {payYear}{sumTotalDeductions > 0 ? ` (−AED ${Math.round(sumTotalDeductions).toLocaleString()} ded.)` : ''}
+                    Total Payroll · {monthName(payMonth)} {payYear}
+                    {sumTotalHousing > 0 ? ` (+AED ${Math.round(sumTotalHousing).toLocaleString()} housing)` : ''}
+                    {sumTotalDeductions > 0 ? ` (−AED ${Math.round(sumTotalDeductions).toLocaleString()} ded.)` : ''}
                   </div>
                 </div>
               </div>
@@ -1330,7 +1361,7 @@ export default function Admin({ me, onSignOut, initialTab = 'dashboard' }) {
                           setYear(String(y));
                         }}
                       >
-                        {[now.getFullYear() - 1, now.getFullYear(), now.getFullYear() + 1].map(y => (
+                        {years().map(y => (
                           <option key={y} value={y}>{y}</option>
                         ))}
                       </select>
@@ -1545,8 +1576,8 @@ export default function Admin({ me, onSignOut, initialTab = 'dashboard' }) {
                               </td>
                               <td className="num th-col-wage">
                                 {housingExpense > 0 ? (
-                                  <span style={{ color: '#EF4444' }}>
-                                    −{housingExpense.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                                  <span style={{ color: '#10B981', fontWeight: 700 }} title="Added to Total Earnings & Net Pay">
+                                    +{housingExpense.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                                   </span>
                                 ) : (
                                   '–'
@@ -1627,8 +1658,8 @@ export default function Admin({ me, onSignOut, initialTab = 'dashboard' }) {
                             <td className="num th-col-wage" style={{ color: footDeductions > 0 ? '#EF4444' : 'inherit' }}>
                               {footDeductions > 0 ? `−AED ${footDeductions.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}` : '–'}
                             </td>
-                            <td className="num th-col-wage" style={{ color: footHousing > 0 ? '#EF4444' : 'inherit' }}>
-                              {footHousing > 0 ? `−AED ${footHousing.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}` : '–'}
+                            <td className="num th-col-wage" style={{ color: footHousing > 0 ? '#10B981' : 'inherit' }}>
+                              {footHousing > 0 ? `+AED ${footHousing.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}` : '–'}
                             </td>
                             <td className="num th-col-wage">
                               {footLulu > 0 ? `AED ${footLulu.toFixed(2)}` : '–'}
@@ -1798,12 +1829,39 @@ export default function Admin({ me, onSignOut, initialTab = 'dashboard' }) {
           onClose={() => setEditingPayslip(null)}
           onSave={async (worker, override) => {
             const res = await api.savePayslipOverride({ workerId: worker.id, year: payYear, month: payMonth, override });
-            setPayslipOverrides((prev) => ({ ...prev, [worker.id]: res.override || override }));
+            const saved = res.override || override;
+            setPayslipOverrides((prev) => ({ ...prev, [worker.id]: saved }));
+            overviewCacheRef.current.clear();
+            setData((prev) => prev ? {
+              ...prev,
+              rows: (prev.rows || []).map((row) =>
+                row.id === worker.id
+                  ? {
+                      ...row,
+                      payslipOverride: saved,
+                      effectiveHousingExpense: saved?.housingExpense != null ? Math.max(0, Number(saved.housingExpense) || 0) : (Number(row.housing_expense) || 0),
+                    }
+                  : row
+              ),
+            } : prev);
           }}
           onSaveAndDownload={async (worker, override) => {
             const res = await api.savePayslipOverride({ workerId: worker.id, year: payYear, month: payMonth, override });
             const saved = res.override || override;
             setPayslipOverrides((prev) => ({ ...prev, [worker.id]: saved }));
+            overviewCacheRef.current.clear();
+            setData((prev) => prev ? {
+              ...prev,
+              rows: (prev.rows || []).map((row) =>
+                row.id === worker.id
+                  ? {
+                      ...row,
+                      payslipOverride: saved,
+                      effectiveHousingExpense: saved?.housingExpense != null ? Math.max(0, Number(saved.housingExpense) || 0) : (Number(row.housing_expense) || 0),
+                    }
+                  : row
+              ),
+            } : prev);
             await downloadSinglePayslip(worker, payMonth, payYear, 1, saved);
           }}
           onReset={async (worker) => {
@@ -1813,6 +1871,19 @@ export default function Admin({ me, onSignOut, initialTab = 'dashboard' }) {
               delete next[worker.id];
               return next;
             });
+            overviewCacheRef.current.clear();
+            setData((prev) => prev ? {
+              ...prev,
+              rows: (prev.rows || []).map((row) =>
+                row.id === worker.id
+                  ? {
+                      ...row,
+                      payslipOverride: null,
+                      effectiveHousingExpense: Math.max(0, Number(row.housing_expense) || 0),
+                    }
+                  : row
+              ),
+            } : prev);
           }}
         />
       )}
@@ -2095,13 +2166,13 @@ function HolidayManager({ year, holidays, setHolidays, holErr, setHolErr }) {
     setBulkBusy(true);
     setHolErr('');
     const existing = new Set(holidays.map((h) => h.date));
+    const uaeList = getUaeHolidaysForYear(year);
     let added = 0;
-    for (const [md, name] of UAE_GOVT_HOLIDAYS) {
-      const d = `${year}-${md}`;
-      if (existing.has(d)) continue;
+    for (const h of uaeList) {
+      if (existing.has(h.date)) continue;
       try {
-        const res = await api.addHoliday(d, name, 'government');
-        setHolidays((h) => [...h, res.holiday].sort((a, b) => a.date.localeCompare(b.date)));
+        const res = await api.addHoliday(h.date, h.name, 'government');
+        setHolidays((cur) => [...cur, res.holiday].sort((a, b) => a.date.localeCompare(b.date)));
         added++;
       } catch {}
     }
@@ -2123,7 +2194,7 @@ function HolidayManager({ year, holidays, setHolidays, holErr, setHolErr }) {
         <div className="ad-card-head">
           <div>
             <h2 className="ad-card-title">Holiday & Off-Day Calendar — {year}</h2>
-            <p className="ad-card-sub">Manage government holidays (festivals) and company-declared off days. These are shown on worker calendars.</p>
+            <p className="ad-card-sub">Manage UAE public holidays (accurate through 2037; Islamic dates follow the Umm al-Qura calendar and may shift ±1 day by moon sighting) and company-declared off days.</p>
           </div>
           <button className="ad-btn ad-btn-primary" onClick={loadGovtHolidays} disabled={bulkBusy}>
             <span className="ad-btn-primary-inner">{bulkBusy ? 'Adding…' : 'Load UAE Govt Holidays'}</span>
@@ -2133,7 +2204,7 @@ function HolidayManager({ year, holidays, setHolidays, holErr, setHolErr }) {
         {holErr && <div className="error-msg">{holErr}</div>}
 
         <form className="hol-form" onSubmit={handleAdd}>
-          <input className="input" type="date" value={addDate} onChange={(e) => setAddDate(e.target.value)} required />
+          <input className="input" type="date" max={MAX_CALENDAR_DATE} value={addDate} onChange={(e) => setAddDate(e.target.value)} required />
           <input className="input" placeholder="Holiday name or reason…" value={addName} onChange={(e) => setAddName(e.target.value)} required style={{ flex: 1 }} />
           <select className="input" value={addType} onChange={(e) => setAddType(e.target.value)} style={{ width: 'auto', minWidth: 180 }}>
             <option value="government">Government Holiday</option>
@@ -2421,7 +2492,7 @@ function EditWorkerModal({ worker, onClose, onSaved }) {
             </div>
             <div className="field">
               <label>Date of Joining</label>
-              <input className="input" type="date" value={form.doj} onChange={e => set('doj', e.target.value)} />
+              <input className="input" type="date" max={MAX_CALENDAR_DATE} value={form.doj} onChange={e => set('doj', e.target.value)} />
             </div>
             <div className="field">
               <label>Date of Birth (DOB)</label>
@@ -2613,7 +2684,7 @@ function AddWorkerModal({ onClose, onSaved }) {
             </div>
             <div className="field">
               <label>Date of Joining</label>
-              <input className="input" type="date" value={form.doj} onChange={e => set('doj', e.target.value)} />
+              <input className="input" type="date" max={MAX_CALENDAR_DATE} value={form.doj} onChange={e => set('doj', e.target.value)} />
             </div>
             <div className="field">
               <label>Date of Birth (DOB)</label>
@@ -2784,8 +2855,7 @@ function monthName(m) {
 }
 
 function years() {
-  const y = new Date().getFullYear();
-  return [y + 1, y, y - 1, y - 2];
+  return getCalendarYears();
 }
 
 function CompanyManager() {

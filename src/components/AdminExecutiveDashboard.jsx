@@ -2,6 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { todayStr } from '../api.js';
 import { computeWorkerOverhead } from '../utils/payrollCalc.js';
+import { getUaeHolidaysForYear } from '../utils/uaeHolidays.js';
 import GradientASCII from './ui/GradientASCII.jsx';
 import GradientWaves from './ui/GradientWaves.jsx';
 import { ShaderMetal } from './ui/shader-metal';
@@ -367,11 +368,15 @@ export default function AdminExecutiveDashboard({
     const fullFixedOverheads = scopedRows.reduce((s, r) => {
       const hrs = (r.totalDutyHours || 0) + (r.totalOvertimeHours || 0);
       const { overheadTotal } = computeWorkerOverhead(r, { mp, totalHrs: hrs });
+      const housingExp = r.effectiveHousingExpense != null
+        ? Math.max(0, Number(r.effectiveHousingExpense) || 0)
+        : Math.max(0, Number(r.housing_expense || 0)) * mp;
       return (
         s +
         overheadTotal +
         (r.totalLunchAllow || 0) +
-        (r.additional_allowance || 0) * mp
+        (r.additional_allowance || 0) * mp +
+        housingExp
       );
     }, 0);
     const fixedOverheads = Math.round(fullFixedOverheads * overheadScale);
@@ -578,13 +583,13 @@ export default function AdminExecutiveDashboard({
     const ownerRow = allRows.find((r) => r.designation && String(r.designation).toLowerCase() === 'owner');
     const ownerName = ownerRow ? ownerRow.name : 'Alli Radha';
 
-    // Upcoming UAE / DB Holidays (deduplicated, spanning into next year if late December)
+    // Upcoming UAE / DB Holidays (accurate Umm al-Qura dates through 2037)
     const todayIso = todayStr();
-    const nextYr = String(Number(year) + 1);
+    const curYr = Number(year) || new Date().getFullYear();
     const allHolPairs = [
       ...(holidays || []).map((h) => ({ date: h.date, name: h.name })),
-      ...UAE_HOLIDAY_CAL.map(([md, name]) => ({ date: `${year}-${md}`, name })),
-      ...UAE_HOLIDAY_CAL.map(([md, name]) => ({ date: `${nextYr}-${md}`, name })),
+      ...getUaeHolidaysForYear(curYr),
+      ...getUaeHolidaysForYear(curYr + 1),
     ];
     const seenHolDates = new Set();
     const upcomingHolidays = allHolPairs
@@ -756,6 +761,24 @@ export default function AdminExecutiveDashboard({
               <option value="contract">Ext. Manpower ({metrics.extCount})</option>
             </select>
           </div>
+
+          <button
+            type="button"
+            className="ad-report-link-btn"
+            onClick={() => {
+              onNavigateTab('analytics');
+              window.scrollTo({ top: 0, behavior: 'smooth' });
+            }}
+            title="Open full Report, AUTO report P&L statement & turnover charts"
+          >
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d="M3 3v18h18" />
+              <rect x="7" y="12" width="3" height="6" rx="0.6" />
+              <rect x="12" y="8" width="3" height="10" rx="0.6" />
+              <rect x="17" y="5" width="3" height="13" rx="0.6" />
+            </svg>
+            <span>Report →</span>
+          </button>
         </div>
       </div>
 
@@ -962,9 +985,14 @@ export default function AdminExecutiveDashboard({
                 </p>
               </div>
             </div>
-            <button type="button" className="ad-card-link" onClick={() => onNavigateTab('payroll')}>
-              Open Payroll →
-            </button>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+              <button type="button" className="ad-card-link" onClick={() => onNavigateTab('analytics')}>
+                Report →
+              </button>
+              <button type="button" className="ad-card-link" onClick={() => onNavigateTab('payroll')}>
+                Open Payroll →
+              </button>
+            </div>
           </div>
 
           <div className="ad-expense-body">
@@ -1004,7 +1032,7 @@ export default function AdminExecutiveDashboard({
                       <polyline points="2 17 12 22 22 17" />
                     </svg>
                   </span>
-                  <span>Fixed Overheads (ROV &amp; Transport)</span>
+                  <span>Fixed Overheads (ROV, Transport &amp; Housing)</span>
                 </div>
                 <strong>AED {metrics.fixedOverheads.toLocaleString()}</strong>
               </div>

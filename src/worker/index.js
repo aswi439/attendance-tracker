@@ -11,7 +11,7 @@ const ADMIN_CREDS = { username: 'admin', password: 'admin123' };
 
 const SECRET = 'attendance-tracker-phase1-secret';
 const SESSION_TTL = 12 * 60 * 60; // 12h
-const BACKFILL_LIMIT_DAYS = 14;
+const BACKFILL_LIMIT_DAYS = 6; // Today + previous 6 days = 7 days total for Supervisor
 
 export const LEAVE_TYPES = ['ml', 'annual', 'emergency', 'work_related', 'casual', 'unpaid', 'unspecified'];
 export const LEAVE_LABELS = {
@@ -334,6 +334,13 @@ async function requireRole(c, role) {
   return null;
 }
 
+async function requireAnyRole(c, roles) {
+  const r = await getRole(c);
+  if (!roles.includes(r)) return c.json({ error: 'unauthorized' }, 401);
+  c.set('role', r);
+  return null;
+}
+
 const validDate = (s) => /^\d{4}-\d{2}-\d{2}$/.test(s || '');
 const validTime = (s) => /^\d{1,2}:\d{2}$/.test(s || '');
 
@@ -541,14 +548,14 @@ app.get('/api/me', async (c) => {
   }
 });
 
-// --- supervisor APIs ----------------------------------------------------------
+// --- supervisor + admin shared attendance APIs --------------------------------
 app.use('/api/workers', async (c, next) => {
-  const denied = await requireRole(c, 'supervisor');
+  const denied = await requireAnyRole(c, ['supervisor', 'admin']);
   if (denied) return denied;
   await next();
 });
 app.use('/api/attendance*', async (c, next) => {
-  const denied = await requireRole(c, 'supervisor');
+  const denied = await requireAnyRole(c, ['supervisor', 'admin']);
   if (denied) return denied;
   await next();
 });
@@ -861,11 +868,16 @@ app.post('/api/attendance', async (c) => {
     return c.json({ error: 'bad leave type' }, 400);
   }
 
+  const role = c.get('role') || (await getRole(c)) || 'supervisor';
   const today = validDate(body.today) ? body.today : new Date().toISOString().slice(0, 10);
-  const limit = new Date(new Date(today + 'T00:00:00Z').getTime() - BACKFILL_LIMIT_DAYS * 864e5)
-    .toISOString().slice(0, 10);
-  if (date > today || date < limit) {
-    return c.json({ error: `Date must be between ${limit} and ${today}` }, 400);
+  if (role !== 'admin') {
+    const limit = new Date(new Date(today + 'T00:00:00Z').getTime() - BACKFILL_LIMIT_DAYS * 864e5)
+      .toISOString().slice(0, 10);
+    if (date > today || date < limit) {
+      return c.json({ error: `Supervisors can only edit the last 7 days (${limit} to ${today})` }, 400);
+    }
+  } else if (date > '2037-12-31' || date < '2020-01-01') {
+    return c.json({ error: 'Date must be between 2020-01-01 and 2037-12-31' }, 400);
   }
 
   const { data: worker } = await sb
@@ -926,7 +938,7 @@ app.post('/api/attendance', async (c) => {
   const row = {
     worker_id: workerId, date, status: dbStatus,
     leave_type: dbLeaveType, notes,
-    recorded_by: 'supervisor', recorded_at: now, updated_at: now,
+    recorded_by: role === 'admin' ? 'admin' : 'supervisor', recorded_at: now, updated_at: now,
     is_late: isLate,
   };
   if (timeIn) row.time_in = timeIn;
@@ -1041,6 +1053,14 @@ app.post('/api/attendance/site', async (c) => {
   if (!workerId || !validDate(date)) {
     return c.json({ error: 'Invalid workerId or date' }, 400);
   }
+  const role = c.get('role') || (await getRole(c)) || 'supervisor';
+  if (role !== 'admin') {
+    const todayIso = validDate(body.today) ? body.today : new Date().toISOString().slice(0, 10);
+    const limit = new Date(new Date(todayIso + 'T00:00:00Z').getTime() - BACKFILL_LIMIT_DAYS * 864e5).toISOString().slice(0, 10);
+    if (date > todayIso || date < limit) {
+      return c.json({ error: `Supervisors can only edit the last 7 days (${limit} to ${todayIso})` }, 400);
+    }
+  }
   const cleanSite = body.site ? String(body.site).trim() : null;
   const now = new Date().toISOString();
 
@@ -1101,6 +1121,7 @@ app.post('/api/attendance/leave-range', async (c) => {
     cur.setUTCDate(cur.getUTCDate() + 1);
   }
 
+  const role = c.get('role') || (await getRole(c)) || 'supervisor';
   const now = new Date().toISOString();
   const rows = dates.map((d) => ({
     worker_id: workerId,
@@ -1108,7 +1129,7 @@ app.post('/api/attendance/leave-range', async (c) => {
     status: 'absent',
     leave_type: leaveType,
     notes: notes || (dates.length > 1 ? `Annual Leave (${startDate} to ${endDate})` : null),
-    recorded_by: 'supervisor',
+    recorded_by: role === 'admin' ? 'admin' : 'supervisor',
     recorded_at: now,
     updated_at: now,
     is_late: false,
@@ -1220,6 +1241,14 @@ app.post('/api/attendance/clock-out', async (c) => {
   const timeInOverride = body.timeIn;
 
   if (!validDate(date) || !validTime(timeOut)) return c.json({ error: 'bad input' }, 400);
+  const role = c.get('role') || (await getRole(c)) || 'supervisor';
+  if (role !== 'admin') {
+    const todayIso = validDate(body.today) ? body.today : new Date().toISOString().slice(0, 10);
+    const limit = new Date(new Date(todayIso + 'T00:00:00Z').getTime() - BACKFILL_LIMIT_DAYS * 864e5).toISOString().slice(0, 10);
+    if (date > todayIso || date < limit) {
+      return c.json({ error: `Supervisors can only edit the last 7 days (${limit} to ${todayIso})` }, 400);
+    }
+  }
 
   let { data: rec } = await sb.from('attendance')
     .select('worker_id, status, notes')
@@ -1715,7 +1744,8 @@ app.get('/api/admin/overview', async (c) => {
   const pM = month ? String(pMonth).padStart(2, '0') : '';
   const pEnd = month ? getMonthEndDateIso(pYear, pMonth) : '';
 
-  const [workersRes, recordsRes, extraMetaRes, timeMetaRes, { data: supRows }, companiesList, shiftConfig, todayAttRes, prevRecsRes, latestDateRes] = await Promise.all([
+  const ovPrefix = month ? `payslip_override:${year}-${month}:%` : `payslip_override:${year}-%`;
+  const [workersRes, recordsRes, extraMetaRes, timeMetaRes, { data: supRows }, companiesList, shiftConfig, todayAttRes, prevRecsRes, latestDateRes, ovMetaRes] = await Promise.all([
     sb.from('workers').select('id, name, department').eq('active', true).order('name'),
     fetchAllRows(() => sb.from('attendance').select('worker_id, date, status, leave_type, is_late').gte('date', dateStart).lte('date', dateEnd).order('date').order('worker_id')),
     fetchAllRows(() => sb.from('meta').select('key, value').like('key', 'worker_extra:%').order('key')),
@@ -1726,6 +1756,7 @@ app.get('/api/admin/overview', async (c) => {
     today ? sb.from('attendance').select('worker_id, status, leave_type, is_late').eq('date', today) : Promise.resolve({ data: [] }),
     month ? fetchAllRows(() => sb.from('attendance').select('worker_id, status, leave_type').gte('date', `${pYear}-${pM}-01`).lte('date', pEnd).order('date').order('worker_id')) : Promise.resolve({ data: [] }),
     sb.from('attendance').select('date').order('date', { ascending: false }).limit(1),
+    fetchAllRows(() => sb.from('meta').select('key, value').like('key', ovPrefix).order('key')),
   ]);
   if (workersRes?.error) return c.json({ error: `Database unavailable: ${workersRes.error.message}` }, 503);
   if (recordsRes?.error) return c.json({ error: `Database unavailable: ${recordsRes.error.message}` }, 503);
@@ -1743,6 +1774,25 @@ app.get('/api/admin/overview', async (c) => {
         parsed.designation = 'Owner';
       }
       extraMap[wid] = parsed;
+    } catch {}
+  }
+
+  const ovMap = {};
+  const ovHousingSumMap = {};
+  for (const row of ovMetaRes?.data || []) {
+    const parts = row.key.split(':');
+    const wid = parts[2];
+    if (!wid) continue;
+    try {
+      const parsed = JSON.parse(row.value);
+      if (month) {
+        ovMap[wid] = parsed;
+      } else {
+        const hv = parsed.housingExpense != null ? Math.max(0, Number(parsed.housingExpense) || 0) : null;
+        if (hv != null) {
+          ovHousingSumMap[wid] = (ovHousingSumMap[wid] || 0) + hv;
+        }
+      }
     } catch {}
   }
 
@@ -1885,6 +1935,13 @@ app.get('/api/admin/overview', async (c) => {
     const dob = 'dob' in extra ? (extra.dob || null) : (DEFAULT_DOBS[r.id] || null);
     let desig = extra.designation || r.designation || null;
     if (desig && String(desig).trim().toLowerCase() === 'oner') desig = 'Owner';
+    const workerOverride = month ? (ovMap[r.id] || null) : null;
+    const defaultHousingMo = Math.max(0, Number(extra.housing_expense || 0));
+    const effectiveHousingTotal = month
+      ? (workerOverride && workerOverride.housingExpense != null && workerOverride.housingExpense !== ''
+          ? Math.max(0, Number(workerOverride.housingExpense) || 0)
+          : defaultHousingMo)
+      : (Math.max(0, Number(ovHousingSumMap[r.id] || 0)) || Math.round(defaultHousingMo * 12 * 100) / 100);
     return {
       ...r,
       ...extra,
@@ -1892,6 +1949,8 @@ app.get('/api/admin/overview', async (c) => {
       designation: desig,
       primarySite,
       primarySiteName,
+      payslipOverride: workerOverride,
+      effectiveHousingExpense: Math.round(effectiveHousingTotal * 100) / 100,
       totalDutyHours: Math.round((wages.totalDutyHours || 0) * 100) / 100,
       totalOvertimeHours: Math.round((wages.totalOvertimeHours || 0) * 100) / 100,
       totalDailyWage: Math.round((wages.totalDailyWage || 0) * 100) / 100,
@@ -2853,6 +2912,7 @@ app.get('/api/admin/analytics', async (c) => {
     extraMetaRes,
     timeMetaRes,
     ieMetaRes,
+    ovMetaRes,
     companiesList,
     shiftConfig,
     allAttDatesRes,
@@ -2864,6 +2924,7 @@ app.get('/api/admin/analytics', async (c) => {
     fetchAllRows(() => sb.from('meta').select('key, value').like('key', 'worker_extra:%').order('key')),
     fetchAllRows(() => buildTimeMetaQuery(sb, monthPrefixes)),
     fetchAllRows(() => sb.from('meta').select('key, value').like('key', 'income_expense:%').order('key')),
+    fetchAllRows(() => sb.from('meta').select('key, value').like('key', 'payslip_override:%').order('key')),
     getCompaniesList(sb),
     getShiftConfig(sb),
     fetchAllRows(() => sb.from('attendance').select('date').order('date', { ascending: false })),
@@ -2950,6 +3011,21 @@ app.get('/api/admin/analytics', async (c) => {
         sites: sanitizeSiteMoneyMap(raw?.sites),
         updated_at: raw?.updated_at || null,
       };
+    } catch {}
+  }
+
+  const housingOverridesByMonth = {};
+  for (const row of ovMetaRes?.data || []) {
+    const parts = row.key.split(':');
+    const ym = parts[1];
+    const wid = parts[2];
+    if (!/^\d{4}-\d{2}$/.test(ym || '') || !wid) continue;
+    try {
+      const parsed = JSON.parse(row.value);
+      if (parsed.housingExpense != null && parsed.housingExpense !== '') {
+        if (!housingOverridesByMonth[ym]) housingOverridesByMonth[ym] = {};
+        housingOverridesByMonth[ym][wid] = Math.max(0, Number(parsed.housingExpense) || 0);
+      }
     } catch {}
   }
 
@@ -3127,6 +3203,7 @@ app.get('/api/admin/analytics', async (c) => {
     shiftConfig,
     records,
     incomeExpenseByMonth,
+    housingOverridesByMonth,
     prevSummary,
     latestDataDate,
     availableMonths,

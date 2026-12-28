@@ -68,7 +68,7 @@ async function fetchFontBase64(url) {
 export async function loadPayslipAssets() {
   if (!_assetCachePromise) {
     _assetCachePromise = Promise.all([
-      fetchAsDataUrl('/payslip-template-v4.jpg?v=4'),
+      fetchAsDataUrl('/payslip-template-v5.jpg?v=5'),
       fetchFontBase64('/fonts/PlusJakartaSans-Medium.ttf').catch(() => null),
       fetchFontBase64('/fonts/PlusJakartaSans-SemiBold.ttf').catch(() => null),
       fetchFontBase64('/fonts/PlusJakartaSans-Bold.ttf').catch(() => null),
@@ -146,40 +146,40 @@ export function drawPayslipPage(doc, assets, w, monthLabel, year, mp = 1, isFirs
   const SLATE_NAVY = [42, 66, 112];
   const WHITE = [255, 255, 255];
 
-  // ── 1. Month Pill (empty right box: x = 588..696, y = 152..192) ──
+  // ── 1. Month Pill (empty right box: x = 592..696, y = 152..193) ──
   doc.setTextColor(...NAVY);
   setFont('bold');
   doc.setFontSize(9.2);
-  doc.text(periodText, x(639), y(171.5), { align: 'center', baseline: 'middle', maxWidth: x(102) });
+  doc.text(periodText, x(644), y(172.5), { align: 'center', baseline: 'middle', maxWidth: x(100) });
   if (pv.paySlipNo) {
     doc.setTextColor(...SLATE_NAVY);
     setFont('bold');
     doc.setFontSize(7.5);
-    doc.text(`PAY SLIP NO: ${pv.paySlipNo}`, x(639), y(141), { align: 'center', baseline: 'middle' });
+    doc.text(`PAY SLIP NO: ${pv.paySlipNo}`, x(644), y(141), { align: 'center', baseline: 'middle' });
   }
 
-  // ── 2. Employee Info Strip (y = 207..274; empty slot midpoint y = 252) ──
+  // ── 2. Employee Info Strip (y = 207..274; label ends y = 234 -> empty slot midpoint y = 254) ──
   setFont('bold');
   const rawName = String(pv.name || '—');
   doc.setFontSize(10);
   const nameFontSize = doc.getTextWidth(rawName) > x(160) ? 8.4 : 10;
   doc.setFontSize(nameFontSize);
-  doc.text(rawName, x(111), y(251.5), { baseline: 'middle', maxWidth: x(162) });
+  doc.text(rawName, x(111), y(254), { baseline: 'middle', maxWidth: x(162) });
 
   doc.setTextColor(...NAVY);
   setFont('semibold');
   doc.setFontSize(9.2);
-  doc.text(String(desig), x(355), y(251.5), { align: 'center', baseline: 'middle', maxWidth: x(138) });
+  doc.text(String(desig), x(355), y(254), { align: 'center', baseline: 'middle', maxWidth: x(138) });
 
   doc.setTextColor(...NAVY);
   setFont('semibold');
   doc.setFontSize(9.2);
-  doc.text(doj, x(483), y(250), { baseline: 'middle', maxWidth: x(84) });
+  doc.text(doj, x(483), y(253), { baseline: 'middle', maxWidth: x(84) });
 
   doc.setTextColor(...NAVY);
   setFont('bold');
   doc.setFontSize(11);
-  doc.text(String(absent), x(656), y(250), { align: 'center', baseline: 'middle' });
+  doc.text(String(absent), x(656), y(253), { align: 'center', baseline: 'middle' });
 
   // ── 3. Table Columns (Details = 330.5, Rate = 488.5, Amount = 641.0) ──
   const cDet = x(330.5);
@@ -220,19 +220,19 @@ export function drawPayslipPage(doc, assets, w, monthLabel, year, mp = 1, isFirs
   doc.text(`${otHrs.toFixed(1)}`, x(188), y(544.0), { align: 'center', baseline: 'middle' });
   drawRow(y(546.5), `${otHrs.toFixed(1)} hrs`, `${otRate.toFixed(2)} /hr`, otPay.toFixed(2));
 
-  // Row 10: DEDUCTIONS Deduction (y = 592..618 -> 605.0)
+  // Row 9-10: HOUSING section header (y = 562..591) + Housing Expense (y = 591..619 -> 605.0) — blank when 0/empty
+  if (housingExpense > 0) {
+    drawRow(y(605.0), 'Monthly', '–', housingExpense.toFixed(2), true);
+  }
+
+  // Row 11-12: DEDUCTIONS section header (y = 619..648) + Deduction (y = 648..677 -> 662.5)
   const dedLabel = deduction > 0 && pv.unpaidAbsentDays > 0
     ? `${pv.unpaidAbsentDays} unpaid ${pv.unpaidAbsentDays === 1 ? 'day' : 'days'}`
     : '–';
-  drawRow(y(605.0), dedLabel, '–', deduction.toFixed(2), deduction > 0);
+  drawRow(y(662.5), dedLabel, '–', deduction.toFixed(2), deduction > 0);
 
-  // Row 11: DEDUCTIONS Housing Expense (y = 618..647 -> 632.5) — blank when 0/empty
-  if (housingExpense > 0) {
-    drawRow(y(632.5), 'Monthly', '–', housingExpense.toFixed(2), true);
-  }
-
-  // ── 4. Summary Bar (y = 672..740; value row midpoint y = 719.0) ──
-  const rSum = y(719.0);
+  // ── 4. Summary Bar (v5 template: box y = 700..765; labels end y = 728 -> value midpoint y = 745.0) ──
+  const rSum = y(745.0);
   doc.setTextColor(...NAVY);
   setFont('bold');
   doc.setFontSize(10.5);
@@ -245,20 +245,20 @@ export function drawPayslipPage(doc, assets, w, monthLabel, year, mp = 1, isFirs
   doc.setFontSize(12);
   doc.text(`AED ${netSalary.toFixed(2)}`, x(604), rSum, { align: 'center', baseline: 'middle' });
 
-  // ── 5. Amount in Words (pill y = 758..794 -> center 776.5, label ends at x = 203) ──
+  // ── 5. Amount in Words (v5 template: pill y = 781..817 -> center 799.0, label ends at x = 210) ──
   const wordsText = numToWords(netSalary);
   doc.setTextColor(...NAVY);
   setFont('bold');
   let wordsFontSize = 10.5;
   doc.setFontSize(wordsFontSize);
-  while (doc.getTextWidth(wordsText) > x(470) && wordsFontSize > 8.5) {
+  while (doc.getTextWidth(wordsText) > x(468) && wordsFontSize > 8.5) {
     wordsFontSize -= 0.4;
     doc.setFontSize(wordsFontSize);
   }
-  doc.text(wordsText, x(218), y(776.5), { maxWidth: x(474), baseline: 'middle' });
+  doc.text(wordsText, x(220), y(799.0), { maxWidth: x(472), baseline: 'middle' });
 
-  // ── 6. Payment Information Bar (y = 807..868; value row midpoint y = 846.5) ──
-  const rPay = y(846.5);
+  // ── 6. Payment Information Bar (v5 template: labels end y = 851, bottom border y = 889 -> value midpoint y = 869.5) ──
+  const rPay = y(869.5);
   doc.setTextColor(...NAVY);
   setFont('bold');
   doc.setFontSize(9.5);
