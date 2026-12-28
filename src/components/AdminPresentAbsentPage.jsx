@@ -1291,7 +1291,7 @@ function AdminMarkAttendanceModal({ initial, workers, companies, shiftCfg, today
   };
 
   return (
-    <div className="modal-bg" onClick={onClose}>
+    <div className="overlay" onClick={onClose}>
       <div className="modal modal-wide pa-mark-modal" onClick={(e) => e.stopPropagation()} role="dialog" aria-modal="true" aria-labelledby="pa-mark-title">
         <div className="pa-mark-head">
           <div>
