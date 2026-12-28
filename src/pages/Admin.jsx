@@ -484,7 +484,35 @@ export default function Admin({ me, onSignOut, initialTab = 'dashboard' }) {
   const [lanyardActive, setLanyardActive] = useState(0);
   const [lanyardFlipped, setLanyardFlipped] = useState(null);
   const [editingWorker, setEditingWorker] = useState(null);
+  const [deletingWorker, setDeletingWorker] = useState(null);
+  const [archivedWorkers, setArchivedWorkers] = useState([]);
+  const [showArchived, setShowArchived] = useState(false);
+  const [restoringId, setRestoringId] = useState(null);
+  const [workerMsg, setWorkerMsg] = useState('');
   const [addingWorker, setAddingWorker] = useState(false);
+
+  const loadArchivedWorkers = useCallback(() => {
+    api.archivedWorkers()
+      .then((res) => setArchivedWorkers(res.workers || []))
+      .catch(() => {});
+  }, []);
+
+  useEffect(() => {
+    if (activeTab === 'manage') loadArchivedWorkers();
+  }, [activeTab, loadArchivedWorkers]);
+
+  const refreshAfterWorkerChange = useCallback((msg = '') => {
+    if (msg) {
+      setWorkerMsg(msg);
+      setTimeout(() => setWorkerMsg(''), 4000);
+    }
+    overviewCacheRef.current.clear();
+    api.overview(year, month, todayStr()).then((d) => {
+      overviewCacheRef.current.set(`${year}-${month || 'ALL'}`, d);
+      setData(d);
+    }).catch(() => {});
+    loadArchivedWorkers();
+  }, [year, month, loadArchivedWorkers]);
   const [supCanAdd, setSupCanAdd] = useState(false);
   const [supCanAddLoading, setSupCanAddLoading] = useState(true);
   const [payMonth, setPayMonth] = useState(() => String(now.getMonth() + 1));
@@ -1716,6 +1744,9 @@ export default function Admin({ me, onSignOut, initialTab = 'dashboard' }) {
               </label>
               <span>Allow supervisors to add workers</span>
             </div>
+            {workerMsg && (
+              <div className="del-feedback-banner" role="status">{workerMsg}</div>
+            )}
             {!data ? (
               <div className="admin-skeleton">
                 {Array.from({ length: 6 }).map((_, i) => (
@@ -1787,11 +1818,90 @@ export default function Admin({ me, onSignOut, initialTab = 'dashboard' }) {
                         <td className="num th-col-overhead">{w.other_expense_hr || '–'}</td>
                         <td className="num th-col-overhead">{w.additional_allowance || '–'}</td>
                         <td className="num th-col-overhead">{w.housing_expense > 0 ? w.housing_expense : '–'}</td>
-                        <td style={{ textAlign: 'right' }}><button className="rowlink" onClick={() => setEditingWorker(w)}>Edit</button></td>
+                        <td style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>
+                          <button className="rowlink" onClick={() => setEditingWorker(w)} style={{ marginRight: 10 }}>Edit</button>
+                          <button
+                            className="rowlink del-row-btn"
+                            onClick={() => setDeletingWorker({ worker: w, isArchived: false })}
+                            title={`Remove or delete ${w.name}`}
+                          >
+                            Delete
+                          </button>
+                        </td>
                       </tr>
                     ))}
                   </tbody>
                 </table>
+              </div>
+            )}
+
+            {archivedWorkers.length > 0 && (
+              <div className="archived-workers-section">
+                <button
+                  type="button"
+                  className="archived-toggle-btn"
+                  onClick={() => setShowArchived((v) => !v)}
+                >
+                  <span>Archived / Removed Employees ({archivedWorkers.length})</span>
+                  <span>{showArchived ? 'Hide ▲' : 'Show ▼'}</span>
+                </button>
+                {showArchived && (
+                  <div className="ad-table-container" style={{ marginTop: 10 }}>
+                    <table className="tbl">
+                      <thead>
+                        <tr>
+                          <th>Name</th>
+                          <th>ID</th>
+                          <th>Department</th>
+                          <th>Type</th>
+                          <th className="num">Attendance Rows</th>
+                          <th style={{ textAlign: 'right' }}>Action</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {archivedWorkers.map((aw) => (
+                          <tr key={aw.id}>
+                            <td><strong>{aw.name}</strong></td>
+                            <td><span className="ad-worker-id">{aw.id}</span></td>
+                            <td>{aw.department || '–'}</td>
+                            <td>
+                              <span className={`worker-type-badge ${aw.worker_type === 'contract' ? 'contract' : 'company'}`}>
+                                {aw.worker_type === 'contract' ? 'Contract' : 'Company'}
+                              </span>
+                            </td>
+                            <td className="num">{aw.attendanceCount || 0}</td>
+                            <td style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>
+                              <button
+                                className="rowlink"
+                                style={{ color: '#10b981', marginRight: 12 }}
+                                disabled={restoringId === aw.id}
+                                onClick={async () => {
+                                  setRestoringId(aw.id);
+                                  try {
+                                    await api.restoreWorker(aw.id);
+                                    refreshAfterWorkerChange(`Restored ${aw.name} (${aw.id}) to active employees.`);
+                                  } catch (e) {
+                                    setErr(e.message || 'Could not restore employee');
+                                  } finally {
+                                    setRestoringId(null);
+                                  }
+                                }}
+                              >
+                                {restoringId === aw.id ? 'Restoring…' : 'Restore'}
+                              </button>
+                              <button
+                                className="rowlink del-row-btn"
+                                onClick={() => setDeletingWorker({ worker: aw, isArchived: true })}
+                              >
+                                Delete Forever
+                              </button>
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
               </div>
             )}
           </div>
@@ -1810,14 +1920,37 @@ export default function Admin({ me, onSignOut, initialTab = 'dashboard' }) {
         <SupervisorManager />
       )}
 
-      {editingWorker && <EditWorkerModal worker={editingWorker} onClose={() => setEditingWorker(null)} onSaved={() => {
-        setEditingWorker(null);
-        overviewCacheRef.current.clear();
-        api.overview(year, month, todayStr()).then((d) => {
-          overviewCacheRef.current.set(`${year}-${month || 'ALL'}`, d);
-          setData(d);
-        });
-      }} />}
+      {editingWorker && (
+        <EditWorkerModal
+          worker={editingWorker}
+          onClose={() => setEditingWorker(null)}
+          onDelete={() => {
+            const target = editingWorker;
+            setEditingWorker(null);
+            setDeletingWorker({ worker: target, isArchived: false });
+          }}
+          onSaved={() => {
+            setEditingWorker(null);
+            refreshAfterWorkerChange();
+          }}
+        />
+      )}
+
+      {deletingWorker && (
+        <DeleteWorkerModal
+          worker={deletingWorker.worker}
+          isArchived={deletingWorker.isArchived}
+          onClose={() => setDeletingWorker(null)}
+          onDone={(mode, name) => {
+            setDeletingWorker(null);
+            refreshAfterWorkerChange(
+              mode === 'deleted'
+                ? `Permanently deleted ${name} and their records.`
+                : `Archived ${name}. Past payroll & attendance history is preserved and can be restored anytime.`
+            );
+          }}
+        />
+      )}
 
       {editingPayslip && (
         <PayslipEditorModal
@@ -2259,6 +2392,23 @@ function SupervisorManager() {
   const [addBusy, setAddBusy] = useState(false);
   const [toggling, setToggling] = useState(new Set());
   const [editingSup, setEditingSup] = useState(null);
+  const [deletingSup, setDeletingSup] = useState(null);
+  const [supDelBusy, setSupDelBusy] = useState(false);
+
+  async function confirmDeleteSup() {
+    if (!deletingSup) return;
+    setSupDelBusy(true);
+    setSupErr('');
+    try {
+      await api.deleteSupervisor(deletingSup.id);
+      setSups((prev) => prev.filter((s) => s.id !== deletingSup.id));
+      setDeletingSup(null);
+    } catch (err) {
+      setSupErr(err.message || 'Could not delete supervisor account');
+    } finally {
+      setSupDelBusy(false);
+    }
+  }
 
   useEffect(() => {
     api.supervisors()
@@ -2374,6 +2524,9 @@ function SupervisorManager() {
                     <button className="sup-toggle-btn deactivate" onClick={() => toggleActive(s)} disabled={toggling.has(s.id)}>
                       {toggling.has(s.id) ? '…' : 'Deactivate'}
                     </button>
+                    <button className="sup-del-btn" onClick={() => setDeletingSup(s)} title="Delete supervisor account">
+                      Delete
+                    </button>
                   </div>
                 </div>
               ))}
@@ -2394,6 +2547,9 @@ function SupervisorManager() {
                     <button className="sup-toggle-btn activate" onClick={() => toggleActive(s)} disabled={toggling.has(s.id)}>
                       {toggling.has(s.id) ? '…' : 'Reactivate'}
                     </button>
+                    <button className="sup-del-btn" onClick={() => setDeletingSup(s)} title="Delete supervisor account">
+                      Delete
+                    </button>
                   </div>
                 </div>
               ))}
@@ -2406,12 +2562,113 @@ function SupervisorManager() {
         setSups((prev) => prev.map((s) => s.id === updated.id ? { ...s, ...updated } : s));
         setEditingSup(null);
       }} />}
+
+      {deletingSup && (
+        <div className="overlay" onClick={() => !supDelBusy && setDeletingSup(null)}>
+          <div className="modal" onClick={(e) => e.stopPropagation()} style={{ maxWidth: 440 }} role="dialog" aria-modal="true">
+            <h3>Delete Supervisor Account?</h3>
+            <div className="msub">
+              Permanently delete <strong>{deletingSup.name}</strong> (<code>@{deletingSup.username}</code>)?
+              They will no longer be able to sign in. Attendance records already entered will stay untouched.
+            </div>
+            <div className="modal-actions" style={{ marginTop: 20 }}>
+              <button type="button" className="btn ghost" onClick={() => setDeletingSup(null)} disabled={supDelBusy}>Cancel</button>
+              <button type="button" className="del-danger-btn" onClick={confirmDeleteSup} disabled={supDelBusy}>
+                {supDelBusy ? 'Deleting…' : 'Delete Supervisor'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
       </div>
     </div>
   );
 }
 
-function EditWorkerModal({ worker, onClose, onSaved }) {
+function DeleteWorkerModal({ worker, isArchived, onClose, onDone }) {
+  const [confirmPermanent, setConfirmPermanent] = useState(Boolean(isArchived));
+  const [busyMode, setBusyMode] = useState(null); // 'archive' | 'permanent' | null
+  const [error, setError] = useState('');
+
+  useEffect(() => {
+    const onKey = (e) => { if (e.key === 'Escape' && !busyMode) onClose(); };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [onClose, busyMode]);
+
+  async function runDelete(permanent) {
+    setBusyMode(permanent ? 'permanent' : 'archive');
+    setError('');
+    try {
+      await api.deleteWorker(worker.id, permanent);
+      onDone(permanent ? 'deleted' : 'archived', worker.name);
+    } catch (err) {
+      setError(err.message || 'Could not remove employee');
+      setBusyMode(null);
+    }
+  }
+
+  return (
+    <div className="overlay" onClick={() => !busyMode && onClose()}>
+      <div className="modal del-worker-modal" onClick={(e) => e.stopPropagation()} role="dialog" aria-modal="true" aria-labelledby="del-worker-title">
+        <h3 id="del-worker-title">{isArchived ? 'Permanently Delete Employee?' : 'Remove / Delete Employee'}</h3>
+        <div className="msub">
+          Selected: <strong>{worker.name}</strong> ({worker.id}{worker.department ? ` · ${worker.department}` : ''})
+        </div>
+        {error && <div className="error-msg" style={{ marginBottom: 12 }}>{error}</div>}
+
+        {!isArchived && (
+          <div className="del-choice-card safe">
+            <div className="del-choice-title">Archive / Remove from Active List (Recommended)</div>
+            <p className="del-choice-sub">
+              Hides <strong>{worker.name}</strong> from Supervisor rosters, Dashboard, Payroll, Trends, and Manage Workers while keeping past attendance &amp; salary records safe. You can restore anytime from Archived Employees.
+            </p>
+            <button
+              type="button"
+              className="del-archive-btn"
+              onClick={() => runDelete(false)}
+              disabled={Boolean(busyMode)}
+            >
+              {busyMode === 'archive' ? 'Archiving…' : 'Archive Employee'}
+            </button>
+          </div>
+        )}
+
+        <div className="del-choice-card danger">
+          <div className="del-choice-title">Delete Permanently</div>
+          <p className="del-choice-sub">
+            Removes <strong>{worker.name}</strong> and <strong>all attendance records, time logs, and payslip overrides</strong> forever. This cannot be undone.
+          </p>
+          {!confirmPermanent ? (
+            <button
+              type="button"
+              className="del-outline-danger-btn"
+              onClick={() => setConfirmPermanent(true)}
+              disabled={Boolean(busyMode)}
+            >
+              I want to delete permanently…
+            </button>
+          ) : (
+            <button
+              type="button"
+              className="del-danger-btn"
+              onClick={() => runDelete(true)}
+              disabled={Boolean(busyMode)}
+            >
+              {busyMode === 'permanent' ? 'Deleting Forever…' : 'Confirm Permanent Delete'}
+            </button>
+          )}
+        </div>
+
+        <div className="modal-actions" style={{ marginTop: 18 }}>
+          <button type="button" className="btn ghost" onClick={onClose} disabled={Boolean(busyMode)}>Cancel</button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function EditWorkerModal({ worker, onClose, onSaved, onDelete }) {
   const [form, setForm] = useState({
     name: worker.name || '',
     department: worker.department || '',
@@ -2587,11 +2844,25 @@ function EditWorkerModal({ worker, onClose, onSaved }) {
               </div>
             )}
           </div>
-          <div className="modal-actions">
-            <button type="button" className="btn ghost" onClick={onClose}>Cancel</button>
-            <button type="submit" className="ad-btn ad-btn-primary" disabled={busy}>
-              <span className="ad-btn-primary-inner">{busy ? 'Saving…' : 'Save Changes'}</span>
-            </button>
+          <div className="modal-actions" style={{ justifyContent: 'space-between', flexWrap: 'wrap', gap: 10 }}>
+            <div>
+              {onDelete && (
+                <button
+                  type="button"
+                  className="del-outline-danger-btn"
+                  onClick={onDelete}
+                  disabled={busy}
+                >
+                  Remove / Delete Worker
+                </button>
+              )}
+            </div>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+              <button type="button" className="btn ghost" onClick={onClose}>Cancel</button>
+              <button type="submit" className="ad-btn ad-btn-primary" disabled={busy}>
+                <span className="ad-btn-primary-inner">{busy ? 'Saving…' : 'Save Changes'}</span>
+              </button>
+            </div>
           </div>
         </form>
       </div>

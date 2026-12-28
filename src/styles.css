@@ -18305,6 +18305,163 @@ html[data-theme="dark"] .pa-edit-inline-btn {
   }
 }
 
+/* ============================================================================
+   Delete / Archive / Clear Actions (Workers, Supervisors, Attendance Marks)
+   ============================================================================ */
+.del-row-btn {
+  color: #ef4444 !important;
+}
+.del-row-btn:hover {
+  color: #dc2626 !important;
+  text-decoration: underline;
+}
+.del-feedback-banner {
+  margin: 10px 0 14px;
+  padding: 10px 14px;
+  border-radius: 10px;
+  background: rgba(16, 185, 129, 0.14);
+  border: 1px solid rgba(16, 185, 129, 0.38);
+  color: #10b981;
+  font-size: 13px;
+  font-weight: 600;
+}
+html[data-theme="light"] .del-feedback-banner {
+  background: #ecfdf5;
+  color: #047857;
+  border-color: #a7f3d0;
+}
+.archived-workers-section {
+  margin-top: 18px;
+  padding-top: 14px;
+  border-top: 1px solid rgba(148, 163, 184, 0.2);
+}
+.archived-toggle-btn {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 14px;
+  border-radius: 11px;
+  border: 1px solid rgba(148, 163, 184, 0.28);
+  background: rgba(148, 163, 184, 0.08);
+  color: inherit;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+.archived-toggle-btn:hover {
+  background: rgba(148, 163, 184, 0.16);
+  border-color: rgba(148, 163, 184, 0.45);
+}
+.del-worker-modal {
+  max-width: 520px;
+  width: calc(100% - 28px);
+}
+.del-choice-card {
+  border-radius: 12px;
+  padding: 14px;
+  margin-top: 12px;
+  border: 1px solid rgba(148, 163, 184, 0.25);
+  background: rgba(15, 23, 42, 0.04);
+}
+.del-choice-card.safe {
+  border-color: rgba(245, 158, 11, 0.38);
+  background: rgba(245, 158, 11, 0.08);
+}
+.del-choice-card.danger {
+  border-color: rgba(239, 68, 68, 0.38);
+  background: rgba(239, 68, 68, 0.07);
+}
+.del-choice-title {
+  font-size: 14px;
+  font-weight: 800;
+  margin-bottom: 4px;
+}
+.del-choice-sub {
+  margin: 0 0 12px;
+  font-size: 12.5px;
+  line-height: 1.45;
+  opacity: 0.88;
+}
+.del-archive-btn,
+.del-danger-btn,
+.del-outline-danger-btn,
+.pa-clear-mark-btn,
+.sup-del-btn {
+  appearance: none;
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 700;
+  padding: 8px 14px;
+  border-radius: 9px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: all 0.15s ease;
+}
+.del-archive-btn {
+  border: 1px solid rgba(217, 119, 6, 0.45);
+  background: #f59e0b;
+  color: #0f172a;
+}
+.del-archive-btn:hover:not(:disabled) {
+  background: #d97706;
+  color: #ffffff;
+}
+.del-danger-btn {
+  border: 1px solid #dc2626;
+  background: #ef4444;
+  color: #ffffff;
+}
+.del-danger-btn:hover:not(:disabled) {
+  background: #dc2626;
+}
+.del-outline-danger-btn,
+.pa-clear-mark-btn,
+.sup-del-btn {
+  border: 1px solid rgba(239, 68, 68, 0.45);
+  background: rgba(239, 68, 68, 0.12);
+  color: #ef4444;
+}
+.del-outline-danger-btn:hover:not(:disabled),
+.pa-clear-mark-btn:hover:not(:disabled),
+.sup-del-btn:hover:not(:disabled) {
+  background: #ef4444;
+  color: #ffffff;
+}
+.pa-clear-mark-btn.armed {
+  background: #ef4444;
+  border-color: #dc2626;
+  color: #ffffff;
+}
+.sup-del-btn {
+  padding: 6px 12px;
+  font-size: 12px;
+}
+html[data-theme="light"] .del-outline-danger-btn,
+html[data-theme="light"] .pa-clear-mark-btn,
+html[data-theme="light"] .sup-del-btn {
+  background: #fef2f2;
+  color: #dc2626;
+  border-color: #fca5a5;
+}
+html[data-theme="light"] .del-outline-danger-btn:hover:not(:disabled),
+html[data-theme="light"] .pa-clear-mark-btn:hover:not(:disabled),
+html[data-theme="light"] .sup-del-btn:hover:not(:disabled),
+html[data-theme="light"] .pa-clear-mark-btn.armed {
+  background: #dc2626;
+  color: #ffffff;
+}
+.del-archive-btn:disabled,
+.del-danger-btn:disabled,
+.del-outline-danger-btn:disabled,
+.pa-clear-mark-btn:disabled,
+.sup-del-btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
 
 
 

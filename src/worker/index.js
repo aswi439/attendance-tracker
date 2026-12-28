@@ -1706,6 +1706,116 @@ app.patch('/api/admin/supervisors/:id', async (c) => {
   return c.json({ ok: true, supervisor: data });
 });
 
+app.delete('/api/admin/supervisors/:id', async (c) => {
+  const sb = c.get('sb');
+  const id = c.req.param('id');
+  const { error } = await sb.from('supervisors').delete().eq('id', id);
+  if (error) return c.json({ error: error.message }, 500);
+  return c.json({ ok: true, id });
+});
+
+// --- workers archive / restore / delete (admin only) -------------------------
+app.get('/api/admin/workers/archived', async (c) => {
+  const sb = c.get('sb');
+  let { data, error } = await sb
+    .from('workers')
+    .select('id, name, department, designation, active')
+    .eq('active', false)
+    .order('name');
+  if (error) {
+    ({ data, error } = await sb
+      .from('workers')
+      .select('id, name, department, active')
+      .eq('active', false)
+      .order('name'));
+  }
+  if (error) return c.json({ error: error.message }, 500);
+  const workers = data || [];
+  if (workers.length === 0) return c.json({ workers: [] });
+
+  const { data: extras } = await sb.from('meta').select('key, value').like('key', 'worker_extra:%');
+  const extraMap = {};
+  for (const e of extras || []) {
+    const wid = e.key.replace('worker_extra:', '');
+    try { extraMap[wid] = JSON.parse(e.value); } catch {}
+  }
+
+  const enriched = await Promise.all(workers.map(async (w) => {
+    const ex = extraMap[w.id] || {};
+    const { count } = await sb
+      .from('attendance')
+      .select('date', { count: 'exact', head: true })
+      .eq('worker_id', w.id);
+    return {
+      ...w,
+      worker_type: ex.worker_type || (w.department === 'Ext. Manpower' ? 'contract' : 'company'),
+      designation: ex.designation || w.designation || null,
+      attendanceCount: count || 0,
+    };
+  }));
+  return c.json({ workers: enriched });
+});
+
+app.patch('/api/admin/workers/:id/restore', async (c) => {
+  const sb = c.get('sb');
+  const id = c.req.param('id');
+  const { data, error } = await sb
+    .from('workers')
+    .update({ active: true })
+    .eq('id', id)
+    .select('id, name, active')
+    .single();
+  if (error) return c.json({ error: error.message }, 500);
+  if (!data) return c.json({ error: 'Worker not found' }, 404);
+  return c.json({ ok: true, worker: data });
+});
+
+app.delete('/api/admin/workers/:id', async (c) => {
+  const sb = c.get('sb');
+  const id = c.req.param('id');
+  const permanent = c.req.query('permanent') === '1' || c.req.query('permanent') === 'true';
+
+  if (!permanent) {
+    // Soft-delete / archive: hides from rosters, dashboard, payroll & trends while preserving historical records
+    const { data, error } = await sb
+      .from('workers')
+      .update({ active: false })
+      .eq('id', id)
+      .select('id, name, active')
+      .single();
+    if (error) return c.json({ error: error.message }, 500);
+    if (!data) return c.json({ error: 'Worker not found' }, 404);
+    return c.json({ ok: true, mode: 'archived', worker: data });
+  }
+
+  // Permanent delete: remove attendance records and associated meta keys first, then worker row
+  const { error: attErr } = await sb.from('attendance').delete().eq('worker_id', id);
+  if (attErr) return c.json({ error: attErr.message }, 500);
+  await Promise.all([
+    sb.from('meta').delete().eq('key', `worker_extra:${id}`),
+    sb.from('meta').delete().eq('key', `worker_site:${id}`),
+    sb.from('meta').delete().like('key', `time:${id}:%`),
+    sb.from('meta').delete().like('key', `payslip_override:%:${id}`),
+  ]);
+  const { error: wErr } = await sb.from('workers').delete().eq('id', id);
+  if (wErr) return c.json({ error: wErr.message }, 500);
+  return c.json({ ok: true, mode: 'deleted', id });
+});
+
+// --- delete single attendance record (admin only) ----------------------------
+app.delete('/api/admin/attendance', async (c) => {
+  const sb = c.get('sb');
+  const workerId = c.req.query('workerId');
+  const date = c.req.query('date');
+  if (!workerId || !validDate(date)) {
+    return c.json({ error: 'Invalid workerId or date' }, 400);
+  }
+  const { error } = await sb.from('attendance').delete().eq('worker_id', workerId).eq('date', date);
+  if (error) return c.json({ error: error.message }, 500);
+  await sb.from('meta').delete().eq('key', `time:${workerId}:${date}`);
+  return c.json({ ok: true, workerId, date });
+});
+
 app.get('/api/settings/:key', async (c) => {
   const sb = c.get('sb');
   const key = c.req.param('key');

@@ -1193,7 +1193,30 @@ function AdminMarkAttendanceModal({ initial, workers, companies, shiftCfg, today
   const [site, setSite] = useState(initRec?.site || initial.worker?.primarySite || '');
   const [notes, setNotes] = useState(initRec?.notes || '');
   const [saving, setSaving] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  const [confirmClear, setConfirmClear] = useState(false);
   const [err, setErr] = useState('');
+  const currentWorker = workers.find((w) => w.id === workerId);
+  const existingRec = currentWorker?.recordsByDate?.[date] || (workerId === initial.workerId && date === initial.date ? initial.rec : null);
+  const hasExistingMark = Boolean(existingRec && existingRec.status && existingRec.status !== 'unmarked');
+
+  const handleClearMark = async () => {
+    if (!confirmClear) {
+      setConfirmClear(true);
+      return;
+    }
+    setDeleting(true);
+    setErr('');
+    try {
+      await api.deleteAttendance(workerId, date);
+      const wName = currentWorker?.name || workerId;
+      onSaved({ workerName: wName, date, label: 'Unmarked (mark removed)' });
+    } catch (ex) {
+      setErr(ex.message || 'Could not clear attendance mark');
+      setDeleting(false);
+      setConfirmClear(false);
+    }
+  };
 
   useEffect(() => {
     const onKey = (e) => { if (e.key === 'Escape') onClose(); };
@@ -1217,6 +1240,7 @@ function AdminMarkAttendanceModal({ initial, workers, companies, shiftCfg, today
   const handleWorkerOrDateChange = (nextWid, nextDate) => {
     setWorkerId(nextWid);
     setDate(nextDate);
+    setConfirmClear(false);
     setErr('');
     const wObj = workers.find((w) => w.id === nextWid);
     const rec = wObj?.recordsByDate?.[nextDate];
@@ -1389,11 +1413,26 @@ function AdminMarkAttendanceModal({ initial, workers, companies, shiftCfg, today
             </label>
           </div>
 
-          <div className="modal-actions" style={{ marginTop: 18 }}>
-            <button type="button" className="btn ghost" onClick={onClose} disabled={saving}>Cancel</button>
-            <button type="submit" className="btn primary" disabled={saving}>
-              {saving ? 'Saving…' : 'Save Attendance'}
-            </button>
+          <div className="modal-actions" style={{ marginTop: 18, justifyContent: 'space-between', flexWrap: 'wrap', gap: 10 }}>
+            <div>
+              {hasExistingMark && (
+                <button
+                  type="button"
+                  className={`pa-clear-mark-btn${confirmClear ? ' armed' : ''}`}
+                  onClick={handleClearMark}
+                  disabled={saving || deleting}
+                  title="Remove this attendance record (set back to Unmarked)"
+                >
+                  {deleting ? 'Removing…' : confirmClear ? 'Confirm Clear?' : 'Clear Mark'}
+                </button>
+              )}
+            </div>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+              <button type="button" className="btn ghost" onClick={onClose} disabled={saving || deleting}>Cancel</button>
+              <button type="submit" className="btn primary" disabled={saving || deleting}>
+                {saving ? 'Saving…' : 'Save Attendance'}
+              </button>
+            </div>
           </div>
         </form>
       </div>
