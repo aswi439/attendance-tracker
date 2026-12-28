@@ -985,11 +985,11 @@ export default function AdminExecutiveDashboard({
                 </p>
               </div>
             </div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-              <button type="button" className="ad-card-link" onClick={() => onNavigateTab('analytics')}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'nowrap', flexShrink: 0 }}>
+              <button type="button" className="ad-card-link" style={{ whiteSpace: 'nowrap', fontSize: 11.5, padding: '5px 10px' }} onClick={() => onNavigateTab('analytics')}>
                 Report →
               </button>
-              <button type="button" className="ad-card-link" onClick={() => onNavigateTab('payroll')}>
+              <button type="button" className="ad-card-link" style={{ whiteSpace: 'nowrap', fontSize: 11.5, padding: '5px 10px' }} onClick={() => onNavigateTab('payroll')}>
                 Open Payroll →
               </button>
             </div>
@@ -1032,7 +1032,7 @@ export default function AdminExecutiveDashboard({
                       <polyline points="2 17 12 22 22 17" />
                     </svg>
                   </span>
-                  <span>Fixed Overheads (ROV, Transport &amp; Housing)</span>
+                  <span>Overheads &amp; Housing</span>
                 </div>
                 <strong>AED {metrics.fixedOverheads.toLocaleString()}</strong>
               </div>

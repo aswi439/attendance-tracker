@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { resolvePayslipValues, roundSalaryHalfDown } from '../utils/payrollCalc.js';
 import { numToWords } from '../utils/payslipPdf.js';
+import { MAX_CALENDAR_DATE } from '../utils/uaeHolidays.js';
 
 const MONTHS = [
   '', 'January', 'February', 'March', 'April', 'May', 'June',
@@ -255,7 +256,7 @@ export default function PayslipEditorModal({
             </div>
             <div>
               <div style={{ fontSize: 10, fontWeight: 700, color: '#475569', marginBottom: 3 }}>DOJ</div>
-              <input type="date" value={draft.doj} onChange={(e) => set('doj', e.target.value)} style={cellInputStyle} />
+              <input type="date" max={MAX_CALENDAR_DATE} value={draft.doj} onChange={(e) => set('doj', e.target.value)} style={cellInputStyle} />
             </div>
             <div>
               <div style={{ fontSize: 10, fontWeight: 700, color: '#475569', marginBottom: 3 }}>Absent Days</div>
