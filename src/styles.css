@@ -18859,6 +18859,34 @@ html[data-theme="light"] .am-seg .am-clear-btn.armed {
   }
 }
 
+/* Supervisor Clear Mark button (two-click confirm) */
+.sv-page .sv-seg .sv-clear-btn {
+  border-color: rgba(239, 68, 68, 0.44);
+  background: rgba(239, 68, 68, 0.12);
+  color: #f87171;
+}
+.sv-page .sv-seg .sv-clear-btn:hover:not(:disabled) {
+  background: rgba(239, 68, 68, 0.24);
+  border-color: rgba(239, 68, 68, 0.72);
+  color: #ffffff;
+}
+.sv-page .sv-seg .sv-clear-btn.armed {
+  background: #ef4444;
+  border-color: #dc2626;
+  color: #ffffff;
+}
+html[data-theme="light"] .sv-page .sv-seg .sv-clear-btn {
+  background: #fef2f2;
+  border-color: #fca5a5;
+  color: #dc2626;
+}
+html[data-theme="light"] .sv-page .sv-seg .sv-clear-btn:hover:not(:disabled),
+html[data-theme="light"] .sv-page .sv-seg .sv-clear-btn.armed {
+  background: #dc2626;
+  border-color: #dc2626;
+  color: #ffffff;
+}
+
 
 
 

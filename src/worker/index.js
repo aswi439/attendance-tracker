@@ -1056,6 +1056,28 @@ app.post('/api/attendance', async (c) => {
   });
 });
 
+app.delete('/api/attendance', async (c) => {
+  const sb = c.get('sb');
+  const workerId = c.req.query('workerId');
+  const date = c.req.query('date');
+  const todayParam = c.req.query('today');
+  if (!workerId || !validDate(date)) {
+    return c.json({ error: 'Invalid workerId or date' }, 400);
+  }
+  const role = c.get('role') || (await getRole(c)) || 'supervisor';
+  if (role !== 'admin') {
+    const todayIso = validDate(todayParam) ? todayParam : new Date().toISOString().slice(0, 10);
+    const limit = new Date(new Date(todayIso + 'T00:00:00Z').getTime() - BACKFILL_LIMIT_DAYS * 864e5).toISOString().slice(0, 10);
+    if (date > todayIso || date < limit) {
+      return c.json({ error: `Supervisors can only clear marks from the last 7 days (${limit} to ${todayIso})` }, 400);
+    }
+  }
+  const { error } = await sb.from('attendance').delete().eq('worker_id', workerId).eq('date', date);
+  if (error) return c.json({ error: error.message }, 500);
+  await sb.from('meta').delete().eq('key', `time:${workerId}:${date}`);
+  return c.json({ ok: true, workerId, date });
+});
+
 app.post('/api/attendance/site', async (c) => {
   const sb = c.get('sb');
   const body = await c.req.json();

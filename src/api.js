@@ -23,6 +23,7 @@ export const api = {
   deleteAttendance: (workerId, date) => request(`/api/admin/attendance?workerId=${encodeURIComponent(workerId)}&date=${encodeURIComponent(date)}`, { method: 'DELETE' }),
   attendance: (date) => request(`/api/attendance?date=${date}`),
   mark: (payload) => request('/api/attendance', { method: 'POST', body: payload }),
+  clearAttendance: (workerId, date, today) => request(`/api/attendance?workerId=${encodeURIComponent(workerId)}&date=${encodeURIComponent(date)}${today ? `&today=${encodeURIComponent(today)}` : ''}`, { method: 'DELETE' }),
   markLeaveRange: (payload) => request('/api/attendance/leave-range', { method: 'POST', body: payload }),
   closed: (date) => request(`/api/attendance/closed?date=${date}`),
   clockOut: (workerId, date, timeOut, timeIn, otType, today) => request('/api/attendance/clock-out', { method: 'POST', body: { workerId, date, timeOut, ...(timeIn ? { timeIn } : {}), ...(otType ? { otType } : {}), ...(today ? { today } : {}) } }),

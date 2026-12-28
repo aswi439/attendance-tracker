@@ -133,12 +133,17 @@ export default function Supervisor({ me, onSignOut }) {
   const [closed, setClosed] = useState(false);
   const [closedAt, setClosedAt] = useState(null);
   const [busyIds, setBusyIds] = useState(new Set());
+  const [clearingId, setClearingId] = useState(null);
   const [justMarkedIds, setJustMarkedIds] = useState(new Set());
   const [toast, setToast] = useState(null);
   const [todayHoliday, setTodayHoliday] = useState(null);
   const [canAddWorker, setCanAddWorker] = useState(false);
   const toastTimer = useRef();
+  const clearConfirmTimer = useRef();
   const undoRef = useRef(null);
+
+  useEffect(() => () => clearTimeout(clearConfirmTimer.current), []);
+  useEffect(() => { setClearingId(null); }, [date]);
 
   function showToast(msg, err = false, undoFn = null) {
     undoRef.current = undoFn;
@@ -228,7 +233,7 @@ export default function Supervisor({ me, onSignOut }) {
   useEffect(() => {
     const canSync = () =>
       !document.hidden &&
-      !modal && !clockingOut && !editing && !adding && !closing && !editingShift &&
+      !modal && !clockingOut && !editing && !adding && !closing && !editingShift && !clearingId &&
       busyIds.size === 0;
     const syncAttendance = () => {
       if (!canSync()) return;
@@ -257,7 +262,54 @@ export default function Supervisor({ me, onSignOut }) {
       clearInterval(timer);
       window.removeEventListener('focus', syncAttendance);
     };
-  }, [date, modal, clockingOut, editing, adding, closing, editingShift, busyIds.size]);
+  }, [date, modal, clockingOut, editing, adding, closing, editingShift, clearingId, busyIds.size]);
+
+  async function handleClearMark(worker) {
+    if (closed) return;
+    if (clearingId !== worker.id) {
+      setClearingId(worker.id);
+      clearTimeout(clearConfirmTimer.current);
+      clearConfirmTimer.current = setTimeout(() => setClearingId(null), 4000);
+      return;
+    }
+    const prevMark = marks[worker.id] || null;
+    setClearingId(null);
+    clearTimeout(clearConfirmTimer.current);
+    addBusy(worker.id);
+    try {
+      await api.clearAttendance(worker.id, date, todayStr());
+      setMarks((prev) => {
+        const next = { ...prev };
+        delete next[worker.id];
+        return next;
+      });
+      const undoFn = prevMark
+        ? () => {
+            api.mark({
+              workerId: worker.id,
+              date,
+              status: prevMark.status,
+              leaveType: prevMark.leave_type,
+              notes: prevMark.notes,
+              isLate: Boolean(prevMark.is_late),
+              otType: prevMark.ot_type || null,
+              timeIn: prevMark.time_in || null,
+              timeOut: prevMark.time_out || null,
+              site: prevMark.site || null,
+              today: todayStr(),
+            }).then(() => {
+              setMarks((m) => ({ ...m, [worker.id]: prevMark }));
+              showToast(`Restored ${worker.name}`);
+            }).catch(() => {});
+          }
+        : null;
+      showToast(`Cleared mark for ${worker.name}`, false, undoFn);
+    } catch (e) {
+      showToast(e.message || 'Could not clear attendance mark', true);
+    } finally {
+      removeBusy(worker.id);
+    }
+  }
 
   async function handleSiteChange(workerId, newSite) {
     setSites((prev) => ({ ...prev, [workerId]: newSite }));
@@ -881,6 +933,17 @@ export default function Supervisor({ me, onSignOut }) {
                           OT (Sun)
                         </button>
                       ) : null}
+                      {m && (
+                        <button
+                          type="button"
+                          className={`sv-clear-btn${clearingId === w.id ? ' armed' : ''}`}
+                          onClick={() => handleClearMark(w)}
+                          disabled={isBusy}
+                          title="Remove this mark back to Unmarked"
+                        >
+                          {clearingId === w.id ? 'Confirm?' : 'Clear'}
+                        </button>
+                      )}
                     </div>
                   )}
                 </div>
