@@ -224,6 +224,41 @@ export default function Supervisor({ me, onSignOut }) {
     return () => { alive = false; };
   }, [date]);
 
+  // Live silent sync with Admin changes every 12s & on tab focus (paused while modals/busy active)
+  useEffect(() => {
+    const canSync = () =>
+      !document.hidden &&
+      !modal && !clockingOut && !editing && !adding && !closing && !editingShift &&
+      busyIds.size === 0;
+    const syncAttendance = () => {
+      if (!canSync()) return;
+      Promise.all([api.attendance(date), api.closed(date).catch(() => null)])
+        .then(([a, c]) => {
+          const m = {};
+          const sUpdates = {};
+          for (const r of a.records || []) {
+            m[r.worker_id] = r;
+            if (r.site) sUpdates[r.worker_id] = r.site;
+          }
+          setMarks(m);
+          if (Object.keys(sUpdates).length > 0) {
+            setSites((prev) => ({ ...prev, ...sUpdates }));
+          }
+          if (c) {
+            setClosed(Boolean(c.closed));
+            setClosedAt(c.closedAt || null);
+          }
+        })
+        .catch(() => {});
+    };
+    const timer = setInterval(syncAttendance, 12000);
+    window.addEventListener('focus', syncAttendance);
+    return () => {
+      clearInterval(timer);
+      window.removeEventListener('focus', syncAttendance);
+    };
+  }, [date, modal, clockingOut, editing, adding, closing, editingShift, busyIds.size]);
+
   async function handleSiteChange(workerId, newSite) {
     setSites((prev) => ({ ...prev, [workerId]: newSite }));
     try {
@@ -274,7 +309,9 @@ export default function Supervisor({ me, onSignOut }) {
         is_late: isLate ? 1 : 0,
         ot_type: otType,
         site: workerSite,
+        recorded_by: 'supervisor',
         recorded_at: now,
+        updated_at: now,
         time_in: timeIn,
         time_out: timeOut,
         duty_hours: res?.hours?.duty ?? (otType ? 0 : defaultWorkHrs),
@@ -341,7 +378,9 @@ export default function Supervisor({ me, onSignOut }) {
           leave_type: leaveType,
           notes: notes || `Annual Leave (${startDate} to ${endDate})`,
           is_late: 0,
+          recorded_by: 'supervisor',
           recorded_at: now,
+          updated_at: now,
           time_in: null,
           time_out: null,
         };
@@ -397,7 +436,9 @@ export default function Supervisor({ me, onSignOut }) {
           ot_type: bulkOtType,
           site: sites[w.id] || null,
           is_late: 0,
+          recorded_by: 'supervisor',
           recorded_at: now,
+          updated_at: now,
           time_in: bulkTimeIn,
           time_out: bulkTimeOut,
           duty_hours: r?.hours?.duty ?? (bulkOtType ? 0 : defaultWorkHrs),
@@ -769,17 +810,30 @@ export default function Supervisor({ me, onSignOut }) {
                                 ? '☀️ OT (Sun)'
                                 : m.ot_type === 'holiday'
                                   ? '🎉 OT (Hol)'
-                                  : '⏰ Late Present')
+                                  : (m.ot_type === 'weekly_off' || m.ot_type === 'saturday')
+                                    ? '📅 OT (Sat)'
+                                    : '⏰ Late Present')
                             : (m.status === 'no_work'
                               ? '⚪ No Work'
                               : `✕ ${LEAVES.find((l) => l[0] === (m.leave_type || 'unspecified'))?.[1] || 'Absent'}`)}
                         </span>
                       )}
+                      {m?.recorded_by === 'admin' && (
+                        <span className="att-src-badge is-admin sv-admin-badge" title="This attendance entry was marked or changed by Admin">
+                          🛡 Changed by Admin
+                          {(m.updated_at || m.recorded_at)
+                            ? ` · ${new Date(m.updated_at || m.recorded_at).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}`
+                            : ''}
+                        </span>
+                      )}
+                      {m?.recorded_by === 'admin' && m?.notes && (
+                        <div className="sv-admin-note">Admin note: {m.notes}</div>
+                      )}
                       {m && m.status === 'present' && (m.ot_type || Number(m.overtime_hours) > 0) && (
                         <div className="sv-time-row">
                           {m.ot_type ? (
                             <span className={`sv-time-badge ot ${m.ot_type === 'holiday' ? 'ot-badge-hol' : 'ot-badge-sun'}`}>
-                              {m.overtime_hours || 0}h {m.ot_type === 'holiday' ? 'Holiday OT' : 'Sunday OT'}
+                              {m.overtime_hours || 0}h {m.ot_type === 'holiday' ? 'Holiday OT' : (m.ot_type === 'weekly_off' || m.ot_type === 'saturday') ? 'Saturday OT' : 'Sunday OT'}
                             </span>
                           ) : (
                             Number(m.overtime_hours) > 0 && <span className="sv-time-badge ot">+{m.overtime_hours}h OT</span>

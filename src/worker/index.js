@@ -796,8 +796,13 @@ app.get('/api/attendance', async (c) => {
   if (!validDate(date)) return c.json({ error: 'bad date' }, 400);
   const sb = c.get('sb');
   let { data, error } = await sb.from('attendance')
-    .select('worker_id, status, leave_type, notes, is_late, recorded_at, time_in, time_out, total_hours, lunch_hours, duty_hours, overtime_hours, daily_wage, overtime_wage')
+    .select('worker_id, status, leave_type, notes, is_late, recorded_by, recorded_at, updated_at, time_in, time_out, total_hours, lunch_hours, duty_hours, overtime_hours, daily_wage, overtime_wage')
     .eq('date', date);
+  if (error) {
+    ({ data, error } = await sb.from('attendance')
+      .select('worker_id, status, leave_type, notes, is_late, recorded_by, recorded_at, updated_at')
+      .eq('date', date));
+  }
   if (error) {
     ({ data, error } = await sb.from('attendance')
       .select('worker_id, status, leave_type, notes, is_late, recorded_at')
@@ -837,11 +842,13 @@ app.get('/api/attendance', async (c) => {
       if (r.overtime_wage === null || r.overtime_wage === undefined) r.overtime_wage = td.overtime_wage;
       if (td.ot_type) r.ot_type = td.ot_type;
       if (td.site) r.site = td.site;
-      if (td.site) r.site = td.site;
+      if (td.recorded_by) r.recorded_by = td.recorded_by;
+      if (td.updated_at) r.updated_at = td.updated_at;
     }
     if (!r.ot_type && r.status === 'present') {
       if (r.notes?.includes('Sunday Overtime')) r.ot_type = 'sunday';
       else if (r.notes?.includes('Holiday Overtime')) r.ot_type = 'holiday';
+      else if (r.notes?.includes('Weekly Off') || r.notes?.includes('Saturday OT')) r.ot_type = 'weekly_off';
     }
   }
   return c.json({ records: data, lastSites });
@@ -930,6 +937,7 @@ app.post('/api/attendance', async (c) => {
   }
 
   const now = new Date().toISOString();
+  const actor = role === 'admin' ? 'admin' : 'supervisor';
   // If status is 'no_work', map to dbStatus: 'absent' and dbLeaveType: 'no_work'
   // for seamless compatibility with PostgreSQL attendance_status_check constraint ('present', 'absent').
   const dbStatus = status === 'no_work' ? 'absent' : status;
@@ -938,7 +946,7 @@ app.post('/api/attendance', async (c) => {
   const row = {
     worker_id: workerId, date, status: dbStatus,
     leave_type: dbLeaveType, notes,
-    recorded_by: role === 'admin' ? 'admin' : 'supervisor', recorded_at: now, updated_at: now,
+    recorded_by: actor, recorded_at: now, updated_at: now,
     is_late: isLate,
   };
   if (timeIn) row.time_in = timeIn;
@@ -962,7 +970,7 @@ app.post('/api/attendance', async (c) => {
 
   let { error } = await sb.from('attendance').upsert(row, { onConflict: 'worker_id,date' });
   if (error) {
-    const basic = { worker_id: workerId, date, status: dbStatus, leave_type: dbLeaveType, notes, recorded_by: 'supervisor', recorded_at: now, updated_at: now, is_late: isLate };
+    const basic = { worker_id: workerId, date, status: dbStatus, leave_type: dbLeaveType, notes, recorded_by: actor, recorded_at: now, updated_at: now, is_late: isLate };
     ({ error } = await sb.from('attendance').upsert(basic, { onConflict: 'worker_id,date' }));
   }
   if (error) return c.json({ error: error.message }, 500);
@@ -974,6 +982,8 @@ app.post('/api/attendance', async (c) => {
     if (curMeta?.value) try { curData = JSON.parse(curMeta.value); } catch {}
     const updatedMeta = {
       ...curData,
+      recorded_by: actor,
+      updated_at: now,
       time_in: timeIn,
       time_out: timeOut,
       ...(wageCalc ? {
@@ -1006,25 +1016,23 @@ app.post('/api/attendance', async (c) => {
     await sb.from('meta').upsert({ key: metaKey, value: JSON.stringify(updatedMeta) });
   }
   if (status === 'absent' || status === 'no_work') {
-    if (wageCalc) {
-      await sb.from('meta').upsert({
-        key: `time:${workerId}:${date}`,
-        value: JSON.stringify({
-          time_in: null,
-          time_out: null,
-          total_hours: wageCalc.hours.total,
-          lunch_hours: 0,
-          duty_hours: wageCalc.hours.duty,
-          overtime_hours: 0,
-          daily_wage: wageCalc.wages.dailyWage,
-          overtime_wage: 0,
-          daily_lunch_allow: wageCalc.dailyLunchAllow || 0,
-          leave_type: leaveType,
-        }),
-      });
-    } else {
-      await sb.from('meta').delete().eq('key', `time:${workerId}:${date}`);
-    }
+    await sb.from('meta').upsert({
+      key: `time:${workerId}:${date}`,
+      value: JSON.stringify({
+        recorded_by: actor,
+        updated_at: now,
+        time_in: null,
+        time_out: null,
+        total_hours: wageCalc ? wageCalc.hours.total : 0,
+        lunch_hours: 0,
+        duty_hours: wageCalc ? wageCalc.hours.duty : 0,
+        overtime_hours: 0,
+        daily_wage: wageCalc ? wageCalc.wages.dailyWage : 0,
+        overtime_wage: 0,
+        daily_lunch_allow: wageCalc ? (wageCalc.dailyLunchAllow || 0) : 0,
+        leave_type: dbLeaveType,
+      }),
+    });
   }
 
   let emailSent = false;
@@ -1039,6 +1047,8 @@ app.post('/api/attendance', async (c) => {
   return c.json({
     ok: true,
     emailSent,
+    recordedBy: actor,
+    updatedAt: now,
     hours: wageCalc?.hours || null,
     wages: wageCalc?.wages || null,
     timeIn,
@@ -1155,8 +1165,25 @@ app.post('/api/attendance/leave-range', async (c) => {
     }
   }
 
+  const actor = role === 'admin' ? 'admin' : 'supervisor';
   for (const d of dates) {
-    await sb.from('meta').delete().eq('key', `time:${workerId}:${d}`);
+    await sb.from('meta').upsert({
+      key: `time:${workerId}:${d}`,
+      value: JSON.stringify({
+        recorded_by: actor,
+        updated_at: now,
+        time_in: null,
+        time_out: null,
+        total_hours: 0,
+        lunch_hours: 0,
+        duty_hours: 0,
+        overtime_hours: 0,
+        daily_wage: 0,
+        overtime_wage: 0,
+        daily_lunch_allow: 0,
+        leave_type: leaveType,
+      }),
+    });
   }
 
   const env = getEnv(c);
@@ -1277,11 +1304,15 @@ app.post('/api/attendance/clock-out', async (c) => {
   if (outMins <= inMins) return c.json({ error: 'Out time must be after in time' }, 400);
 
   const wageCalc = await calculateAttendanceWages(sb, workerId, date, timeIn, timeOut, otType);
+  const now = new Date().toISOString();
+  const actor = role === 'admin' ? 'admin' : 'supervisor';
 
   await sb.from('meta').upsert({
     key: metaKey,
     value: JSON.stringify({
       ...timeData,
+      recorded_by: actor,
+      updated_at: now,
       time_in: timeIn,
       time_out: timeOut,
       total_hours: wageCalc.hours.total,
@@ -1305,11 +1336,15 @@ app.post('/api/attendance/clock-out', async (c) => {
       overtime_hours: wageCalc.hours.overtime,
       daily_wage: wageCalc.wages.dailyWage,
       overtime_wage: wageCalc.wages.overtimeWage,
+      recorded_by: actor,
+      updated_at: now,
     }).eq('worker_id', workerId).eq('date', date);
   } catch {}
 
   return c.json({
     ok: true,
+    recordedBy: actor,
+    updatedAt: now,
     hours: wageCalc.hours,
     wages: wageCalc.wages,
     timeIn,
@@ -2237,7 +2272,7 @@ app.get('/api/admin/attendance-details', async (c) => {
 
   const [{ data: workers }, recordsRes, { data: holidayRows }, { data: extraMeta }, { data: timeMeta }, shiftConfig] = await Promise.all([
     sb.from('workers').select('id, name, department').eq('active', true).order('name'),
-    fetchAllRows(() => sb.from('attendance').select('worker_id, date, status, leave_type, is_late, notes, time_in, time_out, duty_hours, overtime_hours').gte('date', start).lte('date', effectiveEnd).order('date').order('worker_id')),
+    fetchAllRows(() => sb.from('attendance').select('worker_id, date, status, leave_type, is_late, notes, recorded_by, updated_at, time_in, time_out, duty_hours, overtime_hours').gte('date', start).lte('date', effectiveEnd).order('date').order('worker_id')),
     sb.from('holidays').select('date, name, type').gte('date', start).lte('date', effectiveEnd),
     fetchAllRows(() => sb.from('meta').select('key, value').like('key', 'worker_extra:%').order('key')),
     fetchAllRows(() => buildTimeMetaQuery(sb, monthPrefixes)),
@@ -2245,6 +2280,9 @@ app.get('/api/admin/attendance-details', async (c) => {
   ]);
   let records = recordsRes?.data;
   if (recordsRes?.error) {
+    ({ data: records } = await fetchAllRows(() => sb.from('attendance').select('worker_id, date, status, leave_type, is_late, notes, recorded_by, updated_at').gte('date', start).lte('date', effectiveEnd).order('date').order('worker_id')));
+  }
+  if (!records) {
     ({ data: records } = await fetchAllRows(() => sb.from('attendance').select('worker_id, date, status, leave_type, is_late, notes').gte('date', start).lte('date', effectiveEnd).order('date').order('worker_id')));
   }
 
@@ -2293,6 +2331,8 @@ app.get('/api/admin/attendance-details', async (c) => {
       timeOut: r.time_out || null,
       dutyHours: r.duty_hours,
       overtimeHours: r.overtime_hours,
+      recordedBy: r.recorded_by || null,
+      updatedAt: r.updated_at || null,
     };
   }
 
@@ -2389,6 +2429,8 @@ app.get('/api/admin/attendance-details', async (c) => {
         site,
         otType: tv?.ot_type || null,
         notes: rec.notes || '',
+        recordedBy: tv?.recorded_by || rec.recordedBy || null,
+        updatedAt: tv?.updated_at || rec.updatedAt || null,
       };
     }
 

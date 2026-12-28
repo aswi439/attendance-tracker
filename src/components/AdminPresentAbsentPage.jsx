@@ -823,6 +823,7 @@ export default function AdminPresentAbsentPage({ yearsList, onAttendanceChanged 
                       ? ` · ${selectedCell.rec.dutyHours || 0}h Duty${selectedCell.rec.overtimeHours ? ` + ${selectedCell.rec.overtimeHours}h OT` : ''}`
                       : ''}
                     {selectedCell.rec?.site ? ` · Site: ${selectedCell.rec.site}` : ''}
+                    {selectedCell.rec?.recordedBy === 'admin' ? ' · Changed by Admin' : selectedCell.rec?.recordedBy === 'supervisor' ? ' · Marked by Supervisor' : ''}
                     {selectedCell.rec?.notes ? ` · "${selectedCell.rec.notes}"` : ''}
                   </span>
                 </div>
@@ -899,11 +900,22 @@ export default function AdminPresentAbsentPage({ yearsList, onAttendanceChanged 
                           </span>
                         </td>
                         <td>
-                          <span className={`pa-badge status-${st}`}>
-                            <i className="pa-dot" />
-                            {getStatusLabel(rec)}
-                            {otTag && <span className="pa-ot-tag">{otTag}</span>}
-                          </span>
+                          <div style={{ display: 'flex', flexDirection: 'column', gap: 4, alignItems: 'flex-start' }}>
+                            <span className={`pa-badge status-${st}`}>
+                              <i className="pa-dot" />
+                              {getStatusLabel(rec)}
+                              {otTag && <span className="pa-ot-tag">{otTag}</span>}
+                              {!otTag && (rec?.otType === 'weekly_off' || rec?.otType === 'saturday') && (
+                                <span className="pa-ot-tag">Saturday OT</span>
+                              )}
+                            </span>
+                            {rec?.recordedBy === 'admin' && (
+                              <span className="att-src-badge is-admin">Changed by Admin</span>
+                            )}
+                            {rec?.recordedBy === 'supervisor' && (
+                              <span className="att-src-badge is-supervisor">Marked by Supervisor</span>
+                            )}
+                          </div>
                         </td>
                         <td className="pa-mono-cell">
                           {rec?.timeIn || rec?.timeOut

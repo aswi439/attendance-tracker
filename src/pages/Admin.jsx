@@ -12,6 +12,7 @@ import { computeWorkerPayroll, computeWorkerOverhead, computeWorkerGratuity, get
 import { getCalendarYears, getUaeHolidaysForYear, MAX_CALENDAR_DATE } from '../utils/uaeHolidays.js';
 
 const AdminPresentAbsentPage = lazy(() => import('../components/AdminPresentAbsentPage.jsx'));
+const AdminMarkAttendancePage = lazy(() => import('../components/AdminMarkAttendancePage.jsx'));
 const AdminAnalyticsPage = lazy(() => import('../components/AdminAnalyticsPage.jsx'));
 
 async function loadPdfTools() {
@@ -45,7 +46,7 @@ const DEFAULT_16_WORKERS = [
   { id: 'W016', name: 'Michael Kumarimannan', department: 'Masonry', worker_type: 'company', designation: 'Brick Layer', doj: '2022-05-21', dob: '1990-11-23', presentDays: 26, totalDutyHours: 208, totalOvertimeHours: 20, totalWage: 1200, duty_rate_hr: 0 },
 ];
 
-const ADMIN_NAV_KEYS = ['dashboard', 'presence', 'employees', 'analytics', 'payroll', 'manage', 'holidays', 'supervisors'];
+const ADMIN_NAV_KEYS = ['dashboard', 'mark', 'presence', 'employees', 'analytics', 'payroll', 'manage', 'holidays', 'supervisors'];
 
 const ADMIN_NAV_ITEMS = [
   {
@@ -57,6 +58,19 @@ const ADMIN_NAV_ITEMS = [
         <rect x="14" y="3" width="7" height="7" rx="1.5" />
         <rect x="14" y="14" width="7" height="7" rx="1.5" />
         <rect x="3" y="14" width="7" height="7" rx="1.5" />
+      </svg>
+    ),
+  },
+  {
+    label: 'Mark Attendance',
+    fx: 'glow',
+    icon: (
+      <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        <rect x="3" y="4" width="18" height="18" rx="2" />
+        <line x1="16" y1="2" x2="16" y2="6" />
+        <line x1="8" y1="2" x2="8" y2="6" />
+        <line x1="3" y1="10" x2="21" y2="10" />
+        <path d="M9 16l2 2 4-4" />
       </svg>
     ),
   },
@@ -983,6 +997,22 @@ export default function Admin({ me, onSignOut, initialTab = 'dashboard' }) {
       </div>
 
       </>}
+
+      {activeTab === 'mark' && (
+        <Suspense fallback={<div className="spin" />}>
+          <AdminMarkAttendancePage
+            onAttendanceChanged={() => {
+              overviewCacheRef.current.clear();
+              api.overview(year, month, todayStr())
+                .then((d) => {
+                  overviewCacheRef.current.set(`${year}-${month || 'ALL'}`, d);
+                  setData(d);
+                })
+                .catch(() => {});
+            }}
+          />
+        </Suspense>
+      )}
 
       {activeTab === 'presence' && (
         <Suspense fallback={<div className="spin" />}>
