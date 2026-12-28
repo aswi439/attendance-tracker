@@ -1861,7 +1861,7 @@ export default function Admin({ me, onSignOut, initialTab = 'dashboard' }) {
                       <tbody>
                         {archivedWorkers.map((aw) => (
                           <tr key={aw.id}>
-                            <td><strong>{aw.name}</strong></td>
+                            <td><strong className="ad-worker-name">{aw.name}</strong></td>
                             <td><span className="ad-worker-id">{aw.id}</span></td>
                             <td>{aw.department || '–'}</td>
                             <td>

@@ -2388,7 +2388,7 @@ html[data-theme="dark"] .roster-row.just-marked { animation-name: justMarkedDark
 html[data-theme="dark"] .tbl th { color: var(--gray-500); border-bottom-color: var(--gray-200); }
 html[data-theme="dark"] .tbl td { border-bottom-color: var(--gray-200); color: #B8C4D8; }
 html[data-theme="dark"] .tbl tbody tr:hover td { background: #0F1D32; }
-html[data-theme="dark"] .tbl .name { color: #E8EDF7; }
+html[data-theme="dark"] .tbl .name { color: #FFFFFF; font-weight: 900; }
 html[data-theme="dark"] .month-tbl td.name { color: #E8EDF7; }
 html[data-theme="dark"] .month-tbl tfoot td { border-top-color: var(--gray-200); }
 
@@ -4499,8 +4499,8 @@ html[data-theme="light"] .sv-page .sv-date-badge .sv-date-badge-pill {
   min-width: 0;
 }
 .sv-page .sv-row-name {
-  font-size: 20px;
-  font-weight: 800;
+  font-size: 20.5px;
+  font-weight: 900;
   color: #FFFFFF;
   display: flex;
   align-items: center;
@@ -4509,7 +4509,7 @@ html[data-theme="light"] .sv-page .sv-date-badge .sv-date-badge-pill {
   letter-spacing: -0.015em;
 }
 .sv-page .sv-name-text {
-  font-weight: 800;
+  font-weight: 900;
 }
 .sv-page .sv-edit-btn {
   appearance: none;
@@ -6687,11 +6687,11 @@ html[data-theme="light"] .ad-search-clear {
 }
 
 .ad-card .tbl .name {
-  font-weight: 800;
+  font-weight: 900;
   color: #FFFFFF;
-  font-size: 17.5px;
+  font-size: 18.5px;
   line-height: 1.25;
-  letter-spacing: -0.012em;
+  letter-spacing: -0.015em;
 }
 
 .ad-card .tbl .dep {
@@ -6702,17 +6702,17 @@ html[data-theme="light"] .ad-search-clear {
 }
 
 .ad-card .tbl td strong {
-  font-weight: 800;
+  font-weight: 900;
   color: #FFFFFF;
-  font-size: 16px;
+  font-size: 17px;
 }
 
 /* Dedicated styles for Employee Directory Table */
 .ad-worker-name {
-  font-size: 17.5px;
-  font-weight: 800;
+  font-size: 18.5px;
+  font-weight: 900;
   color: #FFFFFF;
-  letter-spacing: -0.012em;
+  letter-spacing: -0.015em;
 }
 .ad-worker-id {
   font-size: 13.5px;
@@ -9736,10 +9736,10 @@ html[data-theme="light"] .ad-card .tbl td.th-col-worker strong,
 html[data-theme="light"] .ad-card .tbl td.th-col-name strong,
 html[data-theme="light"] .tbl td.th-col-worker strong,
 html[data-theme="light"] .tbl td.th-col-name strong {
-  color: #090D16 !important;
-  font-weight: 800 !important;
-  font-size: 17.5px !important;
-  letter-spacing: -0.012em !important;
+  color: #020617 !important;
+  font-weight: 900 !important;
+  font-size: 18.5px !important;
+  letter-spacing: -0.015em !important;
 }
 
 html[data-theme="light"] .ad-card .tbl .dep,
@@ -10162,9 +10162,9 @@ html[data-theme="light"] .sv-row-name,
 html[data-theme="light"] .sv-page .sv-row-name,
 html[data-theme="light"] .sv-name-text,
 html[data-theme="light"] .sv-page .sv-name-text {
-  color: #090D16 !important;
-  font-weight: 800 !important;
-  font-size: 20px !important;
+  color: #020617 !important;
+  font-weight: 900 !important;
+  font-size: 20.5px !important;
   letter-spacing: -0.015em !important;
 }
 
