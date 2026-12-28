@@ -4499,7 +4499,7 @@ html[data-theme="light"] .sv-page .sv-date-badge .sv-date-badge-pill {
   min-width: 0;
 }
 .sv-page .sv-row-name {
-  font-size: 19px;
+  font-size: 20px;
   font-weight: 800;
   color: #FFFFFF;
   display: flex;
@@ -6689,9 +6689,9 @@ html[data-theme="light"] .ad-search-clear {
 .ad-card .tbl .name {
   font-weight: 800;
   color: #FFFFFF;
-  font-size: 16.5px;
+  font-size: 17.5px;
   line-height: 1.25;
-  letter-spacing: -0.01em;
+  letter-spacing: -0.012em;
 }
 
 .ad-card .tbl .dep {
@@ -6709,10 +6709,10 @@ html[data-theme="light"] .ad-search-clear {
 
 /* Dedicated styles for Employee Directory Table */
 .ad-worker-name {
-  font-size: 16.5px;
+  font-size: 17.5px;
   font-weight: 800;
   color: #FFFFFF;
-  letter-spacing: -0.01em;
+  letter-spacing: -0.012em;
 }
 .ad-worker-id {
   font-size: 13.5px;
@@ -9738,8 +9738,8 @@ html[data-theme="light"] .tbl td.th-col-worker strong,
 html[data-theme="light"] .tbl td.th-col-name strong {
   color: #090D16 !important;
   font-weight: 800 !important;
-  font-size: 16.5px !important;
-  letter-spacing: -0.01em !important;
+  font-size: 17.5px !important;
+  letter-spacing: -0.012em !important;
 }
 
 html[data-theme="light"] .ad-card .tbl .dep,
@@ -10164,7 +10164,7 @@ html[data-theme="light"] .sv-name-text,
 html[data-theme="light"] .sv-page .sv-name-text {
   color: #090D16 !important;
   font-weight: 800 !important;
-  font-size: 19px !important;
+  font-size: 20px !important;
   letter-spacing: -0.015em !important;
 }
 
