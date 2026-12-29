@@ -91,18 +91,13 @@ export default function Supervisor({ me, onSignOut }) {
   const [today, setToday] = useState(todayStr());
   const [date, setDate] = useState(todayStr());
   const minSupDate = addDaysIso(today, -SUPERVISOR_BACKFILL_DAYS);
+  const isOutsideSupWindow = date > today || date < minSupDate;
 
-  // Keep supervisor's 7-day window aligned with midnight rollover without overriding a chosen day inside the window
+  // Keep today synced with midnight rollover without yanking supervisors away from a browsed date
   useEffect(() => {
     const tick = () => {
       const currentToday = todayStr();
-      const curMin = addDaysIso(currentToday, -SUPERVISOR_BACKFILL_DAYS);
       setToday((prev) => (prev !== currentToday ? currentToday : prev));
-      setDate((prev) => {
-        if (prev > currentToday) return currentToday;
-        if (prev < curMin) return curMin;
-        return prev;
-      });
     };
     const timer = setInterval(tick, 30000);
     return () => clearInterval(timer);
@@ -110,10 +105,10 @@ export default function Supervisor({ me, onSignOut }) {
 
   const pickSupervisorDate = useCallback((nextIso) => {
     if (!nextIso) return;
-    if (nextIso > today) setDate(today);
-    else if (nextIso < minSupDate) setDate(minSupDate);
+    if (nextIso > MAX_CALENDAR_DATE) setDate(MAX_CALENDAR_DATE);
+    else if (nextIso < '2020-01-01') setDate('2020-01-01');
     else setDate(nextIso);
-  }, [today, minSupDate]);
+  }, []);
   const [workers, setWorkers] = useState([]);
   const [marks, setMarks] = useState({});
   const [companies, setCompanies] = useState([]);
@@ -266,7 +261,7 @@ export default function Supervisor({ me, onSignOut }) {
   }, [date, modal, clockingOut, editing, adding, closing, editingShift, clearingId, busyIds.size]);
 
   async function handleClearMark(worker) {
-    if (closed) return;
+    if (closed || isOutsideSupWindow) return;
     if (clearingId !== worker.id) {
       setClearingId(worker.id);
       clearTimeout(clearConfirmTimer.current);
@@ -330,7 +325,7 @@ export default function Supervisor({ me, onSignOut }) {
   }
 
   async function save(worker, status, leaveType = null, notes = null, isLate = false, otType = null) {
-    if (closed) return;
+    if (closed || isOutsideSupWindow) return;
     const prevMark = marks[worker.id] || null;
     const defaultStart = shiftConfig?.shift_start || '07:00';
     const defaultEnd = shiftConfig?.shift_end || '16:00';
@@ -417,7 +412,7 @@ export default function Supervisor({ me, onSignOut }) {
   }
 
   async function saveLeaveRange(worker, { startDate, endDate, leaveType, notes }) {
-    if (closed) return;
+    if (closed || isOutsideSupWindow) return;
     addBusy(worker.id);
     try {
       const res = await api.markLeaveRange({
@@ -466,7 +461,7 @@ export default function Supervisor({ me, onSignOut }) {
   }, [date, isSpecialDay]);
 
   async function markAllPresent() {
-    if (closed) return;
+    if (closed || isOutsideSupWindow) return;
     const unmarked = workers.filter((w) => !marks[w.id]);
     if (unmarked.length === 0) return showToast('Everyone is already marked');
     for (const w of unmarked) addBusy(w.id);
@@ -654,34 +649,34 @@ export default function Supervisor({ me, onSignOut }) {
           <h1 className="sv-greeting">{getGreeting()}, <span className="ad-user-highlight">Supervisor</span></h1>
           <p className="sv-date-label">{new Date(date + 'T00:00:00Z').toLocaleDateString('en-AE', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' })}</p>
         </div>
-        <div className="sv-date-picker-wrap" title={`Supervisors can mark or edit attendance for the last 7 days (${minSupDate} to ${today})`}>
+        <div className="sv-date-picker-wrap" title={`Browse any date (2020–2037). Supervisors can mark/edit the last 7 days (${minSupDate} to ${today}).`}>
           <div className="sv-date-stepper">
             <button
               type="button"
               className="sv-date-step-btn"
               onClick={() => pickSupervisorDate(addDaysIso(date, -1))}
-              disabled={date <= minSupDate}
+              disabled={date <= '2020-01-01'}
               aria-label="Previous day"
-              title={date <= minSupDate ? 'Oldest editable day (7-day window)' : 'Previous day'}
+              title="Previous day"
             >
               ‹
             </button>
             <input
               type="date"
               className="sv-date-pick-7d"
-              min={minSupDate}
-              max={today}
+              min="2020-01-01"
+              max={MAX_CALENDAR_DATE}
               value={date}
               onChange={(e) => pickSupervisorDate(e.target.value)}
-              aria-label="Select attendance date (last 7 days)"
+              aria-label="Select attendance date (2020 to 2037)"
             />
             <button
               type="button"
               className="sv-date-step-btn"
               onClick={() => pickSupervisorDate(addDaysIso(date, 1))}
-              disabled={date >= today}
+              disabled={date >= MAX_CALENDAR_DATE}
               aria-label="Next day"
-              title={date >= today ? 'Cannot mark future dates' : 'Next day'}
+              title="Next day"
             >
               ›
             </button>
@@ -698,7 +693,11 @@ export default function Supervisor({ me, onSignOut }) {
               </button>
             )}
           </div>
-          <span className="sv-date-window-note">7-day access · {minSupDate.slice(5)} to {today.slice(5)}</span>
+          <span className={`sv-date-window-note${isOutsideSupWindow ? ' is-readonly' : ''}`}>
+            {isOutsideSupWindow
+              ? `View only · Editable: ${minSupDate.slice(5)} to ${today.slice(5)}`
+              : `7-day edit access · ${minSupDate.slice(5)} to ${today.slice(5)}`}
+          </span>
         </div>
       </div>
 
@@ -728,7 +727,15 @@ export default function Supervisor({ me, onSignOut }) {
         </div>
       )}
 
-      {/* Closed banner */}
+      {/* Closed / View-only banner */}
+      {isOutsideSupWindow && !closed && (
+        <div className="sv-holiday company">
+          <span>📅</span>
+          <span>
+            <strong>View-Only Date ({date})</strong> — You can browse any date through 2037. Marking/editing in the Supervisor portal is restricted to the last 7 days (<strong>{minSupDate}</strong> to <strong>{today}</strong>); use the Admin portal to mark or edit other dates.
+          </span>
+        </div>
+      )}
       {closed && (
         <div className="sv-closed">
           <span>🔒</span>
@@ -813,9 +820,15 @@ export default function Supervisor({ me, onSignOut }) {
           <div className="sv-roster-head">
           <div>
             <h2 className="sv-roster-title">Daily Roster</h2>
-            <p className="sv-roster-sub">{closed ? 'This day has been closed. No further changes can be made.' : 'Tap Present, Late or Absent for each worker.'}</p>
+            <p className="sv-roster-sub">
+              {closed
+                ? 'This day has been closed. No further changes can be made.'
+                : isOutsideSupWindow
+                  ? 'Viewing outside the 7-day Supervisor edit window (read-only).'
+                  : 'Tap Present, Late, Absent, No Work or Full OT for each worker.'}
+            </p>
           </div>
-          {!closed && (
+          {!closed && !isOutsideSupWindow && (
             <div className="sv-roster-actions">
               {canAddWorker && (
                 <button className="sv-btn sv-btn-add" onClick={() => setAdding(true)}>
@@ -883,7 +896,7 @@ export default function Supervisor({ me, onSignOut }) {
               const isBusy = busyIds.has(w.id);
               const justMarked = justMarkedIds.has(w.id);
               return (
-                <div className={`sv-row${closed ? ' locked' : ''}${justMarked ? ' just-marked' : ''}`} key={w.id}>
+                <div className={`sv-row${(closed || isOutsideSupWindow) ? ' locked' : ''}${justMarked ? ' just-marked' : ''}`} key={w.id}>
                   <div className="sv-row-left">
                     <div className="sv-avatar" aria-hidden="true">
                       {w.name ? w.name.trim().charAt(0).toUpperCase() : 'W'}
@@ -903,7 +916,7 @@ export default function Supervisor({ me, onSignOut }) {
                           className="sv-site-select"
                           value={sites[w.id] || ''}
                           onChange={(e) => handleSiteChange(w.id, e.target.value)}
-                          disabled={closed || isBusy || m?.status === 'absent' || m?.status === 'no_work'}
+                          disabled={closed || isOutsideSupWindow || isBusy || m?.status === 'absent' || m?.status === 'no_work'}
                           title={m?.status === 'absent' || m?.status === 'no_work' ? 'Site assignment disabled for Absent/No Work' : 'Deploy worker to client site'}
                         >
                           <option value="">No Site</option>
@@ -955,9 +968,9 @@ export default function Supervisor({ me, onSignOut }) {
                     </div>
                   </div>
                   <div
-                    className={`sv-time-cols ${m?.status === 'present' && !closed ? 'clickable' : ''}`}
-                    onClick={() => m?.status === 'present' && !closed && setClockingOut({ worker: w, mark: m })}
-                    title={m?.status === 'present' && !closed ? "Click to edit In/Out time and overtime" : undefined}
+                    className={`sv-time-cols ${m?.status === 'present' && !closed && !isOutsideSupWindow ? 'clickable' : ''}`}
+                    onClick={() => m?.status === 'present' && !closed && !isOutsideSupWindow && setClockingOut({ worker: w, mark: m })}
+                    title={m?.status === 'present' && !closed && !isOutsideSupWindow ? "Click to edit In/Out time and overtime" : undefined}
                   >
                     <div className="sv-time-col">
                       <span className="sv-time-label">IN</span>
@@ -968,7 +981,7 @@ export default function Supervisor({ me, onSignOut }) {
                       <span className={`sv-time-val${m?.time_out ? ' filled' : ''}`}>{m?.time_out || '—'}</span>
                     </div>
                   </div>
-                  {!closed && (
+                  {!closed && !isOutsideSupWindow && (
                     <div className="sv-seg">
                       <button
                         className={m?.status === 'present' && !m?.is_late && !m?.ot_type ? 'on-p' : ''}
@@ -1507,8 +1520,8 @@ function ClockOutModal({ worker, mark, date, shiftConfig, onClose, onSaved }) {
               </svg>
             </div>
             <div>
-              <h3 className="sv-tmodal-title">Edit Work Hours & Overtime</h3>
-              <p className="sv-tmodal-sub">Hours beyond 07:00 – 16:00 automatically count as Overtime.</p>
+              <h3 className="sv-tmodal-title">Edit Work Hours &amp; Overtime</h3>
+              <p className="sv-tmodal-sub">Hours beyond {defaultStart} – {defaultEnd} automatically count as Overtime.</p>
             </div>
           </div>
           <button className="sv-tmodal-close" onClick={onClose} title="Close (Esc)">
@@ -1584,7 +1597,7 @@ function ClockOutModal({ worker, mark, date, shiftConfig, onClose, onSaved }) {
                   required
                 />
               </div>
-              <span className="sv-tmodal-tc-hint">Default: 07:00 AM</span>
+              <span className="sv-tmodal-tc-hint">Default: {defaultStart}</span>
             </div>
 
             <div className="sv-tmodal-time-card out-card">
@@ -1601,7 +1614,7 @@ function ClockOutModal({ worker, mark, date, shiftConfig, onClose, onSaved }) {
                   required
                 />
               </div>
-              <span className="sv-tmodal-tc-hint">Default: 16:00 (4:00 PM)</span>
+              <span className="sv-tmodal-tc-hint">Default: {defaultEnd}</span>
             </div>
           </div>
 

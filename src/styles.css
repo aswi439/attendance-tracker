@@ -19109,6 +19109,77 @@ html[data-theme="light"] .yr-sel-opt.is-selected {
   background: linear-gradient(135deg, #0284c7, #0ea5e9);
   color: #ffffff;
 }
+
+/* ========================================================================
+   GLOBAL MODAL SCROLL & LIGHT-MODE CONTRAST FIX (Admin & Supervisor)
+   Single scroll container (.overlay) prevents wheel/touch scroll traps
+   when zoomed in or on short mobile screens.
+   ======================================================================== */
+.overlay {
+  display: flex !important;
+  align-items: flex-start !important;
+  justify-content: center !important;
+  overflow-y: auto !important;
+  overflow-x: hidden !important;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+  touch-action: pan-y pinch-zoom;
+  padding: 24px 14px !important;
+}
+.overlay > .modal,
+.overlay .modal.modal-annual,
+.overlay .modal.sv-time-modal,
+.overlay .modal.ps-edit-modal {
+  margin: auto !important;
+  max-height: none !important;
+  overflow-y: visible !important;
+  flex-shrink: 0;
+  touch-action: pan-y pinch-zoom;
+}
+.overlay .modal input[type="time"],
+.overlay .modal input[type="date"],
+.overlay .modal select {
+  touch-action: manipulation;
+}
+.modal.modal-annual .modal-actions {
+  position: static !important;
+  bottom: auto !important;
+}
+
+/* Light-mode modal readability (beats dark default `.overlay .modal h3`) */
+html[data-theme="light"] .overlay .modal h3,
+html[data-theme="light"] .overlay .modal .sv-tmodal-title {
+  color: #0f172a !important;
+}
+html[data-theme="light"] .overlay .modal .msub,
+html[data-theme="light"] .overlay .modal .sv-tmodal-sub {
+  color: #475569 !important;
+}
+html[data-theme="light"] .overlay .modal .input {
+  background: #ffffff;
+  border-color: #cbd5e1;
+  color: #0f172a;
+}
+html[data-theme="light"] .overlay .modal .btn.ghost {
+  border-color: #cbd5e1;
+  color: #334155;
+}
+html[data-theme="light"] .overlay .modal .btn.ghost:hover {
+  background: #f1f5f9;
+  color: #0f172a;
+}
+html[data-theme="light"] .overlay .modal:not(.sv-time-modal):not(.ps-edit-modal) {
+  background: rgba(255, 255, 255, 0.98);
+  border-color: rgba(14, 165, 233, 0.28);
+  color: #0f172a;
+}
+.sv-date-window-note.is-readonly {
+  color: #f59e0b !important;
+  font-weight: 700 !important;
+}
+html[data-theme="light"] .sv-date-window-note.is-readonly {
+  color: #b45309 !important;
+}
 @media (max-width: 640px) {
   .ad-monthly-pdf-btn {
     height: 36px;

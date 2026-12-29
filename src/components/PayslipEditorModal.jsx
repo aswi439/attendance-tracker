@@ -170,7 +170,7 @@ export default function PayslipEditorModal({
       <div
         className="modal ps-edit-modal"
         onClick={(e) => e.stopPropagation()}
-        style={{ maxWidth: 820, width: '96vw', maxHeight: '92vh', overflowY: 'auto', overflowX: 'hidden', background: '#f8fafc', color: '#0a2259', padding: 18 }}
+        style={{ maxWidth: 820, width: '96vw', overflowX: 'hidden', background: '#f8fafc', color: '#0a2259', padding: 18 }}
       >
         {/* Top Controls: Employee Switcher + Close */}
         <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 10, marginBottom: 14, paddingBottom: 12, borderBottom: '1px solid #cbd5e1', minWidth: 0 }}>

@@ -2800,7 +2800,7 @@ function EditWorkerModal({ worker, onClose, onSaved, onDelete }) {
 
   return (
     <div className="overlay" onClick={onClose}>
-      <div className="modal" onClick={e => e.stopPropagation()} style={{ maxWidth: 640, maxHeight: '90vh', overflowY: 'auto' }}>
+      <div className="modal" onClick={e => e.stopPropagation()} style={{ maxWidth: 640 }}>
         <h3>Edit Worker — {worker.id}</h3>
         <div className="msub">Update details for {worker.name}.</div>
         {error && <div className="error-msg">{error}</div>}
@@ -3006,7 +3006,7 @@ function AddWorkerModal({ onClose, onSaved }) {
 
   return (
     <div className="overlay" onClick={onClose}>
-      <div className="modal" onClick={e => e.stopPropagation()} style={{ maxWidth: 640, maxHeight: '90vh', overflowY: 'auto' }}>
+      <div className="modal" onClick={e => e.stopPropagation()} style={{ maxWidth: 640 }}>
         <h3>Add New Worker</h3>
         <div className="msub">Fill in the details for the new employee.</div>
         {error && <div className="error-msg">{error}</div>}
