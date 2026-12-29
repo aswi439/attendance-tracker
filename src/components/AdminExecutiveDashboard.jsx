@@ -1,7 +1,8 @@
 import React, { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { todayStr } from '../api.js';
-import { computeWorkerOverhead } from '../utils/payrollCalc.js';
+import { computeWorkerOverhead, getWorkerGratuityForPeriod } from '../utils/payrollCalc.js';
+import { generateMonthlyMasterPdf } from '../utils/monthlyReportPdf.js';
 import { getUaeHolidaysForYear } from '../utils/uaeHolidays.js';
 import GradientASCII from './ui/GradientASCII.jsx';
 import GradientWaves from './ui/GradientWaves.jsx';
@@ -136,6 +137,22 @@ export default function AdminExecutiveDashboard({
   const [hoveredBarIdx, setHoveredBarIdx] = useState(null);
   const [hoveredLeaveKey, setHoveredLeaveKey] = useState(null);
   const [hoveredSiteName, setHoveredSiteName] = useState(null);
+  const [monthlyPdfBusy, setMonthlyPdfBusy] = useState(false);
+  const [monthlyPdfErr, setMonthlyPdfErr] = useState('');
+
+  const handleMonthlyPdf = async () => {
+    if (!month || monthlyPdfBusy) return;
+    setMonthlyPdfBusy(true);
+    setMonthlyPdfErr('');
+    try {
+      await generateMonthlyMasterPdf({ year, month });
+    } catch (e) {
+      setMonthlyPdfErr(e?.message || 'Could not generate Monthly PDF');
+      setTimeout(() => setMonthlyPdfErr(''), 4500);
+    } finally {
+      setMonthlyPdfBusy(false);
+    }
+  };
 
   const metrics = useMemo(() => {
     const allRows = data?.rows || [];
@@ -365,21 +382,26 @@ export default function AdminExecutiveDashboard({
       companyWages = Math.round(fullCompanyWages);
       extWages = Math.round(fullExtWages);
     }
+    let fullMonthlyGratuity = 0;
     const fullFixedOverheads = scopedRows.reduce((s, r) => {
       const hrs = (r.totalDutyHours || 0) + (r.totalOvertimeHours || 0);
       const { overheadTotal } = computeWorkerOverhead(r, { mp, totalHrs: hrs });
       const housingExp = r.effectiveHousingExpense != null
         ? Math.max(0, Number(r.effectiveHousingExpense) || 0)
         : Math.max(0, Number(r.housing_expense || 0)) * mp;
+      const gratMo = getWorkerGratuityForPeriod(r, year, month).monthlyAccrual;
+      fullMonthlyGratuity += gratMo;
       return (
         s +
         overheadTotal +
         (r.totalLunchAllow || 0) +
         (r.additional_allowance || 0) * mp +
-        housingExp
+        housingExp +
+        gratMo
       );
     }, 0);
     const fixedOverheads = Math.round(fullFixedOverheads * overheadScale);
+    const fixedGratuity = Math.round(fullMonthlyGratuity * overheadScale * 100) / 100;
     const displayWages = Math.round(totalWages);
     const totalSpend = companyWages + extWages + fixedOverheads;
 
@@ -617,6 +639,7 @@ export default function AdminExecutiveDashboard({
       companyWages,
       extWages,
       fixedOverheads,
+      fixedGratuity,
       displayWages,
       totalSpend,
       chartBars,
@@ -729,22 +752,27 @@ export default function AdminExecutiveDashboard({
           <div className="ad-pill-select-wrap">
             <select
               className="ad-pill-select"
-              value={`${year}-${month}`}
-              onChange={(e) => {
-                const [y, m] = e.target.value.split('-');
-                setYear(y);
-                setMonth(m || '');
-              }}
-              aria-label="Select month and year"
+              value={month}
+              onChange={(e) => setMonth(e.target.value)}
+              aria-label="Select month"
+            >
+              <option value="">Full Year</option>
+              {Array.from({ length: 12 }, (_, i) => {
+                const m = String(i + 1).padStart(2, '0');
+                return <option key={m} value={m}>{monthName(m)}</option>;
+              })}
+            </select>
+          </div>
+
+          <div className="ad-pill-select-wrap">
+            <select
+              className="ad-pill-select"
+              value={String(year)}
+              onChange={(e) => setYear(e.target.value)}
+              aria-label="Select year"
             >
               {yearsList.map((y) => (
-                <React.Fragment key={y}>
-                  <option value={`${y}-`}>Full Year {y}</option>
-                  {Array.from({ length: 12 }, (_, i) => {
-                    const m = String(i + 1).padStart(2, '0');
-                    return <option key={`${y}-${m}`} value={`${y}-${m}`}>{monthName(m)} {y}</option>;
-                  })}
-                </React.Fragment>
+                <option key={y} value={String(y)}>{y}</option>
               ))}
             </select>
           </div>
@@ -761,6 +789,26 @@ export default function AdminExecutiveDashboard({
               <option value="contract">Ext. Manpower ({metrics.extCount})</option>
             </select>
           </div>
+
+          <button
+            type="button"
+            className="ad-monthly-pdf-btn"
+            onClick={handleMonthlyPdf}
+            disabled={!month || monthlyPdfBusy}
+            title={
+              month
+                ? `One-click PDF for ${monthName(month)} ${year}: Present/Absent Summary + Salary & UAE Gratuity + P&L Statement & Chart`
+                : 'Select a specific month (Jan–Dec) to export the Monthly PDF Report'
+            }
+          >
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+              <polyline points="14 2 14 8 20 8" />
+              <path d="M12 18v-6" />
+              <polyline points="9 15 12 18 15 15" />
+            </svg>
+            <span>{monthlyPdfBusy ? 'Generating…' : 'Monthly PDF'}</span>
+          </button>
 
           <button
             type="button"
@@ -781,6 +829,10 @@ export default function AdminExecutiveDashboard({
           </button>
         </div>
       </div>
+
+      {monthlyPdfErr && (
+        <div className="error-msg" style={{ marginBottom: 14 }}>{monthlyPdfErr}</div>
+      )}
 
       {autoJumpNotice && (
         <div className="ad-empty-month-banner" role="status">
@@ -1024,7 +1076,10 @@ export default function AdminExecutiveDashboard({
                 <strong>AED {metrics.extWages.toLocaleString()}</strong>
               </div>
 
-              <div className="ad-expense-row">
+              <div
+                className="ad-expense-row"
+                title={metrics.fixedGratuity > 0 ? `Includes AED ${metrics.fixedGratuity.toFixed(2)} UAE Monthly Gratuity Accrual` : 'Fixed overheads, lunch, housing & gratuity'}
+              >
                 <div className="ad-exp-left">
                   <span className="ad-exp-ico emerald">
                     <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -1032,7 +1087,14 @@ export default function AdminExecutiveDashboard({
                       <polyline points="2 17 12 22 22 17" />
                     </svg>
                   </span>
-                  <span>Overheads &amp; Housing</span>
+                  <span>
+                    Overheads, Housing &amp; Gratuity
+                    {metrics.fixedGratuity > 0 && (
+                      <small style={{ display: 'block', fontSize: 10.5, fontWeight: 600, opacity: 0.72, marginTop: 1 }}>
+                        Incl. AED {metrics.fixedGratuity.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} UAE gratuity
+                      </small>
+                    )}
+                  </span>
                 </div>
                 <strong>AED {metrics.fixedOverheads.toLocaleString()}</strong>
               </div>

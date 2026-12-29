@@ -452,7 +452,13 @@ export default function Supervisor({ me, onSignOut }) {
 
   const dayOfWeek = new Date(date + 'T00:00:00Z').getUTCDay();
   const isSunday = dayOfWeek === 0;
+  const isSaturday = dayOfWeek === 6;
   const isHoliday = !!todayHoliday;
+  const isSpecialDay = isHoliday || isSunday || isSaturday;
+  const [dayMode, setDayMode] = useState(() => (isSpecialDay ? 'ot' : 'normal'));
+  useEffect(() => {
+    setDayMode(isSpecialDay ? 'ot' : 'normal');
+  }, [date, isSpecialDay]);
 
   async function markAllPresent() {
     if (closed) return;
@@ -462,8 +468,13 @@ export default function Supervisor({ me, onSignOut }) {
     try {
       const bulkTimeIn = shiftConfig?.shift_start || '07:00';
       const bulkTimeOut = shiftConfig?.shift_end || '16:00';
-      const bulkOtType = isHoliday ? 'holiday' : (isSunday ? 'sunday' : null);
-      const bulkNotes = isHoliday ? `${todayHoliday?.name || 'Public'} Holiday Overtime` : (isSunday ? 'Sunday Overtime' : null);
+      const useFullOt = isSpecialDay && dayMode === 'ot';
+      const bulkOtType = useFullOt
+        ? (isHoliday ? 'holiday' : isSunday ? 'sunday' : 'weekly_off')
+        : null;
+      const bulkNotes = useFullOt
+        ? (isHoliday ? `${todayHoliday?.name || 'Public'} Holiday Overtime` : isSunday ? 'Sunday Overtime' : 'Weekly Off / Saturday OT')
+        : null;
       const responses = await Promise.all(unmarked.map((w) => api.mark({
         workerId: w.id,
         date,
@@ -501,7 +512,9 @@ export default function Supervisor({ me, onSignOut }) {
         triggerAnimation(w.id);
       });
       setMarks((prev) => ({ ...prev, ...m }));
-      const otLabel = isHoliday ? ' as Holiday Overtime' : (isSunday ? ' as Sunday Overtime' : ' present');
+      const otLabel = useFullOt
+        ? (isHoliday ? ' as Holiday Overtime' : isSunday ? ' as Sunday Overtime' : ' as Saturday OT')
+        : ' as Normal Shift';
       showToast(`✓ Marked ${unmarked.length} worker${unmarked.length > 1 ? 's' : ''}${otLabel} (${bulkTimeIn} – ${bulkTimeOut})`);
     } catch (e) {
       showToast(e.message, true);
@@ -684,11 +697,23 @@ export default function Supervisor({ me, onSignOut }) {
         </div>
       </div>
 
-      {/* Holiday banner */}
+      {/* Holiday / Weekend banner */}
       {todayHoliday && (
         <div className={`sv-holiday ${todayHoliday.type === 'company' ? 'company' : ''}`}>
           <span>{todayHoliday.type === 'company' ? '🏢' : '🎉'}</span>
-          {todayHoliday.type === 'company' ? 'Company Off Day' : 'Government Holiday'}: <strong>{todayHoliday.name}</strong>
+          {todayHoliday.type === 'company' ? 'Company Off Day' : 'Government Holiday'}: <strong>{todayHoliday.name}</strong> — choose <strong>Normal Shift</strong> or <strong>Full OT</strong> below.
+        </div>
+      )}
+      {!todayHoliday && isSunday && (
+        <div className="sv-holiday company">
+          <span>☀️</span>
+          <strong>Sunday</strong> — Use <strong>Present</strong> for Normal Shift (8h + extra OT) or <strong>OT (Sun)</strong> for Full Overtime (all net hours as OT, Duty = 0h).
+        </div>
+      )}
+      {!todayHoliday && isSaturday && (
+        <div className="sv-holiday company">
+          <span>📅</span>
+          <strong>Saturday (Weekly Off)</strong> — Use <strong>Present</strong> for Normal Shift (8h + extra OT) or <strong>OT (Sat)</strong> for Weekly Off OT (company staff keep 8h duty + full worked hrs as OT, no lunch deduction).
         </div>
       )}
 
@@ -792,7 +817,33 @@ export default function Supervisor({ me, onSignOut }) {
                   </span>
                 </button>
               )}
-              <button className="sv-btn sv-btn-primary" onClick={markAllPresent} disabled={anyBusy}><span className="sv-btn-primary-inner">Mark all present</span></button>
+              {isSpecialDay && (
+                <div className="day-mode-toggle" role="group" aria-label="Weekend or holiday calculation mode">
+                  <button
+                    type="button"
+                    className={`day-mode-btn${dayMode === 'normal' ? ' active' : ''}`}
+                    onClick={() => setDayMode('normal')}
+                    title="Mark All as Normal Shift (8h duty + hours past 8h as OT)"
+                  >
+                    Normal Shift
+                  </button>
+                  <button
+                    type="button"
+                    className={`day-mode-btn${dayMode === 'ot' ? ' active is-ot' : ''}`}
+                    onClick={() => setDayMode('ot')}
+                    title={isHoliday ? 'Mark All as Holiday Overtime' : isSunday ? 'Mark All as Sunday Overtime (all net hours as OT)' : 'Mark All as Saturday Weekly-Off OT'}
+                  >
+                    {isHoliday ? 'Full Hol OT' : isSunday ? 'Full Sun OT' : 'Full Sat OT'}
+                  </button>
+                </div>
+              )}
+              <button className="sv-btn sv-btn-primary" onClick={markAllPresent} disabled={anyBusy}>
+                <span className="sv-btn-primary-inner">
+                  {isSpecialDay && dayMode === 'ot'
+                    ? (isHoliday ? 'Mark all OT (Hol)' : isSunday ? 'Mark all OT (Sun)' : 'Mark all OT (Sat)')
+                    : 'Mark all present'}
+                </span>
+              </button>
               <button className="sv-btn sv-btn-danger" onClick={() => setClosing(true)} disabled={anyBusy || workers.length === 0}>Close day</button>
             </div>
           )}
@@ -910,7 +961,14 @@ export default function Supervisor({ me, onSignOut }) {
                   </div>
                   {!closed && (
                     <div className="sv-seg">
-                      <button className={m?.status === 'present' && !m?.is_late && !m?.ot_type ? 'on-p' : ''} onClick={() => !(m?.status === 'present' && !m?.is_late && !m?.ot_type) && save(w, 'present')} disabled={isBusy}>Present</button>
+                      <button
+                        className={m?.status === 'present' && !m?.is_late && !m?.ot_type ? 'on-p' : ''}
+                        onClick={() => !(m?.status === 'present' && !m?.is_late && !m?.ot_type) && save(w, 'present')}
+                        disabled={isBusy}
+                        title="Normal Shift — 8h regular duty + extra hours as OT"
+                      >
+                        Present
+                      </button>
                       <button className={m?.status === 'present' && m?.is_late && !m?.ot_type ? 'on-l' : ''} onClick={() => !(m?.status === 'present' && m?.is_late && !m?.ot_type) && save(w, 'present', null, null, true)} disabled={isBusy}>Late</button>
                       <button className={m?.status === 'absent' ? 'on-a' : ''} onClick={() => setModal({ worker: w })} disabled={isBusy}>Absent</button>
                       <button className={m?.status === 'no_work' ? 'on-nw' : ''} onClick={() => !(m?.status === 'no_work') && save(w, 'no_work')} disabled={isBusy}>No Work</button>
@@ -919,7 +977,7 @@ export default function Supervisor({ me, onSignOut }) {
                           className={m?.status === 'present' && m?.ot_type === 'holiday' ? 'on-oth' : ''}
                           onClick={() => !(m?.status === 'present' && m?.ot_type === 'holiday') && save(w, 'present', null, `${todayHoliday?.name || 'Public'} Holiday Overtime`, false, 'holiday')}
                           disabled={isBusy}
-                          title="Public Holiday Overtime — All hours count as Overtime"
+                          title="Public Holiday Overtime — All net worked hours count as Overtime"
                         >
                           OT (Hol)
                         </button>
@@ -928,9 +986,18 @@ export default function Supervisor({ me, onSignOut }) {
                           className={m?.status === 'present' && m?.ot_type === 'sunday' ? 'on-ots' : ''}
                           onClick={() => !(m?.status === 'present' && m?.ot_type === 'sunday') && save(w, 'present', null, 'Sunday Overtime', false, 'sunday')}
                           disabled={isBusy}
-                          title="Sunday Overtime — All hours count as Overtime"
+                          title="Sunday Full Overtime — All net worked hours count as Overtime (Duty = 0h)"
                         >
                           OT (Sun)
+                        </button>
+                      ) : isSaturday ? (
+                        <button
+                          className={m?.status === 'present' && (m?.ot_type === 'weekly_off' || m?.ot_type === 'saturday') ? 'on-ots' : ''}
+                          onClick={() => !(m?.status === 'present' && (m?.ot_type === 'weekly_off' || m?.ot_type === 'saturday')) && save(w, 'present', null, 'Weekly Off / Saturday OT', false, 'weekly_off')}
+                          disabled={isBusy}
+                          title="Saturday Weekly-Off OT — Company staff keep 8h duty + all worked hours as OT (no lunch deduction)"
+                        >
+                          OT (Sat)
                         </button>
                       ) : null}
                       {m && (
@@ -991,12 +1058,12 @@ export default function Supervisor({ me, onSignOut }) {
               overtime_hours: res.hours.overtime,
               daily_wage: res.wages.dailyWage,
               overtime_wage: res.wages.overtimeWage,
-              ot_type: res.otType || prev[clockingOut.worker.id]?.ot_type,
+              ot_type: res.otType === undefined ? prev[clockingOut.worker.id]?.ot_type : res.otType,
             },
           }));
           setClockingOut(null);
           const otSuffix = res.otType
-            ? `${res.hours.overtime}h ${res.otType === 'holiday' ? 'Holiday OT' : 'Sunday OT'}`
+            ? `${res.hours.overtime}h ${res.otType === 'holiday' ? 'Holiday OT' : (res.otType === 'weekly_off' || res.otType === 'saturday') ? 'Saturday OT' : 'Sunday OT'}`
             : `${res.hours.duty}h duty${res.hours.overtime > 0 ? `, +${res.hours.overtime}h OT` : ''}`;
           showToast(`✓ ${clockingOut.worker.name} time updated — ${otSuffix}`);
         }}
@@ -1346,11 +1413,12 @@ function ClockOutModal({ worker, mark, date, shiftConfig, onClose, onSaved }) {
   const defaultEnd = shiftConfig?.shift_end || '16:00';
   const [timeIn, setTimeIn] = useState(mark.time_in || defaultStart);
   const [timeOut, setTimeOut] = useState(mark.time_out || defaultEnd);
+  const [otType, setOtType] = useState(mark.ot_type || '');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  const isSundayOT = mark.ot_type === 'sunday';
-  const isHolidayOT = mark.ot_type === 'holiday';
-  const isWeeklyOffOT = mark.ot_type === 'weekly_off' || mark.ot_type === 'saturday';
+  const isSundayOT = otType === 'sunday';
+  const isHolidayOT = otType === 'holiday';
+  const isWeeklyOffOT = otType === 'weekly_off' || otType === 'saturday';
   const isSpecialOT = isSundayOT || isHolidayOT || isWeeklyOffOT;
 
   async function submit(e) {
@@ -1358,8 +1426,23 @@ function ClockOutModal({ worker, mark, date, shiftConfig, onClose, onSaved }) {
     setBusy(true);
     setError('');
     try {
-      const res = await api.clockOut(worker.id, date, timeOut, timeIn, mark.ot_type, todayStr());
-      onSaved({ ...res, timeIn, timeOut, otType: mark.ot_type });
+      const nextOt = otType || null;
+      const prevOt = mark.ot_type || null;
+      const res = nextOt !== prevOt
+        ? await api.mark({
+            workerId: worker.id,
+            date,
+            status: 'present',
+            isLate: Boolean(mark.is_late),
+            otType: nextOt,
+            timeIn,
+            timeOut,
+            site: mark.site || null,
+            notes: mark.notes || null,
+            today: todayStr(),
+          })
+        : await api.clockOut(worker.id, date, timeOut, timeIn, nextOt, todayStr());
+      onSaved({ ...res, timeIn, timeOut, otType: nextOt });
     } catch (err) {
       setError(err.message || 'Could not update time');
       setBusy(false);
@@ -1437,14 +1520,34 @@ function ClockOutModal({ worker, mark, date, shiftConfig, onClose, onSaved }) {
 
         {isSpecialOT && (
           <div className="sv-special-ot-banner">
-            <span className="sv-special-ot-icon">{isHolidayOT ? '🎉' : '☀️'}</span>
+            <span className="sv-special-ot-icon">{isHolidayOT ? '🎉' : isWeeklyOffOT ? '📅' : '☀️'}</span>
             <span>
-              <strong>{isHolidayOT ? 'Holiday Overtime' : 'Sunday Overtime'} Shift:</strong> All net worked hours count as Overtime (Duty = 0h).
+              <strong>
+                {isHolidayOT ? 'Holiday Overtime' : isWeeklyOffOT ? 'Saturday / Weekly Off OT' : 'Sunday Overtime'} Shift:
+              </strong>{' '}
+              {isWeeklyOffOT
+                ? 'Company staff keep 8h duty + all worked hours count as OT (no lunch deduction).'
+                : 'All net worked hours count as Overtime (Duty = 0h).'}
             </span>
           </div>
         )}
 
         <form onSubmit={submit} className="sv-tmodal-form">
+          {/* Explicit Day / Calculation Mode Selector (Normal Shift vs Full Weekend/Holiday OT) */}
+          <div className="sv-day-mode-field">
+            <label htmlFor="sv-ot-mode-select" className="sv-tmodal-tc-label">DAY / OT CALCULATION MODE</label>
+            <select
+              id="sv-ot-mode-select"
+              className="sv-day-mode-select"
+              value={otType}
+              onChange={(e) => setOtType(e.target.value)}
+            >
+              <option value="">Normal Shift (8h Duty + extra hours as OT)</option>
+              <option value="weekly_off">Saturday / Weekly Off OT (8h Duty + all worked hrs OT, no lunch)</option>
+              <option value="sunday">Sunday OT (All net worked hrs as OT, Duty = 0h)</option>
+              <option value="holiday">Holiday OT (All net worked hrs as OT, Duty = 0h)</option>
+            </select>
+          </div>
           {/* Dual Time Inputs Grid */}
           <div className="sv-tmodal-time-grid">
             <div className="sv-tmodal-time-card in-card">

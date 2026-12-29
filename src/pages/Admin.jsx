@@ -8,7 +8,8 @@ import TeamLanyardRail from '@/components/ui/team-lanyard-rail';
 import { BrandLogoHeader } from '../components/BrandIntro.jsx';
 import AdminExecutiveDashboard from '../components/AdminExecutiveDashboard.jsx';
 import PayslipEditorModal from '../components/PayslipEditorModal.jsx';
-import { computeWorkerPayroll, computeWorkerOverhead, computeWorkerGratuity, getMonthEndDateIso, resolvePayslipValues } from '../utils/payrollCalc.js';
+import { computeWorkerPayroll, computeWorkerOverhead, computeWorkerGratuity, getWorkerGratuityForPeriod, getMonthEndDateIso, resolvePayslipValues } from '../utils/payrollCalc.js';
+import { generateMonthlyMasterPdf } from '../utils/monthlyReportPdf.js';
 import { getCalendarYears, getUaeHolidaysForYear, MAX_CALENDAR_DATE } from '../utils/uaeHolidays.js';
 
 const AdminPresentAbsentPage = lazy(() => import('../components/AdminPresentAbsentPage.jsx'));
@@ -185,7 +186,7 @@ function getEffectiveHousing(r, mp = 1) {
   return Math.round(Math.max(0, Number(r?.housing_expense || 0)) * mp * 100) / 100;
 }
 
-function buildExpenseRows(eRows, mp) {
+function buildExpenseRows(eRows, mp, year, monthNum) {
   return eRows.map((r, idx) => {
     const totalHrs = (r.totalDutyHours || 0) + (r.totalOvertimeHours || 0);
     const { rov, trans, otherExp, overheadTotal } = computeWorkerOverhead(r, { mp, totalHrs });
@@ -194,7 +195,8 @@ function buildExpenseRows(eRows, mp) {
     const lunchAllow = Math.round((r.totalLunchAllow || 0) * 100) / 100;
     const addlAllow = Math.round((r.additional_allowance || 0) * mp * 100) / 100;
     const housingExp = getEffectiveHousing(r, mp);
-    const totalCostFull = Math.round(((r.totalWage || 0) + overheadTotal + lunchAllow + addlAllow + housingExp) * 100) / 100;
+    const gratuityMo = getWorkerGratuityForPeriod(r, year, monthNum).monthlyAccrual;
+    const totalCostFull = Math.round(((r.totalWage || 0) + overheadTotal + lunchAllow + addlAllow + housingExp + gratuityMo) * 100) / 100;
     return [
       idx + 1,
       r.name,
@@ -215,14 +217,15 @@ function buildExpenseRows(eRows, mp) {
       lunchAllow,
       addlAllow,
       housingExp,
+      gratuityMo,
       totalCostFull,
     ];
   });
 }
-const EXP_COLS = ['#', 'Worker', 'Type', 'Site (most freq.)', 'Designation', 'Present', 'Duty Hrs', 'OT Hrs', 'Duty Pay/Hr', 'OT Pay/Hr', 'Duty Pay', 'OT Pay', 'Total Wages', 'Room/Office/Visa', 'Transport', 'Other Expense', 'Lunch Allow', 'Addl. Allowance', 'Housing Exp.', 'Total Cost'];
+const EXP_COLS = ['#', 'Worker', 'Type', 'Site (most freq.)', 'Designation', 'Present', 'Duty Hrs', 'OT Hrs', 'Duty Pay/Hr', 'OT Pay/Hr', 'Duty Pay', 'OT Pay', 'Total Wages', 'Room/Office/Visa', 'Transport', 'Other Expense', 'Lunch Allow', 'Addl. Allowance', 'Housing Exp.', 'Gratuity/Mo', 'Total Cost'];
 
-async function downloadExpense(fmt, eRows, mp, period, year, filterLabel) {
-  const rows = buildExpenseRows(eRows, mp);
+async function downloadExpense(fmt, eRows, mp, period, year, filterLabel, monthNum = '') {
+  const rows = buildExpenseRows(eRows, mp, year, monthNum);
   const tag = filterLabel === 'all' ? 'All' : filterLabel === 'company' ? 'Company' : 'ExtWorkers';
   const fname = `Expense_${tag}_${period}_${year}`;
   const totals = EXP_COLS.map((_, ci) => {
@@ -534,6 +537,8 @@ export default function Admin({ me, onSignOut, initialTab = 'dashboard' }) {
   const [paySearch, setPaySearch] = useState('');
   const [payTypeFilter, setPayTypeFilter] = useState('all');
   const [downloadingAll, setDownloadingAll] = useState(false);
+  const [generatingMasterPdf, setGeneratingMasterPdf] = useState(false);
+  const [masterPdfErr, setMasterPdfErr] = useState('');
   const [payslipOverrides, setPayslipOverrides] = useState({});
   const [editingPayslip, setEditingPayslip] = useState(null); // { initialWorkerId, workers }
 
@@ -1049,7 +1054,8 @@ export default function Admin({ me, onSignOut, initialTab = 'dashboard' }) {
         const sumAdditional = eRows.reduce((s, r) => {
           const totalHrs = (r.totalDutyHours || 0) + (r.totalOvertimeHours || 0);
           const { overheadTotal } = computeWorkerOverhead(r, { mp, totalHrs });
-          return s + overheadTotal + (r.totalLunchAllow || 0) + ((r.additional_allowance || 0) * mp) + getEffectiveHousing(r, mp);
+          const gratMo = getWorkerGratuityForPeriod(r, year, month).monthlyAccrual;
+          return s + overheadTotal + (r.totalLunchAllow || 0) + ((r.additional_allowance || 0) * mp) + getEffectiveHousing(r, mp) + gratMo;
         }, 0);
         const sumTotal = sumWages + sumAdditional;
         const contractTotalAll = allRows
@@ -1060,7 +1066,8 @@ export default function Admin({ me, onSignOut, initialTab = 'dashboard' }) {
           .reduce((s, r) => s + (r.totalWage || 0) + (r.totalLunchAllow || 0) + ((r.additional_allowance || 0) * mp) + getEffectiveHousing(r, mp), 0);
         const overheadTotalAll = allRows.reduce((s, r) => {
           const totalHrs = (r.totalDutyHours || 0) + (r.totalOvertimeHours || 0);
-          return s + computeWorkerOverhead(r, { mp, totalHrs }).overheadTotal;
+          const gratMo = getWorkerGratuityForPeriod(r, year, month).monthlyAccrual;
+          return s + computeWorkerOverhead(r, { mp, totalHrs }).overheadTotal + gratMo;
         }, 0);
 
         return <>
@@ -1127,9 +1134,9 @@ export default function Admin({ me, onSignOut, initialTab = 'dashboard' }) {
                 </div>
                 <div className="ad-export-btns" style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
                   {[
-                    { label: 'PDF', cls: 'ad-btn-export-pdf', fn: () => downloadExpense('pdf', eRows, mp, monthName(month) || 'Year', year, empTypeFilter) },
-                    { label: 'CSV', cls: 'ad-btn-export-csv', fn: () => downloadExpense('csv', eRows, mp, monthName(month) || 'Year', year, empTypeFilter) },
-                    { label: 'Excel', cls: 'ad-btn-export-xlsx', fn: () => downloadExpense('xlsx', eRows, mp, monthName(month) || 'Year', year, empTypeFilter) },
+                    { label: 'PDF', cls: 'ad-btn-export-pdf', fn: () => downloadExpense('pdf', eRows, mp, monthName(month) || 'Year', year, empTypeFilter, month) },
+                    { label: 'CSV', cls: 'ad-btn-export-csv', fn: () => downloadExpense('csv', eRows, mp, monthName(month) || 'Year', year, empTypeFilter, month) },
+                    { label: 'Excel', cls: 'ad-btn-export-xlsx', fn: () => downloadExpense('xlsx', eRows, mp, monthName(month) || 'Year', year, empTypeFilter, month) },
                   ].map(b => (
                     <button key={b.label} className={`ad-btn ${b.cls}`} style={{ fontSize: 12, padding: '7px 14px' }} onClick={b.fn}>{b.label}</button>
                   ))}
@@ -1167,6 +1174,7 @@ export default function Admin({ me, onSignOut, initialTab = 'dashboard' }) {
                       <th className="num th-col-overhead">Lunch Allow</th>
                       <th className="num th-col-overhead">Addl. Allowance</th>
                       <th className="num th-col-overhead">Housing Exp.</th>
+                      <th className="num th-col-overhead" title="Monthly UAE Labor Law Gratuity accrual included in overhead">Gratuity/Mo</th>
                       <th className="num th-col-cost-total">Total Cost</th>
                     </tr>
                   </thead>
@@ -1177,7 +1185,9 @@ export default function Admin({ me, onSignOut, initialTab = 'dashboard' }) {
                       const lunchAllow = Math.round((r.totalLunchAllow || 0) * 100) / 100;
                       const addlAllow = (r.additional_allowance || 0) * mp;
                       const housingExp = getEffectiveHousing(r, mp);
-                      const totalCost = Math.round(((r.totalWage || 0) + overheadTotal + lunchAllow + addlAllow + housingExp) * 100) / 100;
+                      const gratInfo = getWorkerGratuityForPeriod(r, year, month);
+                      const gratuityMo = gratInfo.monthlyAccrual;
+                      const totalCost = Math.round(((r.totalWage || 0) + overheadTotal + lunchAllow + addlAllow + housingExp + gratuityMo) * 100) / 100;
                       const dutyPayHr = r.totalDutyHours > 0 ? ((r.totalDailyWage || 0) / r.totalDutyHours) : Number(r.duty_rate_hr || 0);
                       const otPayHr = r.totalOvertimeHours > 0 ? ((r.totalOvertimeWage || 0) / r.totalOvertimeHours) : Number(r.ot_rate || 0);
                       return (
@@ -1212,6 +1222,9 @@ export default function Admin({ me, onSignOut, initialTab = 'dashboard' }) {
                           <td className="num th-col-overhead">{lunchAllow ? lunchAllow.toLocaleString() : '–'}</td>
                           <td className="num th-col-overhead">{addlAllow ? addlAllow.toLocaleString() : '–'}</td>
                           <td className="num th-col-overhead">{housingExp ? housingExp.toLocaleString() : '–'}</td>
+                          <td className="num th-col-overhead" title={gratInfo.totalGratuity > 0 ? `Total accrued: AED ${gratInfo.totalGratuity.toFixed(2)} (${gratInfo.yearsOfService.toFixed(1)} yrs)` : 'Less than 1 year service'}>
+                            {gratuityMo > 0 ? gratuityMo.toFixed(2) : '–'}
+                          </td>
                           <td className="num th-col-cost-total"><strong>{totalCost ? totalCost.toLocaleString() : '–'}</strong></td>
                         </tr>
                       );
@@ -1240,6 +1253,7 @@ export default function Admin({ me, onSignOut, initialTab = 'dashboard' }) {
                         <td className="num th-col-overhead">{Math.round(eRows.reduce((s, r) => s + (r.totalLunchAllow || 0), 0)).toLocaleString()}</td>
                         <td className="num th-col-overhead">{Math.round(eRows.reduce((s, r) => s + (r.additional_allowance || 0) * mp, 0)).toLocaleString()}</td>
                         <td className="num th-col-overhead">{Math.round(eRows.reduce((s, r) => s + getEffectiveHousing(r, mp), 0)).toLocaleString()}</td>
+                        <td className="num th-col-overhead">{eRows.reduce((s, r) => s + getWorkerGratuityForPeriod(r, year, month).monthlyAccrual, 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
                         <td className="num th-col-cost-total"><strong>{Math.round(sumTotal).toLocaleString()}</strong></td>
                       </tr>
                     </tfoot>
@@ -1320,6 +1334,7 @@ export default function Admin({ me, onSignOut, initialTab = 'dashboard' }) {
         let footDeductions = 0;
         let footHousing = 0;
         let footLulu = 0;
+        let footGratuityMo = 0;
         let footTotalPay = 0;
         let footTotalPayExact = 0;
 
@@ -1334,6 +1349,7 @@ export default function Admin({ me, onSignOut, initialTab = 'dashboard' }) {
           footDeductions += calc.deduction;
           footHousing += calc.housingExpense;
           footLulu += calc.luluCharge;
+          footGratuityMo += grat.monthlyAccrual;
           footTotalPay += calc.netPay;
           footTotalPayExact += calc.netPayExact;
           return { w, calc, grat };
@@ -1381,6 +1397,7 @@ export default function Admin({ me, onSignOut, initialTab = 'dashboard' }) {
                 </div>
               </div>
             </div>
+            {masterPdfErr && <div className="error-msg" style={{ marginBottom: 12 }}>{masterPdfErr}</div>}
 
             {/* Payroll Card Wrapper with polished glowing glass border */}
             <div className="ad-card-wrapper">
@@ -1457,6 +1474,33 @@ export default function Admin({ me, onSignOut, initialTab = 'dashboard' }) {
                           <line x1="12" y1="15" x2="12" y2="3" />
                         </svg>
                         <span>{downloadingAll ? 'Generating PDFs...' : 'All Payslips (PDF)'}</span>
+                      </button>
+
+                      <button
+                        className="ad-monthly-pdf-btn ad-monthly-pdf-btn-compact"
+                        disabled={generatingMasterPdf}
+                        onClick={async () => {
+                          if (generatingMasterPdf) return;
+                          setGeneratingMasterPdf(true);
+                          setMasterPdfErr('');
+                          try {
+                            await generateMonthlyMasterPdf({ year: payYear, month: payMonth });
+                          } catch (e) {
+                            setMasterPdfErr(e?.message || 'Could not generate Monthly PDF');
+                            setTimeout(() => setMasterPdfErr(''), 4500);
+                          } finally {
+                            setGeneratingMasterPdf(false);
+                          }
+                        }}
+                        title={`One-click Monthly PDF for ${monthName(payMonth)} ${payYear}: Present/Absent Summary + Salary & UAE Gratuity + P&L Report & Chart`}
+                      >
+                        <svg width="14" height="14" fill="none" stroke="currentColor" strokeWidth="2.2" viewBox="0 0 24 24">
+                          <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+                          <polyline points="14 2 14 8 20 8" />
+                          <path d="M12 18v-6" />
+                          <polyline points="9 15 12 18 15 15" />
+                        </svg>
+                        <span>{generatingMasterPdf ? 'Generating…' : 'Monthly PDF'}</span>
                       </button>
 
                       <button
@@ -1573,6 +1617,7 @@ export default function Admin({ me, onSignOut, initialTab = 'dashboard' }) {
                           <th className="num th-col-wage">Deduction</th>
                           <th className="num th-col-wage">Housing</th>
                           <th className="num th-col-wage">AAE</th>
+                          <th className="num th-col-wage" title="Monthly UAE Labor Law Gratuity accrual (included in company overhead)">Gratuity/Mo</th>
                           <th className="num th-col-wage-total">Net Pay (AED)</th>
                           <th style={{ width: 190, textAlign: 'center' }}>Payslip</th>
                         </tr>
@@ -1644,6 +1689,13 @@ export default function Admin({ me, onSignOut, initialTab = 'dashboard' }) {
                               <td className="num th-col-wage">
                                 {luluCharge > 0 ? luluCharge.toFixed(2) : '–'}
                               </td>
+                              <td className="num th-col-wage" title={grat.totalGratuity > 0 ? `Total accrued: AED ${grat.totalGratuity.toFixed(2)} (${grat.yearsOfService.toFixed(1)} yrs)` : 'Less than 1 year service'}>
+                                {grat.monthlyAccrual > 0 ? (
+                                  <span style={{ color: '#38BDF8', fontWeight: 700 }}>{grat.monthlyAccrual.toFixed(2)}</span>
+                                ) : (
+                                  '–'
+                                )}
+                              </td>
                               <td className="num th-col-wage-total">
                                 <strong style={{ whiteSpace: 'nowrap' }}>AED {netPay.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</strong>
                                 {netPay !== netPayExact && (
@@ -1680,7 +1732,7 @@ export default function Admin({ me, onSignOut, initialTab = 'dashboard' }) {
                         })}
                         {filtered.length === 0 && (
                           <tr>
-                            <td colSpan={14} className="muted" style={{ textAlign: 'center', padding: '36px 12px' }}>
+                            <td colSpan={15} className="muted" style={{ textAlign: 'center', padding: '36px 12px' }}>
                               <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 8, opacity: 0.7 }}>
                                 <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5">
                                   <circle cx="11" cy="11" r="8" />
@@ -1721,6 +1773,9 @@ export default function Admin({ me, onSignOut, initialTab = 'dashboard' }) {
                             </td>
                             <td className="num th-col-wage">
                               {footLulu > 0 ? `AED ${footLulu.toFixed(2)}` : '–'}
+                            </td>
+                            <td className="num th-col-wage" style={{ color: footGratuityMo > 0 ? '#38BDF8' : 'inherit' }}>
+                              {footGratuityMo > 0 ? `AED ${footGratuityMo.toFixed(2)}` : '–'}
                             </td>
                             <td className="num th-col-wage-total">
                               <strong>AED {footTotalPay.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</strong>
@@ -2119,7 +2174,7 @@ function IncomeExpenseStatementCard({ year, month, contractTotal, companyTotal, 
         <div className="ad-card-head">
           <div>
             <h2 className="ad-card-title">Monthly Income &amp; Expense Statement — {month ? monthName(month) : 'Year'} {year}</h2>
-            <p className="ad-card-sub">Matches Excel AUTO report P&amp;L summary: Ext. Manpower + Company Salary (incl. Lunch Allow) + Overhead + Sponsor Expense vs Invoice Amount.</p>
+            <p className="ad-card-sub">Matches Excel AUTO report P&amp;L summary: Ext. Manpower + Company Salary (incl. Lunch Allow) + Overhead (incl. UAE Monthly Gratuity) + Sponsor Expense vs Invoice Amount.</p>
           </div>
           {onOpenTrends && (
             <button type="button" className="an-btn-ghost" onClick={onOpenTrends} style={{ flexShrink: 0 }}>

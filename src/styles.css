@@ -18887,6 +18887,143 @@ html[data-theme="light"] .sv-page .sv-seg .sv-clear-btn.armed {
   color: #ffffff;
 }
 
+/* One-click Monthly Executive PDF button (Dashboard / Payroll / Trends) */
+.ad-monthly-pdf-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 38px;
+  padding: 0 15px;
+  border-radius: 999px;
+  border: 1px solid rgba(16, 185, 129, 0.55);
+  background: linear-gradient(135deg, #059669, #10b981);
+  color: #ffffff;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+  box-shadow: 0 4px 16px rgba(16, 185, 129, 0.3), inset 0 1px 0 rgba(255, 255, 255, 0.28);
+  transition: transform 0.16s ease, box-shadow 0.16s ease, filter 0.16s ease, opacity 0.16s ease;
+}
+.ad-monthly-pdf-btn:hover:not(:disabled) {
+  transform: translateY(-1px);
+  filter: brightness(1.06);
+  box-shadow: 0 6px 22px rgba(16, 185, 129, 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.35);
+}
+.ad-monthly-pdf-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+  transform: none;
+}
+.ad-monthly-pdf-btn-compact {
+  height: 32px;
+  padding: 0 13px;
+  font-size: 12px;
+  border-radius: 9px;
+}
+html[data-theme="light"] .ad-monthly-pdf-btn {
+  background: linear-gradient(135deg, #047857, #059669);
+  border-color: rgba(4, 120, 87, 0.4);
+  color: #ffffff;
+}
+
+/* Weekend / Holiday Normal Shift vs Full OT Mode Toggle */
+.am-bulk-controls {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.day-mode-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 3px;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.55);
+  border: 1px solid rgba(148, 163, 184, 0.32);
+}
+html[data-theme="light"] .day-mode-toggle {
+  background: #f1f5f9;
+  border-color: #cbd5e1;
+}
+.day-mode-btn {
+  appearance: none;
+  border: 0;
+  background: transparent;
+  color: #cbd5e1;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  padding: 6px 12px;
+  border-radius: 999px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
+}
+html[data-theme="light"] .day-mode-btn {
+  color: #334155;
+}
+.day-mode-btn.active {
+  background: linear-gradient(135deg, #059669, #10b981);
+  color: #ffffff;
+  box-shadow: 0 2px 10px rgba(16, 185, 129, 0.35);
+}
+.day-mode-btn.active.is-ot {
+  background: linear-gradient(135deg, #ea580c, #f97316);
+  color: #ffffff;
+  box-shadow: 0 2px 10px rgba(249, 115, 22, 0.38);
+}
+.sv-day-mode-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-bottom: 14px;
+}
+.sv-day-mode-select {
+  width: 100%;
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid #cbd5e1;
+  background: #f8fafc;
+  color: #0f172a;
+  font: inherit;
+  font-size: 13.5px;
+  font-weight: 700;
+  cursor: pointer;
+}
+html[data-theme="dark"] .sv-day-mode-select,
+.dark .sv-day-mode-select {
+  background: #0f172a;
+  border-color: rgba(148, 163, 184, 0.35);
+  color: #f8fafc;
+  color-scheme: dark;
+}
+.sv-day-mode-select:focus {
+  outline: none;
+  border-color: #38bdf8;
+  box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.2);
+}
+@media (max-width: 640px) {
+  .ad-monthly-pdf-btn {
+    height: 36px;
+    padding: 0 13px;
+    font-size: 12.5px;
+  }
+  .am-bulk-controls {
+    width: 100%;
+  }
+  .day-mode-toggle {
+    width: 100%;
+    justify-content: space-between;
+  }
+  .day-mode-btn {
+    flex: 1 1 50%;
+    text-align: center;
+  }
+}
+
 
 
 

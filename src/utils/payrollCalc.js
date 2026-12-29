@@ -81,6 +81,28 @@ export function computeWorkerGratuity(w, asOfDateIso) {
 }
 
 /**
+ * Returns period-accurate UAE monthly gratuity accrual to include in overhead:
+ * - Single month: monthly accrual as of month-end date
+ * - Whole year (month empty/null): sum of each month's accrual (exact across 1-year anniversaries)
+ */
+export function getWorkerGratuityForPeriod(w, year, month) {
+  const y = String(year || new Date().getFullYear()).slice(0, 4);
+  if (month && Number(month) >= 1 && Number(month) <= 12) {
+    return computeWorkerGratuity(w, getMonthEndDateIso(y, month));
+  }
+  let monthlySum = 0;
+  for (let m = 1; m <= 12; m++) {
+    monthlySum += computeWorkerGratuity(w, getMonthEndDateIso(y, m)).monthlyAccrual;
+  }
+  const endInfo = computeWorkerGratuity(w, getMonthEndDateIso(y, 12));
+  return {
+    yearsOfService: endInfo.yearsOfService,
+    totalGratuity: endInfo.totalGratuity,
+    monthlyAccrual: Math.round(monthlySum * 100) / 100,
+  };
+}
+
+/**
  * Computes consistent attendance-aware payroll earnings, absent/no-work deductions,
  * and net salary for both Company (salaried) and Contract (hourly) workers.
  */

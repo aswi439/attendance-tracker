@@ -95,11 +95,14 @@ function matchesStatusFilter(worker, statusFilter, mode, dates) {
   return true;
 }
 
-async function exportPresentAbsent(fmt, { mode, periodTitle, dates, workers, filteredWorkers }) {
-  const filename = `Present_Absent_${mode}_${dates[0]}${dates.length > 1 ? `_to_${dates[dates.length - 1]}` : ''}`;
+async function exportPresentAbsent(fmt, { mode, viewLayout = 'matrix', periodTitle, dates, workers, filteredWorkers }) {
+  const isSummary = mode !== 'today' && viewLayout === 'summary';
+  const suffix = mode === 'today' ? 'daily' : (isSummary ? 'summary' : 'matrix');
+  const filename = `Present_Absent_${suffix}_${mode}_${dates[0]}${dates.length > 1 ? `_to_${dates[dates.length - 1]}` : ''}`;
 
   let headers;
   let rows;
+  let footRow = null;
   if (mode === 'today') {
     const day = dates[0];
     headers = ['#', 'ID', 'Employee', 'Department', 'Type', 'Status', 'Time In', 'Time Out', 'Duty Hrs', 'OT Hrs', 'Site', 'Notes'];
@@ -120,6 +123,57 @@ async function exportPresentAbsent(fmt, { mode, periodTitle, dates, workers, fil
         rec?.notes || '',
       ];
     });
+  } else if (isSummary) {
+    headers = [
+      '#', 'ID', 'Employee', 'Department', 'Type', 'Primary Site',
+      'Present', 'On-Time', 'Late', 'Absent', 'No Work', 'Unmarked',
+      'ML', 'Annual', 'Other Leaves', 'Duty Hrs', 'OT Hrs', 'Rate %',
+    ];
+    let totP = 0, totOn = 0, totLt = 0, totA = 0, totNw = 0, totUn = 0;
+    let totMl = 0, totAn = 0, totOth = 0, totDuty = 0, totOt = 0;
+    rows = filteredWorkers.map((w, idx) => {
+      const s = w.summary || {};
+      const lv = w.leaves || {};
+      const otherLv = (lv.emergency || 0) + (lv.work_related || 0) + (lv.casual || 0) + (lv.unpaid || 0) + (lv.unspecified || 0);
+      totP += s.present || 0;
+      totOn += s.onTime || 0;
+      totLt += s.late || 0;
+      totA += s.absent || 0;
+      totNw += s.noWork || 0;
+      totUn += s.unmarked || 0;
+      totMl += lv.ml || 0;
+      totAn += lv.annual || 0;
+      totOth += otherLv;
+      totDuty += Number(s.totalDutyHours) || 0;
+      totOt += Number(s.totalOvertimeHours) || 0;
+      return [
+        idx + 1,
+        w.id,
+        w.name,
+        w.department || '–',
+        w.worker_type === 'contract' ? 'Contract' : 'Company',
+        w.primarySite || '–',
+        s.present || 0,
+        s.onTime || 0,
+        s.late || 0,
+        s.absent || 0,
+        s.noWork || 0,
+        s.unmarked || 0,
+        lv.ml || 0,
+        lv.annual || 0,
+        otherLv,
+        Number((s.totalDutyHours || 0).toFixed(1)),
+        Number((s.totalOvertimeHours || 0).toFixed(1)),
+        s.attendancePct != null ? `${s.attendancePct}%` : '–',
+      ];
+    });
+    const totRate = totP + totA > 0 ? `${((totP / (totP + totA)) * 100).toFixed(1)}%` : '–';
+    footRow = [
+      '', '', `Total (${filteredWorkers.length})`, '', '', '',
+      totP, totOn, totLt, totA, totNw, totUn,
+      totMl, totAn, totOth,
+      Number(totDuty.toFixed(1)), Number(totOt.toFixed(1)), totRate,
+    ];
   } else {
     headers = [
       '#', 'ID', 'Employee', 'Department', 'Type',
@@ -145,9 +199,10 @@ async function exportPresentAbsent(fmt, { mode, periodTitle, dates, workers, fil
   }
 
   if (fmt === 'csv') {
+    const csvRows = footRow ? [...rows, footRow] : rows;
     const csvLines = [
       headers.join(','),
-      ...rows.map((r) => r.map((c) => `"${String(c).replace(/"/g, '""')}"`).join(',')),
+      ...csvRows.map((r) => r.map((c) => `"${String(c).replace(/"/g, '""')}"`).join(',')),
     ];
     const blob = new Blob(['\uFEFF' + csvLines.join('\n')], { type: 'text/csv;charset=utf-8;' });
     const a = document.createElement('a');
@@ -160,9 +215,10 @@ async function exportPresentAbsent(fmt, { mode, periodTitle, dates, workers, fil
 
   if (fmt === 'xlsx') {
     const XLSX = await import('xlsx');
-    const ws = XLSX.utils.aoa_to_sheet([headers, ...rows]);
+    const sheetData = footRow ? [headers, ...rows, footRow] : [headers, ...rows];
+    const ws = XLSX.utils.aoa_to_sheet(sheetData);
     const wb = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(wb, ws, 'Present & Absent');
+    XLSX.utils.book_append_sheet(wb, ws, isSummary ? 'Employee Summary' : 'Present & Absent');
     XLSX.writeFile(wb, `${filename}.xlsx`);
     return;
   }
@@ -173,13 +229,21 @@ async function exportPresentAbsent(fmt, { mode, periodTitle, dates, workers, fil
   ]);
   const doc = new jsPDF({ orientation: 'landscape' });
   doc.setFontSize(13);
-  doc.text(`Present & Absent Report — ${periodTitle}`, 14, 15);
+  doc.text(
+    isSummary
+      ? `Present & Absent Employee Summary — ${periodTitle}`
+      : `Present & Absent Report — ${periodTitle}`,
+    14,
+    15
+  );
   autoTable(doc, {
     head: [headers],
     body: rows,
+    ...(footRow ? { foot: [footRow] } : {}),
     startY: 22,
-    styles: { fontSize: mode === 'month' ? 5.5 : 7, cellPadding: 1.5 },
+    styles: { fontSize: isSummary ? 7 : (mode === 'month' ? 5.5 : 7), cellPadding: isSummary ? 2 : 1.5 },
     headStyles: { fillColor: [10, 26, 74] },
+    ...(footRow ? { footStyles: { fillColor: [226, 232, 240], textColor: [15, 23, 42], fontStyle: 'bold' } } : {}),
   });
   doc.save(`${filename}.pdf`);
 }
@@ -681,6 +745,7 @@ export default function AdminPresentAbsentPage({ yearsList, onAttendanceChanged 
                     disabled={loading || derived.filteredWorkers.length === 0}
                     onClick={() => exportPresentAbsent(b.fmt, {
                       mode,
+                      viewLayout,
                       periodTitle: activeRange.title,
                       dates: derived.dates,
                       workers: derived.workers,

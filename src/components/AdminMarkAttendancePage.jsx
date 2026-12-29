@@ -182,6 +182,11 @@ export default function AdminMarkAttendancePage({ onAttendanceChanged }) {
   const isSunday = dayOfWeek === 0;
   const isSaturday = dayOfWeek === 6;
   const isHoliday = Boolean(holiday);
+  const isSpecialDay = isHoliday || isSunday || isSaturday;
+  const [dayMode, setDayMode] = useState(() => (isSpecialDay ? 'ot' : 'normal'));
+  useEffect(() => {
+    setDayMode(isSpecialDay ? 'ot' : 'normal');
+  }, [date, isSpecialDay]);
 
   const defaultStart = shiftConfig?.shift_start || '07:00';
   const defaultEnd = shiftConfig?.shift_end || '16:00';
@@ -320,14 +325,17 @@ export default function AdminMarkAttendancePage({ onAttendanceChanged }) {
       showToast('Everyone is already marked for this date');
       return;
     }
-    const otType = isHoliday ? 'holiday' : isSunday ? 'sunday' : isSaturday ? 'weekly_off' : null;
-    const notes = isHoliday
-      ? `${holiday?.name || 'Public'} Holiday Overtime`
-      : isSunday
-        ? 'Sunday Overtime'
-        : isSaturday
-          ? 'Weekly Off / Saturday OT'
-          : null;
+    const useFullOt = isSpecialDay && dayMode === 'ot';
+    const otType = useFullOt
+      ? (isHoliday ? 'holiday' : isSunday ? 'sunday' : 'weekly_off')
+      : null;
+    const notes = useFullOt
+      ? (isHoliday
+        ? `${holiday?.name || 'Public'} Holiday Overtime`
+        : isSunday
+          ? 'Sunday Overtime'
+          : 'Weekly Off / Saturday OT')
+      : null;
     for (const w of unmarked) addBusy(w.id);
     try {
       const responses = await Promise.all(
@@ -367,7 +375,9 @@ export default function AdminMarkAttendancePage({ onAttendanceChanged }) {
         };
       });
       setMarks((prev) => ({ ...prev, ...nextMarks }));
-      const modeLbl = isHoliday ? 'Holiday OT' : isSunday ? 'Sunday OT' : isSaturday ? 'Saturday OT' : 'Present';
+      const modeLbl = useFullOt
+        ? (isHoliday ? 'Holiday OT' : isSunday ? 'Sunday OT' : 'Saturday OT')
+        : 'Normal Shift (Present)';
       showToast(`Marked ${unmarked.length} worker${unmarked.length > 1 ? 's' : ''} as ${modeLbl}`);
       notifyParent();
     } catch (e) {
@@ -478,13 +488,13 @@ export default function AdminMarkAttendancePage({ onAttendanceChanged }) {
       {!holiday && isSunday && (
         <div className="am-banner sunday">
           <span>☀️</span>
-          <span><strong>Sunday</strong> — All worked hours can be marked as <strong>OT (Sun)</strong>.</span>
+          <span><strong>Sunday</strong> — Choose <strong>Normal Shift</strong> (8h + extra OT) or <strong>OT (Sun)</strong> (all net worked hours as OT, Duty = 0h).</span>
         </div>
       )}
       {!holiday && isSaturday && (
         <div className="am-banner saturday">
           <span>📅</span>
-          <span><strong>Saturday (Weekly Off)</strong> — Use <strong>OT (Sat)</strong> to log weekly-off overtime (company staff keep 8h duty + full OT hrs).</span>
+          <span><strong>Saturday (Weekly Off)</strong> — Choose <strong>Normal Shift</strong> (8h + extra OT) or <strong>OT (Sat)</strong> (company staff keep 8h duty + full worked hrs as OT, no lunch deduction).</span>
         </div>
       )}
       {closed && (
@@ -569,24 +579,46 @@ export default function AdminMarkAttendancePage({ onAttendanceChanged }) {
                 No 7-day limit for Admin. Shift default: <strong>{defaultStart} – {defaultEnd}</strong> ({defaultWorkHrs}h work / {shiftConfig.lunch_hours ?? 1}h lunch). Click IN/OUT on any present worker to edit hours or Saturday/Sunday/Holiday OT.
               </p>
             </div>
-            <button
-              type="button"
-              className="ad-btn ad-btn-primary am-bulk-btn"
-              onClick={markAllPresent}
-              disabled={loading || stats.unmarked === 0 || busyIds.size > 0}
-            >
-              <span className="ad-btn-primary-inner">
-                {stats.unmarked === 0
-                  ? 'All Marked ✓'
-                  : isHoliday
-                    ? `Mark All OT (Hol) (${stats.unmarked})`
-                    : isSunday
-                      ? `Mark All OT (Sun) (${stats.unmarked})`
-                      : isSaturday
-                        ? `Mark All OT (Sat) (${stats.unmarked})`
-                        : `Mark All Present (${stats.unmarked})`}
-              </span>
-            </button>
+            <div className="am-bulk-controls">
+              {isSpecialDay && (
+                <div className="day-mode-toggle" role="group" aria-label="Weekend or holiday calculation mode">
+                  <button
+                    type="button"
+                    className={`day-mode-btn${dayMode === 'normal' ? ' active' : ''}`}
+                    onClick={() => setDayMode('normal')}
+                    title="Mark All as Normal Shift (8h duty + hours beyond 8h as OT)"
+                  >
+                    Normal Shift
+                  </button>
+                  <button
+                    type="button"
+                    className={`day-mode-btn${dayMode === 'ot' ? ' active is-ot' : ''}`}
+                    onClick={() => setDayMode('ot')}
+                    title={isHoliday ? 'Mark All as Holiday Overtime' : isSunday ? 'Mark All as Sunday Overtime (all net hours as OT)' : 'Mark All as Saturday Weekly-Off OT'}
+                  >
+                    {isHoliday ? 'Full Hol OT' : isSunday ? 'Full Sun OT' : 'Full Sat OT'}
+                  </button>
+                </div>
+              )}
+              <button
+                type="button"
+                className="ad-btn ad-btn-primary am-bulk-btn"
+                onClick={markAllPresent}
+                disabled={loading || stats.unmarked === 0 || busyIds.size > 0}
+              >
+                <span className="ad-btn-primary-inner">
+                  {stats.unmarked === 0
+                    ? 'All Marked ✓'
+                    : isSpecialDay && dayMode === 'ot'
+                      ? (isHoliday
+                        ? `Mark All OT (Hol) (${stats.unmarked})`
+                        : isSunday
+                          ? `Mark All OT (Sun) (${stats.unmarked})`
+                          : `Mark All OT (Sat) (${stats.unmarked})`)
+                      : `Mark All Present (${stats.unmarked})`}
+                </span>
+              </button>
+            </div>
           </div>
 
           <div className="pa-filters-stack">
@@ -741,6 +773,7 @@ export default function AdminMarkAttendancePage({ onAttendanceChanged }) {
                           className={isRegPresent ? 'on-p' : ''}
                           onClick={() => saveMark(w, 'present')}
                           disabled={isBusy}
+                          title="Normal Shift — 8h regular duty + extra hours as OT"
                         >
                           Present
                         </button>

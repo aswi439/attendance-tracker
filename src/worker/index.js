@@ -3146,6 +3146,7 @@ app.get('/api/admin/analytics', async (c) => {
       department: w.department || 'General',
       worker_type: workerType,
       designation: desig,
+      doj: ex.doj || null,
       basic_salary: Number(ex.basic_salary ?? w.basic_salary ?? 0) || 0,
       allowance: Number(ex.allowance ?? w.allowance ?? 0) || 0,
       lunch_allowance: Number(ex.lunch_allowance ?? 0) || 0,

@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState, useCallback, useRef } from 'react';
 import { api, todayStr } from '../api.js';
-import { getDaysInYearMonth, getMonthEndDateIso } from '../utils/payrollCalc.js';
+import { computeWorkerGratuity, getDaysInYearMonth, getMonthEndDateIso } from '../utils/payrollCalc.js';
+import { generateMonthlyMasterPdf } from '../utils/monthlyReportPdf.js';
 import { MAX_CALENDAR_DATE, getCalendarYears } from '../utils/uaeHolidays.js';
 import { TurnoverBarChart, MultiSeriesChart, DonutShareChart, formatMetricValue } from './AnalyticsCharts.jsx';
 
@@ -269,6 +270,23 @@ export default function AdminAnalyticsPage({ yearsList = [], initialYear, initia
   const [savingStmt, setSavingStmt] = useState(false);
   const [stmtMsg, setStmtMsg] = useState('');
   const [stmtErr, setStmtErr] = useState('');
+  const [masterPdfBusy, setMasterPdfBusy] = useState(false);
+
+  const handleMasterPdf = async () => {
+    if (masterPdfBusy) return;
+    const targetYm = isFullSingleMonth ? activeYm : (startDate || today).slice(0, 7);
+    const [y, m] = targetYm.split('-');
+    if (!y || !m) return;
+    setMasterPdfBusy(true);
+    setStmtErr('');
+    try {
+      await generateMonthlyMasterPdf({ year: y, month: m });
+    } catch (ex) {
+      setStmtErr(ex?.message || 'Could not generate Monthly PDF');
+    } finally {
+      setMasterPdfBusy(false);
+    }
+  };
 
   // Sync if user picks another month/year from outside? Keep local control responsive after mount.
   const { startDate, endDate, periodLabel, isFullSingleMonth, activeYm } = useMemo(() => {
@@ -589,7 +607,8 @@ export default function AdminAnalyticsPage({ yearsList = [], initialYear, initia
   }, [payload, isFullSingleMonth, activeYm, draftSites, statementSiteNames, startDate, endDate, workerMap, siteFilter]);
 
   // Allocate per-worker effective monthly housing expense (override ?? worker default)
-  // prorated across overlapping days in [startDate, endDate] and split across attended sites.
+  // AND monthly UAE Labor Law gratuity accrual prorated across overlapping days in [startDate, endDate]
+  // and split across attended sites into Other Expense / Overhead.
   const housingAllocations = useMemo(() => {
     const bySite = {};
     const byMonth = {};
@@ -598,15 +617,17 @@ export default function AdminAnalyticsPage({ yearsList = [], initialYear, initia
     const byStaffType = {};
     const byDay = {};
     let total = 0;
+    let housingTotal = 0;
+    let gratuityTotal = 0;
 
     const workersList = payload?.workers || [];
     const activeMonths = payload?.activeMonths || [];
     const overridesByMonth = payload?.housingOverridesByMonth || {};
     if (!workersList.length || !activeMonths.length) {
-      return { bySite, byMonth, byWorker, byDept, byStaffType, byDay, total: 0 };
+      return { bySite, byMonth, byWorker, byDept, byStaffType, byDay, total: 0, housingTotal: 0, gratuityTotal: 0 };
     }
 
-    // Index each worker's attended sites per month so housing distributes proportionally to site shifts
+    // Index each worker's attended sites per month so overhead add-ons distribute proportionally to site shifts
     const workerMonthSites = {};
     const workerMonthAllSites = {};
     for (const r of payload?.records || []) {
@@ -646,9 +667,12 @@ export default function AdminAnalyticsPage({ yearsList = [], initialYear, initia
         const monthlyHousing = ovVal != null && ovVal !== '' && Number.isFinite(Number(ovVal))
           ? Math.max(0, Number(ovVal))
           : Math.max(0, Number(w.housing_expense) || 0);
-        if (monthlyHousing <= 0) continue;
+        const monthlyGratuity = computeWorkerGratuity(w, moEnd).monthlyAccrual;
+        if (monthlyHousing <= 0 && monthlyGratuity <= 0) continue;
 
-        const amt = monthlyHousing * ratio;
+        const housingAmt = monthlyHousing * ratio;
+        const gratuityAmt = monthlyGratuity * ratio;
+        const amt = housingAmt + gratuityAmt;
         const wKey = `${w.id}:${ym}`;
         const siteCounts = workerMonthSites[wKey] || workerMonthAllSites[wKey] || null;
         const siteEntries = siteCounts ? Object.entries(siteCounts) : [['Unassigned Site', 1]];
@@ -656,7 +680,8 @@ export default function AdminAnalyticsPage({ yearsList = [], initialYear, initia
 
         for (const [sName, cnt] of siteEntries) {
           if (siteFilter !== 'ALL' && sName !== siteFilter) continue;
-          const share = amt * (cnt / sumVisits);
+          const weight = cnt / sumVisits;
+          const share = amt * weight;
           bySite[sName] = (bySite[sName] || 0) + share;
           byMonth[ym] = (byMonth[ym] || 0) + share;
           byWorker[w.id] = (byWorker[w.id] || 0) + share;
@@ -665,6 +690,8 @@ export default function AdminAnalyticsPage({ yearsList = [], initialYear, initia
           const stKey = isContract ? 'Ext. Manpower' : 'Company Staff';
           byStaffType[stKey] = (byStaffType[stKey] || 0) + share;
           total += share;
+          housingTotal += housingAmt * weight;
+          gratuityTotal += gratuityAmt * weight;
 
           if (ovDays > 0) {
             const perDay = share / ovDays;
@@ -678,7 +705,17 @@ export default function AdminAnalyticsPage({ yearsList = [], initialYear, initia
       }
     }
 
-    return { bySite, byMonth, byWorker, byDept, byStaffType, byDay, total };
+    return {
+      bySite,
+      byMonth,
+      byWorker,
+      byDept,
+      byStaffType,
+      byDay,
+      total,
+      housingTotal: round2(housingTotal),
+      gratuityTotal: round2(gratuityTotal),
+    };
   }, [payload, startDate, endDate, staffFilter, deptFilter, workerFilter, siteFilter]);
 
   // Monthly Income & Expense Statement rows (per site) + Grand Total
@@ -1733,6 +1770,15 @@ export default function AdminAnalyticsPage({ yearsList = [], initialYear, initia
                 </button>
               )}
               <div className="an-export-group">
+                <button
+                  type="button"
+                  className="ad-monthly-pdf-btn ad-monthly-pdf-btn-compact"
+                  onClick={handleMasterPdf}
+                  disabled={masterPdfBusy}
+                  title="One-click Monthly PDF: Present/Absent Summary + Salary & UAE Gratuity + P&L Statement & Chart"
+                >
+                  {masterPdfBusy ? 'Generating…' : 'Monthly PDF'}
+                </button>
                 <button type="button" className="ad-btn ad-btn-export-pdf" onClick={() => exportStatement('pdf')}>PDF</button>
                 <button type="button" className="ad-btn ad-btn-export-csv" onClick={() => exportStatement('csv')}>CSV</button>
                 <button type="button" className="ad-btn ad-btn-export-xlsx" onClick={() => exportStatement('xlsx')}>Excel</button>
@@ -1853,7 +1899,21 @@ export default function AdminAnalyticsPage({ yearsList = [], initialYear, initia
               </div>
 
               <div className="an-formula-note">
-                Overhead allocated daily per active roster row: <code>(Room/Office/Visa + Transport) ÷ days in month</code> — matches Excel <strong>NOV - 2026</strong>. Negative Balance drops cleanly below <code>AED 0</code> on the chart below.
+                Overhead allocated daily per active roster row: <code>(Room/Office/Visa + Transport) ÷ days in month</code> — matches Excel <strong>NOV - 2026</strong>.
+                {(housingAllocations.gratuityTotal > 0 || housingAllocations.housingTotal > 0) && (
+                  <>
+                    {' '}<strong>Other Exp.</strong> also includes{' '}
+                    {housingAllocations.gratuityTotal > 0 && (
+                      <><code>AED {housingAllocations.gratuityTotal.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</code> UAE Monthly Gratuity accrual</>
+                    )}
+                    {housingAllocations.gratuityTotal > 0 && housingAllocations.housingTotal > 0 && ' + '}
+                    {housingAllocations.housingTotal > 0 && (
+                      <><code>AED {housingAllocations.housingTotal.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</code> Housing Expense</>
+                    )}
+                    .
+                  </>
+                )}{' '}
+                Negative Balance drops cleanly below <code>AED 0</code> on the chart below.
               </div>
 
               <div className="an-turnover-box">
