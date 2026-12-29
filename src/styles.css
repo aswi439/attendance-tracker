@@ -19249,6 +19249,112 @@ html[data-theme="light"] .sv-date-window-note.is-readonly {
   }
 }
 
+/* ═══════════════════════════════════════════════════════════════════════════
+ * Lock topbar / hero filter controls steadily to the RIGHT side on desktop
+ * so switching Daily/Today ↔ Weekly ↔ Monthly ↔ Year ↔ Custom never wraps
+ * or jumps controls down to the left side.
+ * ═══════════════════════════════════════════════════════════════════════════ */
+@media (min-width: 961px) {
+  .ad-exec-topbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 18px;
+    flex-wrap: nowrap;
+  }
+  .ad-exec-topbar > .ad-welcome {
+    flex: 1 1 0%;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    justify-content: center;
+    gap: 3px;
+    padding: 2px 0 6px;
+    margin-bottom: 0;
+    flex-wrap: nowrap;
+  }
+  .ad-exec-topbar > .ad-welcome .ad-greeting {
+    margin: 0;
+    white-space: nowrap;
+  }
+  .ad-exec-topbar > .ad-welcome .ad-period {
+    margin: 0;
+    line-height: 1.35;
+  }
+  .ad-exec-topbar > .ad-exec-controls,
+  .ad-exec-topbar > .am-date-controls {
+    flex: 0 0 auto;
+    margin-left: auto;
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 10px;
+  }
+  /* Present / Absent & Mark Attendance: single unwavering right-side row */
+  .pa-page-root .ad-exec-controls,
+  .am-page-root .am-date-controls {
+    flex-wrap: nowrap;
+  }
+  .pa-page-root .pa-period-stepper {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    flex-shrink: 0;
+  }
+  /* Consistent capsule width so Today / Week / Month toggle never nudges sideways */
+  .pa-page-root .pa-date-capsule {
+    min-width: 248px;
+    justify-content: space-between;
+    flex-wrap: nowrap;
+  }
+  /* Dashboard: keep right-aligned even if narrow laptops wrap action buttons */
+  .ad-exec-root:not(.pa-page-root):not(.am-page-root) .ad-exec-controls {
+    justify-content: flex-end;
+    flex-wrap: wrap;
+    max-width: 68%;
+  }
+  /* Trends page hero controls pinned cleanly right */
+  .an-hero-row {
+    flex-wrap: nowrap;
+    align-items: center;
+    gap: 20px;
+  }
+  .an-hero-row > div:first-child {
+    flex: 1 1 0%;
+    min-width: 0;
+  }
+  .an-hero-row > .an-period-controls {
+    flex: 0 0 auto;
+    align-items: flex-end;
+    margin-left: auto;
+  }
+  .an-hero-row .an-date-row {
+    justify-content: flex-end;
+    flex-wrap: nowrap;
+  }
+  /* Card headers across Workers, Payroll, Present/Absent, Manage Workers, Holidays, Supervisors */
+  .ad-card-head > .ad-header-actions {
+    margin-left: auto;
+    justify-content: flex-end;
+  }
+}
+
+/* Keep Dashboard right-aligned controls on one crisp full row on <= 1440px when tight */
+@media (min-width: 961px) and (max-width: 1460px) {
+  .ad-exec-root:not(.pa-page-root):not(.am-page-root) .ad-exec-topbar {
+    flex-wrap: wrap;
+    align-items: flex-end;
+    gap: 12px 18px;
+  }
+  .ad-exec-root:not(.pa-page-root):not(.am-page-root) .ad-exec-controls {
+    max-width: 100%;
+    justify-content: flex-end;
+    margin-left: auto;
+  }
+}
+
+
 
 
 
