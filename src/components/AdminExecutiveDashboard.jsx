@@ -1057,7 +1057,7 @@ export default function AdminExecutiveDashboard({
                       <circle cx="9" cy="7" r="4" />
                     </svg>
                   </span>
-                  <span>Company Staff Wages ({metrics.companyCount})</span>
+                  <span>Company Wages ({metrics.companyCount})</span>
                 </div>
                 <strong>AED {metrics.companyWages.toLocaleString()}</strong>
               </div>
@@ -1071,14 +1071,14 @@ export default function AdminExecutiveDashboard({
                       <path d="M4 15v-3a8 8 0 0 1 16 0v3" />
                     </svg>
                   </span>
-                  <span>Ext. Manpower Wages ({metrics.extCount})</span>
+                  <span>Ext. Wages ({metrics.extCount})</span>
                 </div>
                 <strong>AED {metrics.extWages.toLocaleString()}</strong>
               </div>
 
               <div
                 className="ad-expense-row"
-                title={metrics.fixedGratuity > 0 ? `Includes AED ${metrics.fixedGratuity.toFixed(2)} UAE Monthly Gratuity Accrual` : 'Fixed overheads, lunch, housing & gratuity'}
+                title={metrics.fixedGratuity > 0 ? `Includes Housing + AED ${metrics.fixedGratuity.toFixed(2)} UAE Monthly Gratuity Accrual` : 'Fixed overheads, lunch, housing & gratuity'}
               >
                 <div className="ad-exp-left">
                   <span className="ad-exp-ico emerald">
@@ -1088,10 +1088,10 @@ export default function AdminExecutiveDashboard({
                     </svg>
                   </span>
                   <span>
-                    Overheads, Housing &amp; Gratuity
+                    Overheads &amp; Gratuity
                     {metrics.fixedGratuity > 0 && (
                       <small style={{ display: 'block', fontSize: 10.5, fontWeight: 600, opacity: 0.72, marginTop: 1 }}>
-                        Incl. AED {metrics.fixedGratuity.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} UAE gratuity
+                        Housing &amp; AED {metrics.fixedGratuity.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} gratuity
                       </small>
                     )}
                   </span>
