@@ -189,8 +189,8 @@ export function drawPayslipPage(doc, assets, w, monthLabel, year, mp = 1, isFirs
 
   doc.setTextColor(...NAVY);
   setFont('bold');
-  doc.setFontSize(10.8);
-  doc.text(String(doj || '–'), x(504), y(255), { align: 'center', baseline: 'middle', maxWidth: x(102) });
+  doc.setFontSize(10.0);
+  doc.text(String(doj || '–'), x(482), y(254.5), { baseline: 'middle', maxWidth: x(88) });
 
   doc.setTextColor(...NAVY);
   setFont('bold');
@@ -220,7 +220,7 @@ export function drawPayslipPage(doc, assets, w, monthLabel, year, mp = 1, isFirs
   // Row 2: Overtime Hours (y = 362..391 -> 376.5)
   drawRow(y(376.5), `${otHrs.toFixed(1)} hrs`, `${otRate.toFixed(2)} /hr`, otPay.toFixed(2));
   // Row 3: Leave (y = 391..419 -> 405.5)
-  drawRow(y(405.5), `${leaveDays} days`, '–', '–', false);
+  drawRow(y(405.5), `${leaveDays} ${leaveDays === 1 ? 'day' : 'days'}`, '–', '–', false);
 
   // Row 5: EARNINGS Basic (y = 447..475 -> 461.5)
   drawRow(y(461.5), isContract && basic === 0 ? '–' : 'Monthly', isContract && basic === 0 ? '–' : basic.toFixed(2), basic.toFixed(2));
@@ -277,9 +277,11 @@ export function drawPayslipPage(doc, assets, w, monthLabel, year, mp = 1, isFirs
   const rPay = y(869.5);
   doc.setTextColor(...NAVY);
   setFont('bold');
-  doc.setFontSize(10.5);
-  doc.text(pv.paidIn, x(103), rPay, { baseline: 'middle', maxWidth: x(150) });
-  setFont('bold');
-  doc.text(pv.wpsProvider === '–' ? 'AL ANSARI EXCHANGE' : pv.wpsProvider, x(322), rPay, { baseline: 'middle', maxWidth: x(150) });
+  doc.setFontSize(10.4);
+  doc.text(pv.paidIn, x(103), rPay, { baseline: 'middle', maxWidth: x(142) });
+  doc.setFontSize(9.4);
+  const wpsLabel = pv.wpsProvider === '–' ? 'AL ANSARI EXCHANGE' : pv.wpsProvider;
+  doc.text(wpsLabel, x(319), rPay, { baseline: 'middle', maxWidth: x(136) });
+  doc.setFontSize(10.4);
   doc.text(pv.referenceNo, x(551), rPay, { baseline: 'middle', maxWidth: x(135) });
 }
