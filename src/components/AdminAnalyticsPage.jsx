@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState, useCallback, useRef } from 'react'
 import { api, todayStr } from '../api.js';
 import { computeWorkerGratuity, getDaysInYearMonth, getMonthEndDateIso } from '../utils/payrollCalc.js';
 import { generateMonthlyMasterPdf } from '../utils/monthlyReportPdf.js';
+import { generateMonthlyMasterExcel } from '../utils/monthlyReportExcel.js';
 import { MAX_CALENDAR_DATE, getCalendarYears } from '../utils/uaeHolidays.js';
 import { TurnoverBarChart, MultiSeriesChart, DonutShareChart, formatMetricValue } from './AnalyticsCharts.jsx';
 import YearSelect from './YearSelect.jsx';
@@ -272,6 +273,7 @@ export default function AdminAnalyticsPage({ yearsList = [], initialYear, initia
   const [stmtMsg, setStmtMsg] = useState('');
   const [stmtErr, setStmtErr] = useState('');
   const [masterPdfBusy, setMasterPdfBusy] = useState(false);
+  const [masterXlsxBusy, setMasterXlsxBusy] = useState(false);
 
   const handleMasterPdf = async () => {
     if (masterPdfBusy) return;
@@ -286,6 +288,24 @@ export default function AdminAnalyticsPage({ yearsList = [], initialYear, initia
       setStmtErr(ex?.message || 'Could not generate Monthly PDF');
     } finally {
       setMasterPdfBusy(false);
+    }
+  };
+
+  const handleMasterExcel = async () => {
+    if (masterXlsxBusy) return;
+    setMasterXlsxBusy(true);
+    setStmtErr('');
+    try {
+      await generateMonthlyMasterExcel({
+        year: (startDate || today).slice(0, 4),
+        startDate,
+        endDate,
+        label: periodLabel,
+      });
+    } catch (ex) {
+      setStmtErr(ex?.message || 'Could not generate Master Excel');
+    } finally {
+      setMasterXlsxBusy(false);
     }
   };
 
@@ -1783,6 +1803,15 @@ export default function AdminAnalyticsPage({ yearsList = [], initialYear, initia
                   title="One-click Monthly PDF: Present/Absent Summary + Salary & UAE Gratuity + P&L Statement & Chart"
                 >
                   {masterPdfBusy ? 'Generating…' : 'Monthly PDF'}
+                </button>
+                <button
+                  type="button"
+                  className="ad-monthly-xlsx-btn ad-monthly-xlsx-btn-compact"
+                  onClick={handleMasterExcel}
+                  disabled={masterXlsxBusy}
+                  title={`Full 6-sheet Excel Master Workbook for ${periodLabel}: CONTROL, Daily Log, PIVOT TABLE, Payroll, SPS1 Payslips & AUTO report`}
+                >
+                  {masterXlsxBusy ? 'Building…' : 'Master Excel'}
                 </button>
                 <button type="button" className="ad-btn ad-btn-export-pdf" onClick={() => exportStatement('pdf')}>PDF</button>
                 <button type="button" className="ad-btn ad-btn-export-csv" onClick={() => exportStatement('csv')}>CSV</button>

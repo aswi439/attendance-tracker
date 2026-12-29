@@ -11,6 +11,7 @@ import PayslipEditorModal from '../components/PayslipEditorModal.jsx';
 import YearSelect from '../components/YearSelect.jsx';
 import { computeWorkerPayroll, computeWorkerOverhead, computeWorkerGratuity, getWorkerGratuityForPeriod, getMonthEndDateIso, resolvePayslipValues } from '../utils/payrollCalc.js';
 import { generateMonthlyMasterPdf } from '../utils/monthlyReportPdf.js';
+import { generateMonthlyMasterExcel } from '../utils/monthlyReportExcel.js';
 import { getCalendarYears, getUaeHolidaysForYear, MAX_CALENDAR_DATE } from '../utils/uaeHolidays.js';
 
 const AdminPresentAbsentPage = lazy(() => import('../components/AdminPresentAbsentPage.jsx'));
@@ -539,6 +540,7 @@ export default function Admin({ me, onSignOut, initialTab = 'dashboard' }) {
   const [payTypeFilter, setPayTypeFilter] = useState('all');
   const [downloadingAll, setDownloadingAll] = useState(false);
   const [generatingMasterPdf, setGeneratingMasterPdf] = useState(false);
+  const [generatingMasterXlsx, setGeneratingMasterXlsx] = useState(false);
   const [masterPdfErr, setMasterPdfErr] = useState('');
   const [payslipOverrides, setPayslipOverrides] = useState({});
   const [editingPayslip, setEditingPayslip] = useState(null); // { initialWorkerId, workers }
@@ -1494,6 +1496,33 @@ export default function Admin({ me, onSignOut, initialTab = 'dashboard' }) {
                           <polyline points="9 15 12 18 15 15" />
                         </svg>
                         <span>{generatingMasterPdf ? 'Generating…' : 'Monthly PDF'}</span>
+                      </button>
+
+                      <button
+                        className="ad-monthly-xlsx-btn ad-monthly-xlsx-btn-compact"
+                        disabled={generatingMasterXlsx}
+                        onClick={async () => {
+                          if (generatingMasterXlsx) return;
+                          setGeneratingMasterXlsx(true);
+                          setMasterPdfErr('');
+                          try {
+                            await generateMonthlyMasterExcel({ year: payYear, month: payMonth });
+                          } catch (e) {
+                            setMasterPdfErr(e?.message || 'Could not generate Master Excel');
+                            setTimeout(() => setMasterPdfErr(''), 4500);
+                          } finally {
+                            setGeneratingMasterXlsx(false);
+                          }
+                        }}
+                        title={`Full 6-sheet Excel Master Workbook for ${monthName(payMonth)} ${payYear}: CONTROL, Daily Log, PIVOT TABLE, Payroll, SPS1 Payslips & AUTO report`}
+                      >
+                        <svg width="14" height="14" fill="none" stroke="currentColor" strokeWidth="2.2" viewBox="0 0 24 24">
+                          <rect x="3" y="3" width="18" height="18" rx="2" />
+                          <line x1="3" y1="9" x2="21" y2="9" />
+                          <line x1="3" y1="15" x2="21" y2="15" />
+                          <line x1="9" y1="3" x2="9" y2="21" />
+                        </svg>
+                        <span>{generatingMasterXlsx ? 'Building…' : 'Master Excel'}</span>
                       </button>
 
                       <button

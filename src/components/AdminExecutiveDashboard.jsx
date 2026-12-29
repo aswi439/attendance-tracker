@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { todayStr } from '../api.js';
 import { computeWorkerOverhead, getWorkerGratuityForPeriod } from '../utils/payrollCalc.js';
 import { generateMonthlyMasterPdf } from '../utils/monthlyReportPdf.js';
+import { generateMonthlyMasterExcel } from '../utils/monthlyReportExcel.js';
 import YearSelect from './YearSelect.jsx';
 import { getUaeHolidaysForYear } from '../utils/uaeHolidays.js';
 import GradientASCII from './ui/GradientASCII.jsx';
@@ -139,6 +140,7 @@ export default function AdminExecutiveDashboard({
   const [hoveredLeaveKey, setHoveredLeaveKey] = useState(null);
   const [hoveredSiteName, setHoveredSiteName] = useState(null);
   const [monthlyPdfBusy, setMonthlyPdfBusy] = useState(false);
+  const [monthlyXlsxBusy, setMonthlyXlsxBusy] = useState(false);
   const [monthlyPdfErr, setMonthlyPdfErr] = useState('');
 
   const handleMonthlyPdf = async () => {
@@ -152,6 +154,20 @@ export default function AdminExecutiveDashboard({
       setTimeout(() => setMonthlyPdfErr(''), 4500);
     } finally {
       setMonthlyPdfBusy(false);
+    }
+  };
+
+  const handleMonthlyExcel = async () => {
+    if (monthlyXlsxBusy) return;
+    setMonthlyXlsxBusy(true);
+    setMonthlyPdfErr('');
+    try {
+      await generateMonthlyMasterExcel({ year, month });
+    } catch (e) {
+      setMonthlyPdfErr(e?.message || 'Could not generate Master Excel');
+      setTimeout(() => setMonthlyPdfErr(''), 4500);
+    } finally {
+      setMonthlyXlsxBusy(false);
     }
   };
 
@@ -804,6 +820,26 @@ export default function AdminExecutiveDashboard({
               <polyline points="9 15 12 18 15 15" />
             </svg>
             <span>{monthlyPdfBusy ? 'Generating…' : 'Monthly PDF'}</span>
+          </button>
+
+          <button
+            type="button"
+            className="ad-monthly-xlsx-btn"
+            onClick={handleMonthlyExcel}
+            disabled={monthlyXlsxBusy}
+            title={
+              month
+                ? `Full 6-sheet Excel Master Workbook for ${monthName(month)} ${year}: CONTROL, Daily Log, PIVOT TABLE, Payroll, SPS1 Payslips & AUTO report`
+                : `Full 6-sheet Excel Master Workbook for Full Year ${year}: CONTROL, FY Log, PIVOT TABLE, Payroll, SPS1 Payslips & AUTO report`
+            }
+          >
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <rect x="3" y="3" width="18" height="18" rx="2" />
+              <line x1="3" y1="9" x2="21" y2="9" />
+              <line x1="3" y1="15" x2="21" y2="15" />
+              <line x1="9" y1="3" x2="9" y2="21" />
+            </svg>
+            <span>{monthlyXlsxBusy ? 'Building…' : month ? 'Master Excel' : 'Yearly Excel'}</span>
           </button>
 
           <button

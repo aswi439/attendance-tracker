@@ -18936,6 +18936,47 @@ html[data-theme="light"] .ad-monthly-pdf-btn {
   color: #ffffff;
 }
 
+/* One-click Master Excel Workbook button (Dashboard / Payroll / Trends) */
+.ad-monthly-xlsx-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 38px;
+  padding: 0 15px;
+  border-radius: 999px;
+  border: 1px solid rgba(20, 184, 166, 0.55);
+  background: linear-gradient(135deg, #0f766e, #0d9488);
+  color: #ffffff;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+  box-shadow: 0 4px 16px rgba(13, 148, 136, 0.3), inset 0 1px 0 rgba(255, 255, 255, 0.28);
+  transition: transform 0.16s ease, box-shadow 0.16s ease, filter 0.16s ease, opacity 0.16s ease;
+}
+.ad-monthly-xlsx-btn:hover:not(:disabled) {
+  transform: translateY(-1px);
+  filter: brightness(1.06);
+  box-shadow: 0 6px 22px rgba(13, 148, 136, 0.44), inset 0 1px 0 rgba(255, 255, 255, 0.35);
+}
+.ad-monthly-xlsx-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+  transform: none;
+}
+.ad-monthly-xlsx-btn-compact {
+  height: 32px;
+  padding: 0 13px;
+  font-size: 12px;
+  border-radius: 9px;
+}
+html[data-theme="light"] .ad-monthly-xlsx-btn {
+  background: linear-gradient(135deg, #115e59, #0f766e);
+  border-color: rgba(15, 118, 110, 0.45);
+  color: #ffffff;
+}
+
 /* Weekend / Holiday Normal Shift vs Full OT Mode Toggle */
 .am-bulk-controls {
   display: flex;
