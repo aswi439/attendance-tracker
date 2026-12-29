@@ -88,6 +88,7 @@ export default function App() {
             <Route path="/supervisor" element={<Guard role="supervisor" me={me}><Supervisor me={me} onSignOut={signOut} /></Guard>} />
             <Route path="/admin" element={<Guard role="admin" me={me}><Admin me={me} onSignOut={signOut} initialTab="dashboard" /></Guard>} />
             <Route path="/admin/attendance" element={<Guard role="admin" me={me}><Admin me={me} onSignOut={signOut} initialTab="presence" /></Guard>} />
+            <Route path="/admin/track-record" element={<Guard role="admin" me={me}><Admin me={me} onSignOut={signOut} initialTab="trackrecord" /></Guard>} />
             <Route path="/admin/worker/:id" element={<Guard role="admin" me={me}><WorkerDetail me={me} onSignOut={signOut} /></Guard>} />
             <Route path="/verify/worker/:id" element={<WorkerPublicVerify />} />
             <Route path="*" element={<Navigate to="/" replace />} />

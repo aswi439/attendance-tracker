@@ -994,12 +994,12 @@ export default function WorkerDetail({ me, onSignOut }) {
 
       {/* Back button */}
       <div className="track-back-row">
-        <Link to="/admin" className="track-back-btn">
+        <Link to="/admin/track-record" className="track-back-btn">
           <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
             <line x1="19" y1="12" x2="5" y2="12"></line>
             <polyline points="12 19 5 12 12 5"></polyline>
           </svg>
-          Back to Admin Dashboard
+          Back to Track Record
         </Link>
       </div>
 

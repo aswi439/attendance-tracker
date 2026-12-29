@@ -49,7 +49,7 @@ const DEFAULT_16_WORKERS = [
   { id: 'W016', name: 'Michael Kumarimannan', department: 'Masonry', worker_type: 'company', designation: 'Brick Layer', doj: '2022-05-21', dob: '1990-11-23', presentDays: 26, totalDutyHours: 208, totalOvertimeHours: 20, totalWage: 1200, duty_rate_hr: 0 },
 ];
 
-const ADMIN_NAV_KEYS = ['dashboard', 'mark', 'presence', 'employees', 'analytics', 'payroll', 'manage', 'holidays', 'supervisors'];
+const ADMIN_NAV_KEYS = ['dashboard', 'mark', 'presence', 'trackrecord', 'employees', 'analytics', 'payroll', 'manage', 'holidays', 'supervisors'];
 
 const ADMIN_NAV_ITEMS = [
   {
@@ -84,6 +84,18 @@ const ADMIN_NAV_ITEMS = [
       <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
         <path d="M9 11l3 3L22 4" />
         <path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11" />
+      </svg>
+    ),
+  },
+  {
+    label: 'Track Record',
+    fx: 'glow',
+    icon: (
+      <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        <rect x="4" y="3" width="16" height="18" rx="2" />
+        <line x1="8" y1="8" x2="16" y2="8" />
+        <line x1="8" y1="12" x2="16" y2="12" />
+        <line x1="8" y1="16" x2="12" y2="16" />
       </svg>
     ),
   },
@@ -571,7 +583,8 @@ export default function Admin({ me, onSignOut, initialTab = 'dashboard' }) {
   const workersSectionRef = useRef(null);
 
   const scrollToWorkersTable = useCallback(() => {
-    workersSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    setActiveTab('trackrecord');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
   }, []);
 
   const handleOpenSitesManager = useCallback(() => {
@@ -886,112 +899,6 @@ export default function Admin({ me, onSignOut, initialTab = 'dashboard' }) {
         onDismissAutoJump={() => setAutoJumpNotice(null)}
       />
 
-      {/* Worker table card with shiny borders realism wrapper */}
-      <div ref={workersSectionRef} className="ad-card-wrapper" style={{ scrollMarginTop: '115px' }}>
-        <div className="ad-card-border-glow" aria-hidden="true" />
-        <div className="ad-card">
-          <div className="ad-card-shine-line" aria-hidden="true" />
-          <div className="ad-card-corner-blob" aria-hidden="true" />
-          <div className="ad-card-head">
-            <div>
-              <h2 className="ad-card-title">Workers · {monthName(month) || 'Year'} {year}</h2>
-              <p className="ad-card-sub">Click a worker for their full track record, calendar and individual report.</p>
-            </div>
-            <div className="ad-header-actions" style={{ marginLeft: 'auto', flexWrap: 'wrap' }}>
-              <select className="ad-select" value={month} onChange={(e) => setMonth(e.target.value)}>
-                <option value="">Whole year</option>
-                {Array.from({ length: 12 }, (_, i) => {
-                  const m = String(i + 1).padStart(2, '0');
-                  return <option key={m} value={m}>{monthName(m)}</option>;
-                })}
-              </select>
-              <YearSelect value={year} options={years()} onChange={(val) => setYear(val)} ariaLabel="Select year" />
-              <div className="ad-export-btns" style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                {[
-                  { label: 'PDF', cls: 'ad-btn-export-pdf', fn: () => downloadWorkersReport('pdf', sorted, monthName(month) || 'Year', year, deptFilter) },
-                  { label: 'CSV', cls: 'ad-btn-export-csv', fn: () => downloadWorkersReport('csv', sorted, monthName(month) || 'Year', year, deptFilter) },
-                  { label: 'Excel', cls: 'ad-btn-export-xlsx', fn: () => downloadWorkersReport('xlsx', sorted, monthName(month) || 'Year', year, deptFilter) },
-                ].map(b => (
-                  <button key={b.label} className={`ad-btn ${b.cls}`} style={{ fontSize: 12, padding: '7px 14px' }} onClick={b.fn}>{b.label}</button>
-                ))}
-              </div>
-            </div>
-          </div>
-
-          {data?.rows && data.rows.length > 0 && (
-            <div className="ad-chips">
-              <button className={`ad-chip${deptFilter === 'All' ? ' active' : ''}`} onClick={() => setDeptFilter('All')}>All ({data.rows.length})</button>
-              <button className={`ad-chip${deptFilter === 'Workers' ? ' active' : ''}`} onClick={() => setDeptFilter('Workers')}>Workers ({companyCount})</button>
-              <button className={`ad-chip${deptFilter === 'Ext. Workers' ? ' active' : ''}`} onClick={() => setDeptFilter('Ext. Workers')}>Ext. Workers ({extCount})</button>
-            </div>
-          )}
-
-          {err && <div className="error-msg">{err}</div>}
-          {!data && !err ? (
-            <div className="admin-skeleton">
-              {Array.from({ length: 6 }).map((_, i) => (
-                <div key={i} className="skeleton-row">
-                  <div className="skeleton-cell wide" />
-                  <div className="skeleton-cell" />
-                  <div className="skeleton-cell" />
-                  <div className="skeleton-cell" />
-                  <div className="skeleton-cell narrow" />
-                </div>
-              ))}
-            </div>
-          ) : data ? (
-            <div className="ad-table-container">
-              <table className="tbl">
-                <thead>
-                  <tr>
-                    <th className="num th-col-id" style={{ width: 44, textAlign: 'center' }}>#</th>
-                    <SortTh colKey="name" label="Worker" className="th-col-worker" />
-                    <th className="th-col-site">Site (most freq.)</th>
-                    <SortTh colKey="service" label="Service" className="th-col-exp" style={{ textAlign: 'center' }} />
-                    <SortTh colKey="presentDays" label="Present" className="num th-col-present" />
-                    <SortTh colKey="lateDays" label="Late" className="num th-col-late" />
-                    <SortTh colKey="absentDays" label="Absent" className="num th-col-absent" />
-                    <SortTh colKey="noWorkDays" label="No Work" className="num th-col-nowork" />
-                    {LEAVE_COLS.map(([k, l]) => <th key={k} className={`num th-col-${k}`}>{l}</th>)}
-                    <SortTh colKey="pct" label="Avg %" className="num th-col-avg" />
-                    <th></th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {sorted.map((r, idx) => (
-                    <tr key={r.id}>
-                      <td className="num th-col-id">{idx + 1}</td>
-                      <td className="th-col-worker"><div className="name">{r.name}</div><div className="dep">{r.department} · {r.id}</div></td>
-                      <td className="th-col-site">{r.primarySite ? <span className="site-pill">{r.primarySite}</span> : <span className="exp-dash">—</span>}</td>
-                      <td className="th-col-exp" style={{ textAlign: 'center', whiteSpace: 'nowrap' }}>
-                        {r.worker_type === 'contract' || r.department === 'Ext. Manpower' || !r.doj ? (
-                          <span className="exp-dash">—</span>
-                        ) : (
-                          <span className="exp-pill">{formatExperience(r.doj, r.worker_type, r.department)}</span>
-                        )}
-                      </td>
-                      <td className="num th-col-present">{r.presentDays}</td>
-                      <td className="num th-col-late" style={{ color: r.lateDays ? '#F59E0B' : 'inherit' }}>{r.lateDays || '–'}</td>
-                      <td className="num th-col-absent">{r.absentDays}</td>
-                      <td className="num th-col-nowork" style={{ color: r.noWorkDays ? '#64748B' : 'inherit' }}>{r.noWorkDays || '–'}</td>
-                      {LEAVE_COLS.map(([k]) => <td key={k} className={`num th-col-${k}`} style={{ color: r[k] ? '#f0a54c' : 'inherit' }}>{r[k] || '–'}</td>)}
-                      <td className="num th-col-avg">{r.pct != null && <span className={`pct ${r.pct < 80 ? 'low' : ''}`}>{r.pct}%</span>}</td>
-                      <td><Link className="rowlink" to={`/admin/worker/${r.id}`}>Track record →</Link></td>
-                    </tr>
-                  ))}
-                  {sorted.length === 0 && (
-                    <tr><td colSpan={16} className="muted" style={{ textAlign: 'center', padding: 28 }}>{search || deptFilter !== 'All' ? 'No workers match the current filter.' : 'No worker data yet.'}</td></tr>
-                  )}
-                </tbody>
-              </table>
-              {sorted.length > 0 && (
-                <div className="tbl-note">Showing {sorted.length} of {data.rows.length} workers{deptFilter !== 'All' ? ` in ${deptFilter}` : ''}{search ? ` matching "${search}"` : ''}</div>
-              )}
-            </div>
-          ) : null}
-        </div>
-      </div>
-
       {/* Hanging Team Lanyard Rail / Sliding Card Animation in Dashboard at the very bottom separately */}
       <div style={{ width: '100%', margin: '40px 0 24px 0', position: 'relative' }}>
         <TeamLanyardRail
@@ -1001,6 +908,150 @@ export default function Admin({ me, onSignOut, initialTab = 'dashboard' }) {
       </div>
 
       </>}
+
+      {activeTab === 'trackrecord' && (
+        <div className="ad-exec-root pa-page-root">
+          <div className="ad-exec-topbar">
+            <div className="ad-welcome">
+              <h1 className="ad-greeting">
+                Track <span className="ad-user-highlight">Record</span>
+              </h1>
+              <p className="ad-period">
+                {monthName(month) || 'Full Year'} {year} &nbsp;·&nbsp; Click any employee’s <strong>Track record →</strong> link to view their full profile, calendar &amp; report
+              </p>
+            </div>
+            <div className="ad-exec-controls">
+              <div className="ad-pill-select-wrap">
+                <select className="ad-pill-select" value={month} onChange={(e) => setMonth(e.target.value)} aria-label="Select month">
+                  <option value="">Whole year</option>
+                  {Array.from({ length: 12 }, (_, i) => {
+                    const m = String(i + 1).padStart(2, '0');
+                    return <option key={m} value={m}>{monthName(m)}</option>;
+                  })}
+                </select>
+              </div>
+              <YearSelect value={year} options={years()} onChange={(val) => setYear(val)} variant="pill" ariaLabel="Select year" />
+            </div>
+          </div>
+
+          <div ref={workersSectionRef} className="ad-card-wrapper" style={{ scrollMarginTop: '115px' }}>
+            <div className="ad-card-border-glow" aria-hidden="true" />
+            <div className="ad-card">
+              <div className="ad-card-shine-line" aria-hidden="true" />
+              <div className="ad-card-corner-blob" aria-hidden="true" />
+              <div className="ad-card-head">
+                <div>
+                  <h2 className="ad-card-title">Workers · {monthName(month) || 'Year'} {year}</h2>
+                  <p className="ad-card-sub">Click a worker’s Track record link for their complete attendance log, calendar and individual report.</p>
+                </div>
+                <div className="ad-header-actions" style={{ marginLeft: 'auto', flexWrap: 'wrap' }}>
+                  <div className="ad-export-btns" style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                    {[
+                      { label: 'PDF', cls: 'ad-btn-export-pdf', fn: () => downloadWorkersReport('pdf', sorted, monthName(month) || 'Year', year, deptFilter) },
+                      { label: 'CSV', cls: 'ad-btn-export-csv', fn: () => downloadWorkersReport('csv', sorted, monthName(month) || 'Year', year, deptFilter) },
+                      { label: 'Excel', cls: 'ad-btn-export-xlsx', fn: () => downloadWorkersReport('xlsx', sorted, monthName(month) || 'Year', year, deptFilter) },
+                    ].map(b => (
+                      <button key={b.label} className={`ad-btn ${b.cls}`} style={{ fontSize: 12, padding: '7px 14px' }} onClick={b.fn}>{b.label}</button>
+                    ))}
+                  </div>
+                </div>
+              </div>
+
+              {data?.rows && data.rows.length > 0 && (
+                <div className="ad-table-toolbar">
+                  <div className="ad-chips">
+                    <button className={`ad-chip${deptFilter === 'All' ? ' active' : ''}`} onClick={() => setDeptFilter('All')}>All ({data.rows.length})</button>
+                    <button className={`ad-chip${deptFilter === 'Workers' ? ' active' : ''}`} onClick={() => setDeptFilter('Workers')}>Workers ({companyCount})</button>
+                    <button className={`ad-chip${deptFilter === 'Ext. Workers' ? ' active' : ''}`} onClick={() => setDeptFilter('Ext. Workers')}>Ext. Workers ({extCount})</button>
+                  </div>
+                  <div className="ad-toolbar-actions">
+                    <div className="ad-search-wrap ad-pay-search-wrap">
+                      <svg className="ad-search-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+                        <circle cx="11" cy="11" r="8" />
+                        <line x1="21" y1="21" x2="16.65" y2="16.65" />
+                      </svg>
+                      <input
+                        className="ad-search ad-search-compact"
+                        placeholder="Search worker, ID, department…"
+                        value={search}
+                        onChange={(e) => setSearch(e.target.value)}
+                        aria-label="Search employees"
+                      />
+                      {search && (
+                        <button type="button" className="ad-search-clear" onClick={() => setSearch('')} aria-label="Clear search">×</button>
+                      )}
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {err && <div className="error-msg">{err}</div>}
+              {!data && !err ? (
+                <div className="admin-skeleton">
+                  {Array.from({ length: 6 }).map((_, i) => (
+                    <div key={i} className="skeleton-row">
+                      <div className="skeleton-cell wide" />
+                      <div className="skeleton-cell" />
+                      <div className="skeleton-cell" />
+                      <div className="skeleton-cell" />
+                      <div className="skeleton-cell narrow" />
+                    </div>
+                  ))}
+                </div>
+              ) : data ? (
+                <div className="ad-table-container">
+                  <table className="tbl">
+                    <thead>
+                      <tr>
+                        <th className="num th-col-id" style={{ width: 44, textAlign: 'center' }}>#</th>
+                        <SortTh colKey="name" label="Worker" className="th-col-worker" />
+                        <th className="th-col-site">Site (most freq.)</th>
+                        <SortTh colKey="service" label="Service" className="th-col-exp" style={{ textAlign: 'center' }} />
+                        <SortTh colKey="presentDays" label="Present" className="num th-col-present" />
+                        <SortTh colKey="lateDays" label="Late" className="num th-col-late" />
+                        <SortTh colKey="absentDays" label="Absent" className="num th-col-absent" />
+                        <SortTh colKey="noWorkDays" label="No Work" className="num th-col-nowork" />
+                        {LEAVE_COLS.map(([k, l]) => <th key={k} className={`num th-col-${k}`}>{l}</th>)}
+                        <SortTh colKey="pct" label="Avg %" className="num th-col-avg" />
+                        <th></th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {sorted.map((r, idx) => (
+                        <tr key={r.id}>
+                          <td className="num th-col-id">{idx + 1}</td>
+                          <td className="th-col-worker"><div className="name">{r.name}</div><div className="dep">{r.department} · {r.id}</div></td>
+                          <td className="th-col-site">{r.primarySite ? <span className="site-pill">{r.primarySite}</span> : <span className="exp-dash">—</span>}</td>
+                          <td className="th-col-exp" style={{ textAlign: 'center', whiteSpace: 'nowrap' }}>
+                            {r.worker_type === 'contract' || r.department === 'Ext. Manpower' || !r.doj ? (
+                              <span className="exp-dash">—</span>
+                            ) : (
+                              <span className="exp-pill">{formatExperience(r.doj, r.worker_type, r.department)}</span>
+                            )}
+                          </td>
+                          <td className="num th-col-present">{r.presentDays}</td>
+                          <td className="num th-col-late" style={{ color: r.lateDays ? '#F59E0B' : 'inherit' }}>{r.lateDays || '–'}</td>
+                          <td className="num th-col-absent">{r.absentDays}</td>
+                          <td className="num th-col-nowork" style={{ color: r.noWorkDays ? '#64748B' : 'inherit' }}>{r.noWorkDays || '–'}</td>
+                          {LEAVE_COLS.map(([k]) => <td key={k} className={`num th-col-${k}`} style={{ color: r[k] ? '#f0a54c' : 'inherit' }}>{r[k] || '–'}</td>)}
+                          <td className="num th-col-avg">{r.pct != null && <span className={`pct ${r.pct < 80 ? 'low' : ''}`}>{r.pct}%</span>}</td>
+                          <td><Link className="rowlink" to={`/admin/worker/${r.id}`}>Track record →</Link></td>
+                        </tr>
+                      ))}
+                      {sorted.length === 0 && (
+                        <tr><td colSpan={16} className="muted" style={{ textAlign: 'center', padding: 28 }}>{search || deptFilter !== 'All' ? 'No workers match the current filter.' : 'No worker data yet.'}</td></tr>
+                      )}
+                    </tbody>
+                  </table>
+                  {sorted.length > 0 && (
+                    <div className="tbl-note">Showing {sorted.length} of {data.rows.length} workers{deptFilter !== 'All' ? ` in ${deptFilter}` : ''}{search ? ` matching "${search}"` : ''}</div>
+                  )}
+                </div>
+              ) : null}
+            </div>
+          </div>
+        </div>
+      )}
 
       {activeTab === 'mark' && (
         <Suspense fallback={<div className="spin" />}>

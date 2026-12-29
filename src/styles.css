@@ -7466,9 +7466,10 @@ html[data-theme="light"] .age-pill {
    LUXURY EMPLOYEE TRACK RECORD & CALENDAR SUITE
    ======================================================================== */
 .track-page {
-  max-width: 1320px;
+  max-width: 1560px;
+  width: 100%;
   margin: 0 auto;
-  padding: 24px 20px 80px;
+  padding: 86px 32px 80px;
 }
 
 .track-back-row {
@@ -7735,7 +7736,7 @@ html[data-theme="light"] .age-pill {
 /* Middle row layout for Track Record page: Payroll Info on left, ID Card on right */
 .track-mid-layout {
   display: grid;
-  grid-template-columns: minmax(0, 1.35fr) minmax(320px, 420px);
+  grid-template-columns: minmax(0, 1fr) minmax(300px, 380px);
   gap: 24px;
   align-items: stretch;
   margin-bottom: 24px;
@@ -15168,11 +15169,11 @@ html[data-theme="dark"] .ad-hours-card .ad-bar-yaxis span:first-child {
    Matches WorkTrack Executive Cards, Dark/Light Table Cards & Cyan Edge Accent
    ============================================================================ */
 
-@media (max-width: 1420px) and (min-width: 900px) {
+@media (max-width: 1500px) and (min-width: 900px) {
   .admin-liquid-nav .nimbus-item {
-    padding: 0 11px !important;
-    font-size: 13px !important;
-    gap: 6px !important;
+    padding: 0 9px !important;
+    font-size: 12.5px !important;
+    gap: 5px !important;
   }
 }
 
