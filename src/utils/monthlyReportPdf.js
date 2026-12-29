@@ -76,12 +76,23 @@ async function loadLogoDataUrl() {
     const res = await fetch('/client-logo.png');
     if (!res.ok) return null;
     const blob = await res.blob();
-    return await new Promise((resolve) => {
-      const fr = new FileReader();
-      fr.onload = () => resolve(typeof fr.result === 'string' ? fr.result : null);
-      fr.onerror = () => resolve(null);
-      fr.readAsDataURL(blob);
-    });
+    const url = URL.createObjectURL(blob);
+    try {
+      const img = await new Promise((resolve, reject) => {
+        const i = new Image();
+        i.onload = () => resolve(i);
+        i.onerror = reject;
+        i.src = url;
+      });
+      const size = 200;
+      const { canvas, ctx } = makeCanvas(size, size);
+      ctx.fillStyle = '#FFFFFF';
+      ctx.fillRect(0, 0, size, size);
+      ctx.drawImage(img, 0, 0, size, size);
+      return canvas.toDataURL('image/jpeg', 0.9);
+    } finally {
+      URL.revokeObjectURL(url);
+    }
   } catch {
     return null;
   }
@@ -106,7 +117,13 @@ function roundRectPath(ctx, x, y, w, h, r) {
 }
 
 /** Smooth wave-ribbon deep navy hero artwork matching the website's live background */
-function renderHeroBannerBg(wPx = 1800, hPx = 230) {
+function shortPersonName(full) {
+  const parts = String(full || '').trim().split(/\s+/);
+  if (parts.length <= 1) return parts[0] || '';
+  return `${parts[0]} ${parts[1][0]}.`;
+}
+
+function renderHeroBannerBg(wPx = 1400, hPx = 180) {
   const { canvas, ctx } = makeCanvas(wPx, hPx);
   const bg = ctx.createLinearGradient(0, 0, wPx, hPx);
   bg.addColorStop(0, '#040F2D');
@@ -160,16 +177,16 @@ function renderHeroBannerBg(wPx = 1800, hPx = 230) {
   ctx.fillStyle = bar;
   ctx.fillRect(0, hPx - 8, wPx, 8);
 
-  return canvas.toDataURL('image/png');
+  return canvas.toDataURL('image/jpeg', 0.88);
 }
 
 /** High-DPI Donut chart with crisp center metric and clean right/bottom legend */
-function renderDonutCanvas({ segments, centerTop, centerMain, centerSub, width = 900, height = 540 }) {
+function renderDonutCanvas({ segments, centerTop, centerMain, centerSub, width = 760, height = 456 }) {
   const { canvas, ctx } = makeCanvas(width, height);
   ctx.fillStyle = '#FFFFFF';
   ctx.fillRect(0, 0, width, height);
 
-  const cx = width * 0.28;
+  const cx = width * 0.27;
   const cy = height * 0.52;
   const radius = Math.min(width * 0.21, height * 0.36);
   const stroke = radius * 0.32;
@@ -184,17 +201,23 @@ function renderDonutCanvas({ segments, centerTop, centerMain, centerSub, width =
 
   if (total > 0) {
     let angle = -Math.PI / 2;
-    const gap = segments.filter((s) => s.value > 0).length > 1 ? 0.03 : 0;
+    const activeCount = segments.filter((s) => (Number(s.value) || 0) > 0).length;
     segments.forEach((seg) => {
       const val = Math.max(0, Number(seg.value) || 0);
       if (val <= 0) return;
       const sweep = (val / total) * (Math.PI * 2);
-      ctx.beginPath();
-      ctx.arc(cx, cy, radius, angle + gap / 2, angle + Math.max(0.01, sweep - gap / 2));
-      ctx.strokeStyle = seg.color;
-      ctx.lineWidth = stroke;
-      ctx.lineCap = 'butt';
-      ctx.stroke();
+      // Guard tiny slices (< 1%) so start never passes end and wraps the circle backward
+      const pad = activeCount > 1 && sweep > 0.08 ? 0.025 : 0;
+      const a0 = angle + pad / 2;
+      const a1 = angle + sweep - pad / 2;
+      if (a1 > a0) {
+        ctx.beginPath();
+        ctx.arc(cx, cy, radius, a0, a1);
+        ctx.strokeStyle = seg.color;
+        ctx.lineWidth = stroke;
+        ctx.lineCap = 'butt';
+        ctx.stroke();
+      }
       angle += sweep;
     });
   }
@@ -203,45 +226,42 @@ function renderDonutCanvas({ segments, centerTop, centerMain, centerSub, width =
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.fillStyle = '#64748B';
-  ctx.font = '700 18px Inter, Helvetica, Arial, sans-serif';
-  ctx.fillText(centerTop, cx, cy - 30);
+  ctx.font = '700 15px Inter, Helvetica, Arial, sans-serif';
+  ctx.fillText(centerTop, cx, cy - 25);
   ctx.fillStyle = '#0F172A';
-  ctx.font = '800 34px Inter, Helvetica, Arial, sans-serif';
+  ctx.font = '800 28px Inter, Helvetica, Arial, sans-serif';
   ctx.fillText(centerMain, cx, cy + 4);
   if (centerSub) {
     ctx.fillStyle = '#64748B';
-    ctx.font = '600 16px Inter, Helvetica, Arial, sans-serif';
-    ctx.fillText(centerSub, cx, cy + 36);
+    ctx.font = '600 14px Inter, Helvetica, Arial, sans-serif';
+    ctx.fillText(centerSub, cx, cy + 30);
   }
 
   // Legend on right
-  const lx = width * 0.54;
-  const maxW = width - lx - 24;
-  const rowH = Math.min(58, (height - 70) / Math.max(1, segments.length));
+  const lx = width * 0.53;
+  const maxW = width - lx - 18;
+  const rowH = Math.min(50, (height - 54) / Math.max(1, segments.length));
   const startY = cy - ((segments.length - 1) * rowH) / 2;
 
   ctx.textAlign = 'left';
   segments.forEach((seg, i) => {
     const y = startY + i * rowH;
     const pct = total > 0 ? ((Math.max(0, seg.value) / total) * 100).toFixed(1) : '0.0';
-    // Swatch
-    roundRectPath(ctx, lx, y - 10, 20, 20, 6);
+    roundRectPath(ctx, lx, y - 9, 17, 17, 5);
     ctx.fillStyle = seg.color;
     ctx.fill();
 
-    // Label
     ctx.fillStyle = '#0F172A';
-    ctx.font = '700 20px Inter, Helvetica, Arial, sans-serif';
-    ctx.fillText(seg.label, lx + 32, y - 9);
+    ctx.font = '700 17px Inter, Helvetica, Arial, sans-serif';
+    ctx.fillText(seg.label, lx + 26, y - 8, maxW - 26);
 
-    // Value + Pct
     ctx.fillStyle = '#475569';
-    ctx.font = '600 18px Inter, Helvetica, Arial, sans-serif';
+    ctx.font = '600 15px Inter, Helvetica, Arial, sans-serif';
     const vText = seg.display || String(seg.value);
-    ctx.fillText(`${vText}  (${pct}%)`, lx + 32, y + 15, maxW - 32);
+    ctx.fillText(`${vText}  (${pct}%)`, lx + 26, y + 12, maxW - 26);
   });
 
-  return canvas.toDataURL('image/png');
+  return canvas.toDataURL('image/jpeg', 0.9);
 }
 
 /** High-DPI Stacked Daily Duty vs Overtime Bar Chart */
@@ -348,7 +368,7 @@ function renderDailyHoursCanvas({ days, width = 2400, height = 560 }) {
     }
   });
 
-  return canvas.toDataURL('image/png');
+  return canvas.toDataURL('image/jpeg', 0.88);
 }
 
 /** High-DPI Horizontal Bar Chart for Top OT Workers or Departments */
@@ -363,7 +383,7 @@ function renderHorizontalBarsCanvas({ items, valueFormatter, barColorA, barColor
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillText(emptyMsg, width / 2, height / 2);
-    return canvas.toDataURL('image/png');
+    return canvas.toDataURL('image/jpeg', 0.88);
   }
 
   const labelW = 360;
@@ -416,7 +436,7 @@ function renderHorizontalBarsCanvas({ items, valueFormatter, barColorA, barColor
     ctx.fillText(valueFormatter(it), width - padR, cy);
   });
 
-  return canvas.toDataURL('image/png');
+  return canvas.toDataURL('image/jpeg', 0.88);
 }
 
 /** High-DPI Grouped Monthly Turnover Bar Chart (handles negative Balance below AED 0) */
@@ -536,7 +556,7 @@ function renderTurnoverCanvas({ groups, width = 2360, height = 650 }) {
     }
   });
 
-  return canvas.toDataURL('image/png');
+  return canvas.toDataURL('image/jpeg', 0.88);
 }
 
 /**
@@ -867,7 +887,7 @@ export async function generateMonthlyMasterPdf({ year, month }) {
     let tx = M;
     if (logoUrl) {
       try {
-        doc.addImage(logoUrl, 'PNG', M, 3.2, 11.5, 11.5);
+        doc.addImage(logoUrl, 'JPEG', M, 3.2, 11.5, 11.5, undefined, 'FAST');
         tx = M + 15;
       } catch {}
     }
@@ -903,14 +923,14 @@ export async function generateMonthlyMasterPdf({ year, month }) {
   // PAGE 1: EXECUTIVE COVER & FINANCIAL SNAPSHOT
   // ═══════════════════════════════════════════════════════════════
   paintPageBg();
-  doc.addImage(heroBg, 'PNG', 0, 0, W, 38);
+  doc.addImage(heroBg, 'JPEG', 0, 0, W, 38, undefined, 'FAST');
 
   let heroTx = M;
   if (logoUrl) {
     try {
       doc.setFillColor(255, 255, 255);
       doc.roundedRect(M, 7.5, 21, 21, 3.5, 3.5, 'F');
-      doc.addImage(logoUrl, 'PNG', M + 1.5, 9, 18, 18);
+      doc.addImage(logoUrl, 'JPEG', M + 1.5, 9, 18, 18, undefined, 'FAST');
       heroTx = M + 26;
     } catch {}
   }
@@ -1048,7 +1068,7 @@ export async function generateMonthlyMasterPdf({ year, month }) {
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(7.2);
   doc.text('Company wages, ext. manpower, overhead & gratuity', M + 5, bY + 13);
-  doc.addImage(expenseDonut, 'PNG', M + 2, bY + 18, c1W - 4, (c1W - 4) * (540 / 900));
+  doc.addImage(expenseDonut, 'JPEG', M + 2, bY + 18, c1W - 4, (c1W - 4) * (456 / 760), undefined, 'FAST');
 
   // Card 2: Attendance & Leave Mix Donut
   const c2X = M + c1W + bGap;
@@ -1061,7 +1081,7 @@ export async function generateMonthlyMasterPdf({ year, month }) {
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(7.2);
   doc.text('Distribution across all recorded daily marks', c2X + 5, bY + 13);
-  doc.addImage(attDonut, 'PNG', c2X + 2, bY + 18, c2W - 4, (c2W - 4) * (540 / 900));
+  doc.addImage(attDonut, 'JPEG', c2X + 2, bY + 18, c2W - 4, (c2W - 4) * (456 / 760), undefined, 'FAST');
 
   // Card 3: Executive Highlights
   const c3X = c2X + c2W + bGap;
@@ -1076,12 +1096,12 @@ export async function generateMonthlyMasterPdf({ year, month }) {
   doc.text('Quick management snapshot', c3X + 5, bY + 13.5);
 
   const highlights = [
-    ['Top OT Contributor', topOtList[0] ? `${topOtList[0].label.split(' ').slice(0, 2).join(' ')} (${topOtList[0].value.toFixed(1)}h)` : 'None'],
-    ['Most Absences / Leave', worstAttWorker && worstAttWorker.absent > 0 ? `${worstAttWorker.name.split(' ').slice(0, 2).join(' ')} (${worstAttWorker.absent}d)` : 'None'],
+    ['Top OT Staff', topOtList[0] ? `${shortPersonName(topOtList[0].label)} (${topOtList[0].value.toFixed(1)}h)` : 'None'],
+    ['Most Absences', worstAttWorker && worstAttWorker.absent > 0 ? `${shortPersonName(worstAttWorker.name)} (${worstAttWorker.absent}d)` : 'None'],
     ['Avg Daily Spend', `AED ${fmtMoney(gt.totalExpense / Math.max(1, dim), 2)} / day`],
-    ['Avg Hrs / Active Shift', `${totPresent > 0 ? ((totAttDutyH + totAttOtH) / totPresent).toFixed(2) : '0.00'} hrs`],
+    ['Avg Hrs / Shift', `${totPresent > 0 ? ((totAttDutyH + totAttOtH) / totPresent).toFixed(2) : '0.00'} hrs`],
     ['Monthly Gratuity', `AED ${fmtMoney(gt.gratuityMo)} (${eligibleGratCount} staff)`],
-    ['Total Accrued Gratuity', `AED ${fmtMoney(sumGratTotal)}`],
+    ['Accrued Gratuity', `AED ${fmtMoney(sumGratTotal)}`],
     ['AAE Exchange Fee', `AED ${fmtMoney(sumAae)}`],
   ];
   let hy = bY + 23;
@@ -1093,11 +1113,11 @@ export async function generateMonthlyMasterPdf({ year, month }) {
     }
     doc.setTextColor(...C.slate500);
     doc.setFont('helvetica', 'normal');
-    doc.setFontSize(7.3);
+    doc.setFontSize(7.2);
     doc.text(k, c3X + 5, hy);
     doc.setTextColor(...C.slate900);
     doc.setFont('helvetica', 'bold');
-    doc.setFontSize(7.8);
+    doc.setFontSize(7.6);
     doc.text(v, c3X + c3W - 5, hy, { align: 'right' });
     hy += 8.9;
   });
@@ -1118,7 +1138,7 @@ export async function generateMonthlyMasterPdf({ year, month }) {
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(7.6);
   doc.text(`Regular Duty (${fmtMoney(totAttDutyH, 1)}h) vs Overtime (${fmtMoney(totAttOtH, 1)}h) across all ${dim} days · Weekends highlighted in amber`, M + 6, 38);
-  doc.addImage(dailyChart, 'PNG', M + 3, 41, W - M * 2 - 6, (W - M * 2 - 6) * (560 / 2400));
+  doc.addImage(dailyChart, 'JPEG', M + 3, 41, W - M * 2 - 6, (W - M * 2 - 6) * (560 / 2400), undefined, 'FAST');
 
   // Bottom 2-column charts
   const r2Y = 105;
@@ -1134,7 +1154,7 @@ export async function generateMonthlyMasterPdf({ year, month }) {
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(7.5);
   doc.text(`Highest logged OT hours & pay in ${periodTitle}`, M + 6, r2Y + 13.5);
-  doc.addImage(otBarChart, 'PNG', M + 3, r2Y + 17, halfW - 6, (halfW - 6) * (640 / 1140) * 0.92);
+  doc.addImage(otBarChart, 'JPEG', M + 3, r2Y + 17, halfW - 6, (halfW - 6) * (640 / 1140) * 0.92, undefined, 'FAST');
 
   const dX = M + halfW + 6;
   drawCard(dX, r2Y, halfW, r2H, { accent: C.cyan });
@@ -1146,7 +1166,7 @@ export async function generateMonthlyMasterPdf({ year, month }) {
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(7.5);
   doc.text('Net monthly payroll spend grouped by trade', dX + 6, r2Y + 13.5);
-  doc.addImage(deptBarChart, 'PNG', dX + 3, r2Y + 17, halfW - 6, (halfW - 6) * (640 / 1140) * 0.92);
+  doc.addImage(deptBarChart, 'JPEG', dX + 3, r2Y + 17, halfW - 6, (halfW - 6) * (640 / 1140) * 0.92, undefined, 'FAST');
 
   // ═══════════════════════════════════════════════════════════════
   // PAGE 3: ATTENDANCE REGISTER SUMMARY (ALL EMPLOYEES)
@@ -1198,17 +1218,18 @@ export async function generateMonthlyMasterPdf({ year, month }) {
       `${totAttDutyH.toFixed(1)}h`, `${totAttOtH.toFixed(1)}h`, `${overallAttPct.toFixed(2)}%`,
     ]],
     theme: 'grid',
+    rowPageBreak: 'avoid',
     styles: {
-      fontSize: 7.0,
-      cellPadding: { top: 2.0, right: 1.8, bottom: 2.0, left: 1.8 },
+      fontSize: 6.3,
+      cellPadding: { top: 0.95, right: 1.5, bottom: 0.95, left: 1.5 },
       valign: 'middle',
       lineColor: C.slate200,
-      lineWidth: 0.18,
+      lineWidth: 0.16,
       textColor: C.slate700,
     },
-    headStyles: { fillColor: C.navy, textColor: C.white, fontStyle: 'bold', fontSize: 6.8, halign: 'center' },
+    headStyles: { fillColor: C.navy, textColor: C.white, fontStyle: 'bold', fontSize: 6.3, halign: 'center', cellPadding: { top: 1.2, right: 1.2, bottom: 1.2, left: 1.2 } },
     alternateRowStyles: { fillColor: [249, 251, 255] },
-    footStyles: { fillColor: C.deepNavy, textColor: C.white, fontStyle: 'bold', fontSize: 7.2, halign: 'center' },
+    footStyles: { fillColor: C.deepNavy, textColor: C.white, fontStyle: 'bold', fontSize: 6.7, halign: 'center', cellPadding: { top: 1.5, right: 1.4, bottom: 1.5, left: 1.4 } },
     columnStyles: {
       0: { cellWidth: 7, halign: 'center' },
       1: { cellWidth: 54, halign: 'left' },
@@ -1309,17 +1330,18 @@ export async function generateMonthlyMasterPdf({ year, month }) {
       '', fmtMoney(sumGratMo), fmtMoney(sumGratTotal),
     ]],
     theme: 'grid',
+    rowPageBreak: 'avoid',
     styles: {
-      fontSize: 6.7,
-      cellPadding: { top: 1.9, right: 1.5, bottom: 1.9, left: 1.5 },
+      fontSize: 6.1,
+      cellPadding: { top: 0.9, right: 1.3, bottom: 0.9, left: 1.3 },
       valign: 'middle',
       lineColor: C.slate200,
-      lineWidth: 0.18,
+      lineWidth: 0.16,
       textColor: C.slate700,
     },
-    headStyles: { fillColor: C.navy, textColor: C.white, fontStyle: 'bold', fontSize: 6.5, halign: 'center' },
+    headStyles: { fillColor: C.navy, textColor: C.white, fontStyle: 'bold', fontSize: 6.1, halign: 'center', cellPadding: { top: 1.2, right: 1.1, bottom: 1.2, left: 1.1 } },
     alternateRowStyles: { fillColor: [249, 251, 255] },
-    footStyles: { fillColor: C.deepNavy, textColor: C.white, fontStyle: 'bold', fontSize: 6.8, halign: 'right' },
+    footStyles: { fillColor: C.deepNavy, textColor: C.white, fontStyle: 'bold', fontSize: 6.4, halign: 'right', cellPadding: { top: 1.4, right: 1.2, bottom: 1.4, left: 1.2 } },
     columnStyles: {
       0: { cellWidth: 6.5, halign: 'center' },
       1: { cellWidth: 48, halign: 'left' },
@@ -1361,19 +1383,16 @@ export async function generateMonthlyMasterPdf({ year, month }) {
     },
   });
 
-  const payFootY = (doc.lastAutoTable?.finalY || 180) + 4;
+  const payFootY = (doc.lastAutoTable?.finalY || 180) + 3;
   if (payFootY < H - 18) {
     doc.setFillColor(248, 250, 252);
     doc.setDrawColor(...C.slate200);
     doc.roundedRect(M, payFootY, W - M * 2, 10, 2, 2, 'FD');
     doc.setTextColor(...C.slate700);
     doc.setFont('helvetica', 'normal');
-    doc.setFontSize(7.1);
-    doc.text(
-      `UAE Labor Law Gratuity (as of ${end}): ${eligibleGratCount} eligible employee(s) (>= 1 yr service)  ·  Monthly Accrual: AED ${fmtMoney(sumGratMo)}/mo (included in Other Expense / Overhead)  ·  Total Cumulative Liability: AED ${fmtMoney(sumGratTotal)}  ·  Fixed ROV/Trans OH: AED ${fmtMoney(sumOverheadBase)}  ·  Monthly Lunch Allow.: AED ${fmtMoney(sumLunchMonthly)} (Daily Shift Total: AED ${fmtMoney(sumDailyLunch)})`,
-      M + 4,
-      payFootY + 6.2
-    );
+    doc.setFontSize(6.7);
+    const noteText = `UAE Gratuity (as of ${end}): ${eligibleGratCount} eligible (>= 1 yr)  ·  Monthly: AED ${fmtMoney(sumGratMo)}/mo (in Overhead)  ·  Cumulative Liability: AED ${fmtMoney(sumGratTotal)}  ·  Fixed OH: AED ${fmtMoney(sumOverheadBase)}  ·  Lunch (Monthly/Daily): AED ${fmtMoney(sumLunchMonthly)} / ${fmtMoney(sumDailyLunch)}`;
+    doc.text(noteText, W / 2, payFootY + 6.2, { align: 'center', maxWidth: W - M * 2 - 8 });
   }
 
   // ═══════════════════════════════════════════════════════════════
@@ -1445,7 +1464,7 @@ export async function generateMonthlyMasterPdf({ year, month }) {
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(7.5);
   doc.text('Grouped comparison of Invoice Amount, Total Expense, and Net Balance across all active work sites + Grand Total', M + 6, tcY + 13.5);
-  doc.addImage(turnoverChart, 'PNG', M + 3, tcY + 17, W - M * 2 - 6, Math.min(tcH - 21, (W - M * 2 - 6) * (650 / 2360)));
+  doc.addImage(turnoverChart, 'JPEG', M + 3, tcY + 17, W - M * 2 - 6, Math.min(tcH - 21, (W - M * 2 - 6) * (650 / 2360)), undefined, 'FAST');
 
   // Bottom 5-Card Overhead & Cost Structure Strip
   const ohY = tcY + tcH + 6;
