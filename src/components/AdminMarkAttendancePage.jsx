@@ -21,6 +21,8 @@ const STATUS_FILTERS = [
   ['no_work', 'No Work'],
 ];
 
+const WEEKDAY_NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+
 function addDaysIso(iso, deltaDays) {
   const [y, m, d] = iso.split('-').map(Number);
   return new Date(Date.UTC(y, m - 1, d + deltaDays)).toISOString().slice(0, 10);
@@ -188,8 +190,55 @@ export default function AdminMarkAttendancePage({ onAttendanceChanged }) {
     setDayMode(isSpecialDay ? 'ot' : 'normal');
   }, [date, isSpecialDay]);
 
-  const defaultStart = shiftConfig?.shift_start || '07:00';
-  const defaultEnd = shiftConfig?.shift_end || '16:00';
+  const [editingShift, setEditingShift] = useState(false);
+  const [shiftForm, setShiftForm] = useState({
+    shift_start: '07:00',
+    shift_end: '16:00',
+    work_hours: '8',
+    lunch_hours: '1',
+    weekly_off_day: '0',
+  });
+  const [shiftSaving, setShiftSaving] = useState(false);
+  const [shiftErr, setShiftErr] = useState('');
+
+  useEffect(() => {
+    if (!editingShift && shiftConfig) {
+      setShiftForm({
+        shift_start: shiftConfig.shift_start || '07:00',
+        shift_end: shiftConfig.shift_end || '16:00',
+        work_hours: String(shiftConfig.work_hours ?? 8),
+        lunch_hours: String(shiftConfig.lunch_hours ?? 1),
+        weekly_off_day: String(shiftConfig.weekly_off_day ?? 0),
+      });
+    }
+  }, [shiftConfig, editingShift]);
+
+  const handleSaveShiftConfig = async (e) => {
+    e.preventDefault();
+    setShiftSaving(true);
+    setShiftErr('');
+    try {
+      const res = await api.updateShiftConfig({
+        shift_start: shiftForm.shift_start,
+        shift_end: shiftForm.shift_end,
+        work_hours: Number(shiftForm.work_hours) || 8,
+        lunch_hours: shiftForm.lunch_hours !== '' && shiftForm.lunch_hours != null ? Number(shiftForm.lunch_hours) : 1,
+        weekly_off_day: Number(shiftForm.weekly_off_day ?? 0),
+      });
+      if (res?.config) setShiftConfig(res.config);
+      setEditingShift(false);
+      showToast('Shift & Break Configuration updated — synced to Supervisor portal');
+      notifyParent();
+    } catch (ex) {
+      setShiftErr(ex.message || 'Could not update shift config');
+    } finally {
+      setShiftSaving(false);
+    }
+  };
+
+  // Saturday, Sunday, and Holidays automatically default to 07:00 – 15:00 & Full Day OT (toggleable back to Normal Shift)
+  const defaultStart = isSpecialDay ? '07:00' : (shiftConfig?.shift_start || '07:00');
+  const defaultEnd = isSpecialDay ? '15:00' : (shiftConfig?.shift_end || '16:00');
   const defaultWorkHrs = Number(shiftConfig?.work_hours) > 0 ? Number(shiftConfig.work_hours) : 8;
 
   const notifyParent = () => {
@@ -483,20 +532,20 @@ export default function AdminMarkAttendancePage({ onAttendanceChanged }) {
         <div className="am-banner holiday">
           <span>🎉</span>
           <span>
-            {holiday.type === 'company' ? 'Company Off Day' : 'UAE Public Holiday'}: <strong>{holiday.name}</strong> — OT (Hol) button enabled on every row.
+            {holiday.type === 'company' ? 'Company Off Day' : 'UAE Public Holiday'}: <strong>{holiday.name}</strong> — Default shift set to <strong>07:00 – 15:00</strong> &amp; <strong>Full Day OT</strong>. Switch back to <strong>Normal Shift</strong> anytime.
           </span>
         </div>
       )}
       {!holiday && isSunday && (
         <div className="am-banner sunday">
           <span>☀️</span>
-          <span><strong>Sunday</strong> — Choose <strong>Normal Shift</strong> (8h + extra OT) or <strong>OT (Sun)</strong> (all net worked hours as OT, Duty = 0h).</span>
+          <span><strong>Sunday</strong> — Default shift set to <strong>07:00 – 15:00</strong> &amp; <strong>Full Sun OT</strong> (all net worked hrs as OT, Duty = 0h). Switch back to <strong>Normal Shift</strong> anytime.</span>
         </div>
       )}
       {!holiday && isSaturday && (
         <div className="am-banner saturday">
           <span>📅</span>
-          <span><strong>Saturday (Weekly Off)</strong> — Choose <strong>Normal Shift</strong> (8h + extra OT) or <strong>OT (Sat)</strong> (company staff keep 8h duty + full worked hrs as OT, no lunch deduction).</span>
+          <span><strong>Saturday (Weekly Off)</strong> — Default shift set to <strong>07:00 – 15:00</strong> &amp; <strong>Full Sat OT</strong> (company staff keep 8h duty + full worked hrs as OT, no lunch deduction). Switch back to <strong>Normal Shift</strong> anytime.</span>
         </div>
       )}
       {!holiday && !isSunday && !isSaturday && dayMode === 'ot' && (
@@ -513,6 +562,77 @@ export default function AdminMarkAttendancePage({ onAttendanceChanged }) {
           </span>
         </div>
       )}
+
+      {/* Shift & Break Configuration (moved from main Dashboard; syncs live to Supervisor portal) */}
+      <div className="ad-card-wrapper">
+        <div className="ad-card-border-glow" aria-hidden="true" />
+        <div className="ad-card">
+          <div className="ad-card-shine-line" aria-hidden="true" />
+          <div className="ad-card-corner-blob" aria-hidden="true" />
+          <div className="ad-card-head">
+            <div>
+              <h2 className="ad-card-title">Shift &amp; Break Configuration</h2>
+              <p className="ad-card-sub">
+                Default weekday shift hours, break duration &amp; weekly off day. Changes sync automatically to the Supervisor portal. Sat/Sun/Holidays default to <strong>07:00 – 15:00</strong> (Full OT).
+              </p>
+            </div>
+            <button
+              type="button"
+              className="ad-btn ad-btn-primary"
+              onClick={() => setEditingShift((v) => !v)}
+            >
+              <span className="ad-btn-primary-inner">{editingShift ? 'Cancel' : 'Edit Shift'}</span>
+            </button>
+          </div>
+
+          {shiftErr && <div className="error-msg">{shiftErr}</div>}
+
+          {!editingShift && (
+            <div className="sc-display">
+              <div className="sc-item"><span className="sc-label">Shift Start</span><span className="sc-val">{shiftConfig.shift_start || '07:00'}</span></div>
+              <div className="sc-item"><span className="sc-label">Shift End</span><span className="sc-val">{shiftConfig.shift_end || '16:00'}</span></div>
+              <div className="sc-item"><span className="sc-label">Work Hours / Day</span><span className="sc-val">{shiftConfig.work_hours ?? 8}h</span></div>
+              <div className="sc-item"><span className="sc-label">Lunch Break</span><span className="sc-val">{shiftConfig.lunch_hours ?? 1}h</span></div>
+              <div className="sc-item"><span className="sc-label">Weekly Off Day</span><span className="sc-val">{WEEKDAY_NAMES[Number(shiftConfig.weekly_off_day ?? 0)] || 'Sunday'}</span></div>
+              <div className="sc-item"><span className="sc-label">Sat / Sun / Hol</span><span className="sc-val">07:00 – 15:00 · Full OT</span></div>
+            </div>
+          )}
+
+          {editingShift && (
+            <form className="sc-form" onSubmit={handleSaveShiftConfig}>
+              <div className="sc-form-grid">
+                <div className="field">
+                  <label>Shift start</label>
+                  <input className="input" type="time" value={shiftForm.shift_start} onChange={(e) => setShiftForm((f) => ({ ...f, shift_start: e.target.value }))} required />
+                </div>
+                <div className="field">
+                  <label>Shift end</label>
+                  <input className="input" type="time" value={shiftForm.shift_end} onChange={(e) => setShiftForm((f) => ({ ...f, shift_end: e.target.value }))} required />
+                </div>
+                <div className="field">
+                  <label>Work hours/day</label>
+                  <input className="input" type="number" min="1" max="24" step="0.5" value={shiftForm.work_hours} onChange={(e) => setShiftForm((f) => ({ ...f, work_hours: e.target.value }))} required />
+                </div>
+                <div className="field">
+                  <label>Lunch break (hrs)</label>
+                  <input className="input" type="number" min="0" max="4" step="0.25" value={shiftForm.lunch_hours} onChange={(e) => setShiftForm((f) => ({ ...f, lunch_hours: e.target.value }))} required />
+                </div>
+                <div className="field">
+                  <label>Weekly off day</label>
+                  <select className="input" value={shiftForm.weekly_off_day} onChange={(e) => setShiftForm((f) => ({ ...f, weekly_off_day: e.target.value }))}>
+                    {WEEKDAY_NAMES.map((name, i) => <option key={i} value={String(i)}>{name}</option>)}
+                  </select>
+                </div>
+              </div>
+              <div style={{ marginTop: 12 }}>
+                <button className="ad-btn ad-btn-primary" type="submit" disabled={shiftSaving}>
+                  <span className="ad-btn-primary-inner">{shiftSaving ? 'Saving…' : 'Save Configuration'}</span>
+                </button>
+              </div>
+            </form>
+          )}
+        </div>
+      </div>
 
       {/* 4 Compact KPI Cards */}
       <div className="ad-exec-kpis">
@@ -584,7 +704,7 @@ export default function AdminMarkAttendancePage({ onAttendanceChanged }) {
             <div>
               <h2 className="ad-card-title">Daily Attendance Entry — {date}</h2>
               <p className="ad-card-sub">
-                No 7-day limit for Admin. Shift default: <strong>{defaultStart} – {defaultEnd}</strong> ({defaultWorkHrs}h work / {shiftConfig.lunch_hours ?? 1}h lunch). Click IN/OUT on any present worker to edit hours or Saturday/Sunday/Holiday OT.
+                No 7-day limit for Admin. {isSpecialDay ? <>Weekend / Holiday default: <strong>07:00 – 15:00</strong> (Full OT default — toggleable to Normal Shift).</> : <>Shift default: <strong>{defaultStart} – {defaultEnd}</strong> ({defaultWorkHrs}h work / {shiftConfig.lunch_hours ?? 1}h lunch).</>} Click IN/OUT on any present worker to edit hours or Saturday/Sunday/Holiday OT.
               </p>
             </div>
             <div className="am-bulk-controls">

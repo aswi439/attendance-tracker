@@ -25,6 +25,8 @@ const STATUS_FILTERS = [
   ['absent', 'Absent'],
 ];
 
+const WEEKDAY_NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+
 function getCurrentTime() {
   const now = new Date();
   return `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
@@ -122,9 +124,9 @@ export default function Supervisor({ me, onSignOut }) {
   const [editing, setEditing] = useState(null);
   const [closing, setClosing] = useState(false);
   const [clockingOut, setClockingOut] = useState(null);
-  const [shiftConfig, setShiftConfig] = useState({ shift_start: '07:00', shift_end: '16:00', work_hours: 8, lunch_hours: 1 });
+  const [shiftConfig, setShiftConfig] = useState({ shift_start: '07:00', shift_end: '16:00', work_hours: 8, lunch_hours: 1, weekly_off_day: 0 });
   const [editingShift, setEditingShift] = useState(false);
-  const [shiftForm, setShiftForm] = useState({ shift_start: '07:00', shift_end: '16:00', work_hours: '8', lunch_hours: '1' });
+  const [shiftForm, setShiftForm] = useState({ shift_start: '07:00', shift_end: '16:00', work_hours: '8', lunch_hours: '1', weekly_off_day: '0' });
   const [shiftSaving, setShiftSaving] = useState(false);
   const [closed, setClosed] = useState(false);
   const [closedAt, setClosedAt] = useState(null);
@@ -217,7 +219,13 @@ export default function Supervisor({ me, onSignOut }) {
         setTodayHoliday(hol || null);
         if (sc.config) {
           setShiftConfig(sc.config);
-          setShiftForm({ shift_start: sc.config.shift_start || '07:00', shift_end: sc.config.shift_end || '16:00', work_hours: String(sc.config.work_hours ?? 8), lunch_hours: String(sc.config.lunch_hours ?? 1) });
+          setShiftForm({
+            shift_start: sc.config.shift_start || '07:00',
+            shift_end: sc.config.shift_end || '16:00',
+            work_hours: String(sc.config.work_hours ?? 8),
+            lunch_hours: String(sc.config.lunch_hours ?? 1),
+            weekly_off_day: String(sc.config.weekly_off_day ?? 0),
+          });
         }
         setLoading(false);
       })
@@ -225,7 +233,7 @@ export default function Supervisor({ me, onSignOut }) {
     return () => { alive = false; };
   }, [date]);
 
-  // Live silent sync with Admin changes every 12s & on tab focus (paused while modals/busy active)
+  // Live silent sync with Admin changes (attendance, closed status & shift config) every 12s & on tab focus
   useEffect(() => {
     const canSync = () =>
       !document.hidden &&
@@ -233,8 +241,12 @@ export default function Supervisor({ me, onSignOut }) {
       busyIds.size === 0;
     const syncAttendance = () => {
       if (!canSync()) return;
-      Promise.all([api.attendance(date), api.closed(date).catch(() => null)])
-        .then(([a, c]) => {
+      Promise.all([
+        api.attendance(date),
+        api.closed(date).catch(() => null),
+        api.shiftConfig().catch(() => null),
+      ])
+        .then(([a, c, sc]) => {
           const m = {};
           const sUpdates = {};
           for (const r of a.records || []) {
@@ -248,6 +260,16 @@ export default function Supervisor({ me, onSignOut }) {
           if (c) {
             setClosed(Boolean(c.closed));
             setClosedAt(c.closedAt || null);
+          }
+          if (sc?.config && !editingShift) {
+            setShiftConfig(sc.config);
+            setShiftForm({
+              shift_start: sc.config.shift_start || '07:00',
+              shift_end: sc.config.shift_end || '16:00',
+              work_hours: String(sc.config.work_hours ?? 8),
+              lunch_hours: String(sc.config.lunch_hours ?? 1),
+              weekly_off_day: String(sc.config.weekly_off_day ?? 0),
+            });
           }
         })
         .catch(() => {});
@@ -327,8 +349,10 @@ export default function Supervisor({ me, onSignOut }) {
   async function save(worker, status, leaveType = null, notes = null, isLate = false, otType = null) {
     if (closed || isOutsideSupWindow) return;
     const prevMark = marks[worker.id] || null;
-    const defaultStart = shiftConfig?.shift_start || '07:00';
-    const defaultEnd = shiftConfig?.shift_end || '16:00';
+    const dowForSave = new Date(date + 'T00:00:00Z').getUTCDay();
+    const isSpecialForSave = Boolean(todayHoliday) || dowForSave === 0 || dowForSave === 6;
+    const defaultStart = isSpecialForSave ? '07:00' : (shiftConfig?.shift_start || '07:00');
+    const defaultEnd = isSpecialForSave ? '15:00' : (shiftConfig?.shift_end || '16:00');
     const defaultWorkHrs = Number(shiftConfig?.work_hours) > 0 ? Number(shiftConfig.work_hours) : 8;
     const timeIn = status === 'present' ? defaultStart : null;
     const timeOut = status === 'present' ? defaultEnd : null;
@@ -466,8 +490,8 @@ export default function Supervisor({ me, onSignOut }) {
     if (unmarked.length === 0) return showToast('Everyone is already marked');
     for (const w of unmarked) addBusy(w.id);
     try {
-      const bulkTimeIn = shiftConfig?.shift_start || '07:00';
-      const bulkTimeOut = shiftConfig?.shift_end || '16:00';
+      const bulkTimeIn = isSpecialDay ? '07:00' : (shiftConfig?.shift_start || '07:00');
+      const bulkTimeOut = isSpecialDay ? '15:00' : (shiftConfig?.shift_end || '16:00');
       const useFullOt = dayMode === 'ot';
       const bulkOtType = useFullOt
         ? (isHoliday ? 'holiday' : isSunday ? 'sunday' : isSaturday ? 'weekly_off' : 'full_ot')
@@ -705,19 +729,19 @@ export default function Supervisor({ me, onSignOut }) {
       {todayHoliday && (
         <div className={`sv-holiday ${todayHoliday.type === 'company' ? 'company' : ''}`}>
           <span>{todayHoliday.type === 'company' ? '🏢' : '🎉'}</span>
-          {todayHoliday.type === 'company' ? 'Company Off Day' : 'Government Holiday'}: <strong>{todayHoliday.name}</strong> — choose <strong>Normal Shift</strong> or <strong>Full OT</strong> below.
+          {todayHoliday.type === 'company' ? 'Company Off Day' : 'Government Holiday'}: <strong>{todayHoliday.name}</strong> — Default shift <strong>07:00 – 15:00</strong> &amp; <strong>Full Day OT</strong>. Switch back to <strong>Normal Shift</strong> anytime.
         </div>
       )}
       {!todayHoliday && isSunday && (
         <div className="sv-holiday company">
           <span>☀️</span>
-          <strong>Sunday</strong> — Use <strong>Present</strong> for Normal Shift (8h + extra OT) or <strong>OT (Sun)</strong> for Full Overtime (all net hours as OT, Duty = 0h).
+          <strong>Sunday</strong> — Default shift <strong>07:00 – 15:00</strong> &amp; <strong>Full Sun OT</strong> (all net hrs as OT, Duty = 0h). Switch back to <strong>Normal Shift</strong> or click <strong>Present</strong> anytime.
         </div>
       )}
       {!todayHoliday && isSaturday && (
         <div className="sv-holiday company">
           <span>📅</span>
-          <strong>Saturday (Weekly Off)</strong> — Use <strong>Present</strong> for Normal Shift (8h + extra OT) or <strong>OT (Sat)</strong> for Weekly Off OT (company staff keep 8h duty + full worked hrs as OT, no lunch deduction).
+          <strong>Saturday (Weekly Off)</strong> — Default shift <strong>07:00 – 15:00</strong> &amp; <strong>Full Sat OT</strong> (company staff keep 8h duty + full worked hrs as OT, no lunch deduction). Switch back to <strong>Normal Shift</strong> or click <strong>Present</strong> anytime.
         </div>
       )}
       {!todayHoliday && !isSunday && !isSaturday && dayMode === 'ot' && (
@@ -744,7 +768,7 @@ export default function Supervisor({ me, onSignOut }) {
         </div>
       )}
 
-      {/* Shift info bar — editable */}
+      {/* Shift info bar — live-synced with Admin Shift & Break Configuration */}
       <div className="sv-shift-bar">
         {!editingShift ? (
           <>
@@ -753,6 +777,14 @@ export default function Supervisor({ me, onSignOut }) {
             <span>Work: <strong>{shiftConfig.work_hours}h/day</strong></span>
             <span className="sv-shift-sep">|</span>
             <span>Lunch: <strong>{shiftConfig.lunch_hours}h</strong></span>
+            <span className="sv-shift-sep">|</span>
+            <span>Off Day: <strong>{WEEKDAY_NAMES[Number(shiftConfig.weekly_off_day ?? 0)] || 'Sunday'}</strong></span>
+            {isSpecialDay && (
+              <>
+                <span className="sv-shift-sep">|</span>
+                <span style={{ color: '#f59e0b', fontWeight: 700 }}>Active Day: 07:00 – 15:00 · Full OT default</span>
+              </>
+            )}
             <button className="sv-shift-edit-btn" onClick={() => setEditingShift(true)}>Edit</button>
           </>
         ) : (
@@ -765,6 +797,7 @@ export default function Supervisor({ me, onSignOut }) {
                 shift_end: shiftForm.shift_end,
                 work_hours: Number(shiftForm.work_hours) || 8,
                 lunch_hours: shiftForm.lunch_hours !== '' && shiftForm.lunch_hours != null ? Number(shiftForm.lunch_hours) : 1,
+                weekly_off_day: Number(shiftForm.weekly_off_day ?? 0),
               });
               setShiftConfig(res.config);
               setEditingShift(false);
@@ -776,6 +809,7 @@ export default function Supervisor({ me, onSignOut }) {
             <label>End <input type="time" value={shiftForm.shift_end} onChange={(e) => setShiftForm((f) => ({ ...f, shift_end: e.target.value }))} /></label>
             <label>Work hrs <input type="number" min="1" max="24" step="0.5" value={shiftForm.work_hours} onChange={(e) => setShiftForm((f) => ({ ...f, work_hours: e.target.value }))} /></label>
             <label>Lunch hrs <input type="number" min="0" max="4" step="0.25" value={shiftForm.lunch_hours} onChange={(e) => setShiftForm((f) => ({ ...f, lunch_hours: e.target.value }))} /></label>
+            <label>Off day <select value={shiftForm.weekly_off_day} onChange={(e) => setShiftForm((f) => ({ ...f, weekly_off_day: e.target.value }))}>{WEEKDAY_NAMES.map((nm, i) => <option key={i} value={String(i)}>{nm}</option>)}</select></label>
             <button type="submit" className="sv-shift-save" disabled={shiftSaving}>{shiftSaving ? '…' : 'Save'}</button>
             <button type="button" className="sv-shift-cancel" onClick={() => setEditingShift(false)}>Cancel</button>
           </form>
@@ -1075,6 +1109,7 @@ export default function Supervisor({ me, onSignOut }) {
         mark={clockingOut.mark}
         date={date}
         shiftConfig={shiftConfig}
+        isSpecialDay={isSpecialDay}
         onClose={() => setClockingOut(null)}
         onSaved={(res) => {
           setMarks((prev) => ({
@@ -1439,9 +1474,9 @@ function EditWorkerModal({ worker, onClose, onSaved }) {
   );
 }
 
-function ClockOutModal({ worker, mark, date, shiftConfig, onClose, onSaved }) {
-  const defaultStart = shiftConfig?.shift_start || '07:00';
-  const defaultEnd = shiftConfig?.shift_end || '16:00';
+function ClockOutModal({ worker, mark, date, shiftConfig, isSpecialDay = false, onClose, onSaved }) {
+  const defaultStart = isSpecialDay ? '07:00' : (shiftConfig?.shift_start || '07:00');
+  const defaultEnd = isSpecialDay ? '15:00' : (shiftConfig?.shift_end || '16:00');
   const [timeIn, setTimeIn] = useState(mark.time_in || defaultStart);
   const [timeOut, setTimeOut] = useState(mark.time_out || defaultEnd);
   const [otType, setOtType] = useState(mark.ot_type || '');
@@ -1627,6 +1662,16 @@ function ClockOutModal({ worker, mark, date, shiftConfig, onClose, onSaved }) {
               <span className="sv-ot-presets-title">Quick End Time / Overtime Presets:</span>
             </div>
             <div className="sv-ot-presets-row">
+              {isSpecialDay && (
+                <button
+                  type="button"
+                  className={`sv-ot-preset-btn ${timeOut === '15:00' ? 'active' : ''}`}
+                  onClick={() => setTimeOut('15:00')}
+                >
+                  <span className="sv-ot-btn-time">15:00</span>
+                  <span className="sv-ot-btn-desc">Wknd / Hol</span>
+                </button>
+              )}
               <button
                 type="button"
                 className={`sv-ot-preset-btn ${timeOut === '16:00' ? 'active' : ''}`}

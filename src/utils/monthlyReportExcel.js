@@ -1,11 +1,11 @@
 /**
- * Full Multi-Sheet Master Excel Generator matching the client's sample workbook:
- *   1. CONTROL       — Employee master table, UAE Gratuity formula table, Active Sites & Work Status legend
- *   2. <MON> - <YR>  — Daily attendance log (e.g. "NOV - 2026", "FY - 2026", or sanitized range label)
- *   3. PIVOT TABLE   — Time Sheet, Salary amount, Man Hours by site, and Transport calculation pivots
- *   4. Payroll       — Time Sheet, Payroll Payment & Gratuity box, Salary amount, and Payslip Index side-by-side
- *   5. SPS1          — Individual AL TABA Salary Pay Slips (AL ANSARI EXCHANGE, Housing in Earnings, rounded Net)
- *   6. AUTO report   — Time Sheet, Salary amount + AAE Charge table, Man Hours, and Income & Expense Statement
+ * Styled Multi-Sheet Master Excel Generator (ExcelJS) matching the client's exact sample workbook:
+ *   1. CONTROL       — Red tab. Employee master table, UAE Gratuity formula table, Active Sites & Work Status legend
+ *   2. <MON> - <YR>  — Green tab. Daily attendance log (frozen headers, autofilter, color-coded DAY/STATUS, SUM totals)
+ *   3. PIVOT TABLE   — Red tab. Time Sheet, Salary amount, Man Hours by site, and Transport calculation pivots
+ *   4. Payroll       — Lime tab. Cyan banner, Time Sheet, KPI box, Salary amount + Payslip Index side-by-side
+ *   5. SPS1          — Sky-blue tab. Stacked AL TABA Salary Pay Slips with logo, navy headers, Housing, AL ANSARI EXCHANGE
+ *   6. AUTO report   — Orange tab. Time Sheet, Salary + AAE Charge, Man Hours, Income & Expense Statement + Turnover Chart
  *
  * Explicitly omits non-website sheets from the sample file:
  *   Safety shoes, Usman petrol, Visa Expary, Sheet2, Advance return
@@ -29,6 +29,89 @@ const MONTHS_SHORT = [
   'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC',
 ];
 const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+
+// Exact ARGB Palette extracted from client's sample Excel (media_1798552887299_6fb09bd5.xlsx)
+const CLR = {
+  navy: 'FF17365D',
+  navyMid: 'FF1B4170',
+  navyDeep: 'FF002060',
+  cyanBanner: 'FF92CDDC',
+  skyIce: 'FFB6DDE8',
+  iceAlt: 'FFDCE6F1',
+  steelBlue: 'FF95B3D7',
+  hdrBlue: 'FFB8CCE4',
+  yellow: 'FFFFFF00',
+  softYellow: 'FFFFF2CC',
+  limeTotal: 'FFCCFF33',
+  softLime: 'FFCCFF99',
+  mint: 'FFEAF1DD',
+  softGreen: 'FFE2EFDA',
+  greenInvoice: 'FF92D050',
+  sage: 'FFC2D69B',
+  peach: 'FFFBD4B4',
+  orangeHdr: 'FFFABF8F',
+  softPeach: 'FFFCE4D6',
+  pinkDay: 'FFFFCCCC',
+  pinkGrand: 'FFFFCCFF',
+  purpleSoft: 'FFE4DFEC',
+  noWorkBlue: 'FFD9E1F2',
+  black: 'FF000000',
+  white: 'FFFFFFFF',
+  grayBorder: 'FF94A3B8',
+  darkBorder: 'FF1E293B',
+  subtleRow: 'FFF8FAFC',
+};
+
+const THIN_BORDER = {
+  top: { style: 'thin', color: { argb: CLR.darkBorder } },
+  left: { style: 'thin', color: { argb: CLR.darkBorder } },
+  bottom: { style: 'thin', color: { argb: CLR.darkBorder } },
+  right: { style: 'thin', color: { argb: CLR.darkBorder } },
+};
+
+const MED_NAVY_SIDE = { style: 'medium', color: { argb: CLR.navy } };
+
+function fill(argb) {
+  return { type: 'pattern', pattern: 'solid', fgColor: { argb } };
+}
+
+function font({ size = 10, bold = false, italic = false, color = CLR.black, name = 'Calibri' } = {}) {
+  return { name, size, bold, italic, color: { argb: color } };
+}
+
+function styleRange(ws, r1, c1, r2, c2, { bg, fnt, align, border, numFmt } = {}) {
+  for (let r = r1; r <= r2; r++) {
+    for (let c = c1; c <= c2; c++) {
+      const cell = ws.getCell(r, c);
+      if (bg) cell.fill = fill(bg);
+      if (fnt) cell.font = fnt;
+      if (align) cell.alignment = align;
+      if (border) cell.border = border;
+      if (numFmt) cell.numFmt = numFmt;
+    }
+  }
+}
+
+function applyOuterBoxBorder(ws, r1, c1, r2, c2, side = MED_NAVY_SIDE) {
+  for (let r = r1; r <= r2; r++) {
+    for (let c = c1; c <= c2; c++) {
+      const cell = ws.getCell(r, c);
+      const cur = cell.border || {};
+      cell.border = {
+        top: r === r1 ? side : cur.top,
+        bottom: r === r2 ? side : cur.bottom,
+        left: c === c1 ? side : cur.left,
+        right: c === c2 ? side : cur.right,
+      };
+    }
+  }
+}
+
+function setCols(ws, widths) {
+  widths.forEach((w, idx) => {
+    ws.getColumn(idx + 1).width = w;
+  });
+}
 
 function round2(n) {
   return Math.round((Number(n) || 0) * 100) / 100;
@@ -83,60 +166,21 @@ function getEffectiveMonthHousing(w, housingOverridesByMonth, ym) {
 function excelStatusLabel(rec, isContract) {
   if (!rec) return '';
   if (rec.s === 'no_work') return 'NO Work';
-  if (rec.s === 'present') {
-    if (isContract) return 'Ext. Man Power';
-    return 'present';
-  }
-  // Absent / Leave types
+  if (rec.s === 'present') return isContract ? 'Ext. Man Power' : 'present';
   if (rec.lt === 'annual') return 'Annual leave';
   if (rec.lt === 'ml') return 'Medical leave';
   return 'Absent';
 }
 
-function makeSheetHelpers(XLSX) {
-  function setCell(ws, r, c, value, opts = {}) {
-    const addr = XLSX.utils.encode_cell({ r, c });
-    let cell;
-    if (opts.f) {
-      cell = { t: 'n', f: opts.f, v: safeNum(value) };
-    } else if (typeof value === 'number') {
-      cell = { t: 'n', v: Number.isFinite(value) ? value : 0 };
-    } else if (value == null || value === '') {
-      return;
-    } else {
-      cell = { t: 's', v: String(value) };
-    }
-    if (opts.z) cell.z = opts.z;
-    ws[addr] = cell;
+function colLetter(n) {
+  let s = '';
+  let x = n;
+  while (x > 0) {
+    const m = (x - 1) % 26;
+    s = String.fromCharCode(65 + m) + s;
+    x = Math.floor((x - 1) / 26);
   }
-
-  function setRow(ws, r, values, startCol = 0, opts = {}) {
-    for (let i = 0; i < values.length; i++) {
-      const z = Array.isArray(opts.z) ? opts.z[i] : opts.z;
-      setCell(ws, r, startCol + i, values[i], z ? { z } : {});
-    }
-  }
-
-  function merge(ws, r1, c1, r2, c2) {
-    if (!ws['!merges']) ws['!merges'] = [];
-    ws['!merges'].push({ s: { r: r1, c: c1 }, e: { r: r2, c: c2 } });
-  }
-
-  function finalizeSheet(ws, maxRow, maxCol, colWidths, rowHeights) {
-    ws['!ref'] = XLSX.utils.encode_range({
-      s: { r: 0, c: 0 },
-      e: { r: Math.max(0, maxRow), c: Math.max(0, maxCol) },
-    });
-    if (colWidths?.length) {
-      ws['!cols'] = colWidths.map((wch) => ({ wch }));
-    }
-    if (rowHeights?.length) {
-      ws['!rows'] = rowHeights;
-    }
-    return ws;
-  }
-
-  return { setCell, setRow, merge, finalizeSheet };
+  return s;
 }
 
 function getMonthRangesOverlap(startDate, endDate, activeMonths) {
@@ -164,10 +208,7 @@ function buildMonthsInRange(startDate, endDate) {
   while (y < ey || (y === ey && m <= em)) {
     list.push(`${y}-${String(m).padStart(2, '0')}`);
     m += 1;
-    if (m > 12) {
-      m = 1;
-      y += 1;
-    }
+    if (m > 12) { m = 1; y += 1; }
     if (list.length > 24) break;
   }
   return list;
@@ -181,20 +222,14 @@ export function resolvePeriodSpec({ year, month, startDate, endDate, label }) {
   if (hasRange) {
     const s = startDate <= endDate ? startDate : endDate;
     const e = startDate <= endDate ? endDate : startDate;
-    const sameYearMonth = s.slice(0, 7) === e.slice(0, 7);
     const [sy, sm] = s.split('-').map(Number);
     const dim = getDaysInYearMonth(sy, sm);
-    const isFullSingleMonth = sameYearMonth && s === `${s.slice(0, 7)}-01` && e === `${s.slice(0, 7)}-${String(dim).padStart(2, '0')}`;
+    const isFullSingleMonth = s.slice(0, 7) === e.slice(0, 7) && s.endsWith('-01') && e.endsWith(`-${String(dim).padStart(2, '0')}`);
     const isFullYear = s === `${sy}-01-01` && e === `${sy}-12-31`;
     if (isFullSingleMonth) {
       const mStr = String(sm).padStart(2, '0');
       return {
-        mode: 'month',
-        year: String(sy),
-        month: mStr,
-        start: s,
-        end: e,
-        totalDays: dim,
+        mode: 'month', year: String(sy), month: mStr, start: s, end: e, totalDays: dim,
         logSheetName: sanitizeSheetName(`${MONTHS_SHORT[sm]} - ${sy}`),
         periodLabel: label || `${MONTHS_FULL[sm]} ${sy}`,
         fileName: `AL_TABA_Master_Report_${MONTHS_FULL[sm]}_${sy}.xlsx`,
@@ -202,12 +237,7 @@ export function resolvePeriodSpec({ year, month, startDate, endDate, label }) {
     }
     if (isFullYear) {
       return {
-        mode: 'year',
-        year: String(sy),
-        month: '',
-        start: s,
-        end: e,
-        totalDays: daysBetweenInclusive(s, e),
+        mode: 'year', year: String(sy), month: '', start: s, end: e, totalDays: daysBetweenInclusive(s, e),
         logSheetName: sanitizeSheetName(`FY - ${sy}`),
         periodLabel: label || `Full Year ${sy}`,
         fileName: `AL_TABA_Master_Report_Full_Year_${sy}.xlsx`,
@@ -215,12 +245,7 @@ export function resolvePeriodSpec({ year, month, startDate, endDate, label }) {
     }
     const safeTag = String(label || `${s}_to_${e}`).replace(/[^\w\-]+/g, '_').replace(/^_+|_+$/g, '');
     return {
-      mode: 'range',
-      year: String(sy),
-      month: '',
-      start: s,
-      end: e,
-      totalDays: daysBetweenInclusive(s, e),
+      mode: 'range', year: String(sy), month: '', start: s, end: e, totalDays: daysBetweenInclusive(s, e),
       logSheetName: sanitizeSheetName(label || `${s.slice(5)} to ${e.slice(5)}`),
       periodLabel: label || `${s} to ${e}`,
       fileName: `AL_TABA_Master_Report_${safeTag || `${s}_${e}`}.xlsx`,
@@ -231,12 +256,7 @@ export function resolvePeriodSpec({ year, month, startDate, endDate, label }) {
     const mStr = String(mNum).padStart(2, '0');
     const dim = getDaysInYearMonth(Number(yStr), mNum);
     return {
-      mode: 'month',
-      year: yStr,
-      month: mStr,
-      start: `${yStr}-${mStr}-01`,
-      end: getMonthEndDateIso(yStr, mStr),
-      totalDays: dim,
+      mode: 'month', year: yStr, month: mStr, start: `${yStr}-${mStr}-01`, end: getMonthEndDateIso(yStr, mStr), totalDays: dim,
       logSheetName: sanitizeSheetName(`${MONTHS_SHORT[mNum]} - ${yStr}`),
       periodLabel: label || `${MONTHS_FULL[mNum]} ${yStr}`,
       fileName: `AL_TABA_Master_Report_${MONTHS_FULL[mNum]}_${yStr}.xlsx`,
@@ -246,23 +266,191 @@ export function resolvePeriodSpec({ year, month, startDate, endDate, label }) {
   const s = `${yStr}-01-01`;
   const e = `${yStr}-12-31`;
   return {
-    mode: 'year',
-    year: yStr,
-    month: '',
-    start: s,
-    end: e,
-    totalDays: daysBetweenInclusive(s, e),
+    mode: 'year', year: yStr, month: '', start: s, end: e, totalDays: daysBetweenInclusive(s, e),
     logSheetName: sanitizeSheetName(`FY - ${yStr}`),
     periodLabel: label || `Full Year ${yStr}`,
     fileName: `AL_TABA_Master_Report_Full_Year_${yStr}.xlsx`,
   };
 }
 
+/** Browser helper: load company logo PNG as ArrayBuffer for embedding into SPS1 payslips */
+async function fetchLogoBuffer() {
+  if (typeof fetch !== 'function' || typeof window === 'undefined') return null;
+  try {
+    const res = await fetch('/client-logo.png');
+    if (!res.ok) return null;
+    return await res.arrayBuffer();
+  } catch {
+    return null;
+  }
+}
+
+/** Browser helper: render the Monthly Turnover Chart matching the client's AUTO report email screenshot */
+async function renderTurnoverChartPng(siteRows, gtPnl, periodLabel) {
+  if (typeof document === 'undefined') return null;
+  try {
+    const W = 1260;
+    const H = 560;
+    const canvas = document.createElement('canvas');
+    canvas.width = W;
+    canvas.height = H;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return null;
+
+    // Sky-ice framed card background matching client's AUTO report chart screenshot
+    const bgGrad = ctx.createLinearGradient(0, 0, 0, H);
+    bgGrad.addColorStop(0, '#E0F2FE');
+    bgGrad.addColorStop(1, '#BAE6FD');
+    ctx.fillStyle = bgGrad;
+    ctx.fillRect(0, 0, W, H);
+    ctx.strokeStyle = '#0284C7';
+    ctx.lineWidth = 4;
+    ctx.strokeRect(2, 2, W - 4, H - 4);
+
+    // Chart title
+    ctx.fillStyle = '#002060';
+    ctx.font = 'bold 28px Calibri, Arial, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText(`Monthly Turnover Chart — ${periodLabel}`, W / 2, 48);
+
+    const groups = [
+      ...siteRows.map((s) => ({
+        label: s.site,
+        invoice: s.invoiceAmount,
+        expense: s.totalExpense,
+        balance: s.balance,
+      })),
+      {
+        label: 'Grand Total',
+        invoice: round2(gtPnl.invoice),
+        expense: round2(gtPnl.totalExp),
+        balance: round2(gtPnl.balance),
+      },
+    ];
+
+    const pL = 104;
+    const pR = 46;
+    const pT = 82;
+    const pB = 112;
+    const cw = W - pL - pR;
+    const ch = H - pT - pB;
+
+    const vals = groups.flatMap((g) => [g.invoice, g.expense, g.balance, 0]);
+    const rawMin = Math.min(...vals, 0);
+    const rawMax = Math.max(...vals, 100);
+    const pad = Math.max(100, (rawMax - rawMin) * 0.14);
+    const minY = rawMin < 0 ? Math.floor((rawMin - pad) / 5000) * 5000 : 0;
+    const maxY = Math.ceil((rawMax + pad) / 5000) * 5000;
+    const span = Math.max(1, maxY - minY);
+    const yOf = (v) => pT + ((maxY - v) / span) * ch;
+    const zeroY = yOf(0);
+
+    // Gridlines + Y labels
+    ctx.fillStyle = '#FFFFFF';
+    ctx.globalAlpha = 0.7;
+    ctx.fillRect(pL, pT, cw, ch);
+    ctx.globalAlpha = 1;
+
+    const ticks = 6;
+    ctx.font = 'bold 16px Calibri, Arial, sans-serif';
+    ctx.textAlign = 'right';
+    ctx.textBaseline = 'middle';
+    for (let i = 0; i <= ticks; i++) {
+      const v = minY + (span * i) / ticks;
+      const y = yOf(v);
+      ctx.strokeStyle = Math.abs(v) < 0.01 ? '#1E293B' : '#CBD5E1';
+      ctx.lineWidth = Math.abs(v) < 0.01 ? 2.5 : 1.2;
+      ctx.beginPath();
+      ctx.moveTo(pL, y);
+      ctx.lineTo(pL + cw, y);
+      ctx.stroke();
+      ctx.fillStyle = '#0F172A';
+      ctx.fillText(Math.round(v).toLocaleString('en-US'), pL - 12, y);
+    }
+
+    // Y-axis caption
+    ctx.save();
+    ctx.translate(28, pT + ch / 2);
+    ctx.rotate(-Math.PI / 2);
+    ctx.textAlign = 'center';
+    ctx.fillStyle = '#002060';
+    ctx.font = 'bold 17px Calibri, Arial, sans-serif';
+    ctx.fillText('AED', 0, 0);
+    ctx.restore();
+
+    // Grouped bars (Cyan Invoice, Purple Total Expense, Amber/Orange Balance)
+    const gW = cw / Math.max(1, groups.length);
+    const barW = Math.min(48, Math.max(12, (gW * 0.68) / 3));
+    const bGap = Math.max(4, barW * 0.16);
+    const clusterW = barW * 3 + bGap * 2;
+    const series = [
+      { key: 'invoice', color: '#0EA5E9', stroke: '#0369A1', label: 'Invoice amount' },
+      { key: 'expense', color: '#7C3AED', stroke: '#5B21B6', label: 'Total Expense' },
+      { key: 'balance', color: '#F97316', stroke: '#C2410C', label: 'Balance' },
+    ];
+
+    groups.forEach((g, idx) => {
+      const gx = pL + idx * gW + (gW - clusterW) / 2;
+      series.forEach((s, si) => {
+        const val = safeNum(g[s.key]);
+        const bx = gx + si * (barW + bGap);
+        const by = val >= 0 ? yOf(val) : zeroY;
+        const bh = Math.max(2, Math.abs(yOf(val) - zeroY));
+        ctx.fillStyle = s.color;
+        ctx.fillRect(bx, by, barW, bh);
+        ctx.strokeStyle = s.stroke;
+        ctx.lineWidth = 1.5;
+        ctx.strokeRect(bx, by, barW, bh);
+
+        // Value label above/below bar when space allows
+        if (groups.length <= 6) {
+          ctx.fillStyle = '#0F172A';
+          ctx.font = 'bold 13px Calibri, Arial, sans-serif';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = val >= 0 ? 'bottom' : 'top';
+          const shortV = Math.abs(val) >= 1000 ? `${(val / 1000).toFixed(1)}k` : `${Math.round(val)}`;
+          ctx.fillText(shortV, bx + barW / 2, val >= 0 ? by - 4 : by + bh + 4);
+        }
+      });
+
+      // X-axis label
+      ctx.fillStyle = '#002060';
+      ctx.font = idx === groups.length - 1 ? 'bold 16px Calibri, Arial, sans-serif' : '600 15px Calibri, Arial, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'top';
+      const lbl = g.label.length > 22 ? `${g.label.slice(0, 20)}…` : g.label;
+      ctx.fillText(lbl, pL + idx * gW + gW / 2, pT + ch + 14);
+    });
+
+    // Legend row at bottom
+    const legY = H - 34;
+    const legItemW = 210;
+    const startLX = W / 2 - (series.length * legItemW) / 2;
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'middle';
+    ctx.font = 'bold 17px Calibri, Arial, sans-serif';
+    series.forEach((s, i) => {
+      const lx = startLX + i * legItemW;
+      ctx.fillStyle = s.color;
+      ctx.fillRect(lx, legY - 9, 22, 18);
+      ctx.strokeStyle = s.stroke;
+      ctx.lineWidth = 1.5;
+      ctx.strokeRect(lx, legY - 9, 22, 18);
+      ctx.fillStyle = '#0F172A';
+      ctx.fillText(s.label, lx + 30, legY);
+    });
+
+    const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/png'));
+    return blob ? await blob.arrayBuffer() : null;
+  } catch {
+    return null;
+  }
+}
+
 /**
- * Pure workbook builder so both browser download and Node verification tests share the exact same logic.
+ * Pure ExcelJS workbook builder (shared between browser download & Node unit verification).
  */
-export function buildMasterWorkbook(XLSX, spec, data) {
-  const { setCell, setRow, merge, finalizeSheet } = makeSheetHelpers(XLSX);
+export async function buildMasterWorkbook(ExcelJS, spec, data, assets = {}) {
   const {
     ovWorkers = [],
     anWorkers = [],
@@ -280,7 +468,6 @@ export function buildMasterWorkbook(XLSX, spec, data) {
   const ovMap = Object.fromEntries(ovWorkers.map((w) => [w.id, w]));
   const anWMap = Object.fromEntries(anWorkers.map((w) => [w.id, w]));
 
-  // Union of active workers ordered cleanly (company staff first alphabetically, then ext. manpower — matching sample Excel!)
   const workerIds = [...new Set([...ovWorkers.map((w) => w.id), ...anWorkers.map((w) => w.id)])];
   const allWorkers = workerIds
     .map((id) => ({ ...(anWMap[id] || {}), ...(ovMap[id] || {}) }))
@@ -292,7 +479,6 @@ export function buildMasterWorkbook(XLSX, spec, data) {
       return String(a.name).localeCompare(String(b.name));
     });
 
-  // Lookup map for attendance details (timeIn, timeOut, otType, notes)
   const attDetailMap = {};
   for (const aw of attWorkers) {
     const rbd = aw.recordsByDate || {};
@@ -301,18 +487,15 @@ export function buildMasterWorkbook(XLSX, spec, data) {
     }
   }
 
-  // Filter records strictly inside [spec.start, spec.end]
   const records = anRecords
     .filter((r) => r && r.d >= spec.start && r.d <= spec.end && (anWMap[r.w] || ovMap[r.w]))
     .slice()
     .sort((a, b) => (a.d !== b.d ? a.d.localeCompare(b.d) : String((anWMap[a.w] || ovMap[a.w])?.name || '').localeCompare(String((anWMap[b.w] || ovMap[b.w])?.name || ''))));
 
-  // Determine exact overlapping month slices for housing, gratuity, and P&L proration
   const fallbackMonths = activeMonths.length ? activeMonths : buildMonthsInRange(spec.start, spec.end);
   const monthSlices = getMonthRangesOverlap(spec.start, spec.end, fallbackMonths);
   const monthsWithRecordsSet = new Set(records.map((r) => r.d.slice(0, 7)));
 
-  // Active site list (union of configured companies + sites appearing in records or P&L statements)
   const siteSet = new Set();
   for (const c of companies) {
     const n = String(typeof c === 'string' ? c : c?.name || '').trim();
@@ -329,43 +512,23 @@ export function buildMasterWorkbook(XLSX, spec, data) {
   }
   const activeCompanies = [...siteSet].sort((a, b) => a.localeCompare(b));
 
-  // ── Per-worker attendance & wage rollups from real records ──
+  // ── Per-worker attendance & wage rollups ──
   const wStats = {};
   const ensureWStat = (w) => {
     if (!wStats[w.id]) {
       wStats[w.id] = {
-        worker: w,
-        isContract: isContractWorker(w),
-        present: 0,
-        absent: 0,
-        overtimeDays: 0,
-        extManpowerDays: 0,
-        annualLeave: 0,
-        medicalLeave: 0,
-        noWork: 0,
-        otherLeave: 0,
-        totalRows: 0,
-        dutyHrs: 0,
-        otHrs: 0,
-        extHrs: 0,
-        dutySalary: 0,
-        otSalary: 0,
-        lunchAllow: 0,
-        extSalary: 0,
-        compTotalSalary: 0,
-        otherExp: 0,
-        housingExp: 0,
-        gratuityPeriod: 0,
-        gratuityTotal: 0,
-        yearsOfService: 0,
-        siteVisits: {},
+        worker: w, isContract: isContractWorker(w),
+        present: 0, absent: 0, overtimeDays: 0, extManpowerDays: 0,
+        annualLeave: 0, medicalLeave: 0, noWork: 0, otherLeave: 0, totalRows: 0,
+        dutyHrs: 0, otHrs: 0, extHrs: 0,
+        dutySalary: 0, otSalary: 0, lunchAllow: 0, extSalary: 0, compTotalSalary: 0,
+        otherExp: 0, housingExp: 0, gratuityPeriod: 0, gratuityTotal: 0, yearsOfService: 0,
       };
     }
     return wStats[w.id];
   };
   for (const w of allWorkers) ensureWStat(w);
 
-  // Per-month attendance counts for accurate multi-month / full-year payslip aggregation
   const wMonthBuckets = {};
   const getWMB = (wid, ym) => {
     const k = `${wid}:${ym}`;
@@ -383,36 +546,19 @@ export function buildMasterWorkbook(XLSX, spec, data) {
     const w = ovMap[r.w] || anWMap[r.w];
     const st = ensureWStat(w);
     const isC = st.isContract;
-    const ym = r.d.slice(0, 7);
-    const mb = getWMB(w.id, ym);
+    const mb = getWMB(w.id, r.d.slice(0, 7));
 
-    const dy = safeNum(r.dy);
-    const ot = safeNum(r.ot);
-    const dw = safeNum(r.dw);
-    const ow = safeNum(r.ow);
-    const la = safeNum(r.la);
-    const oe = safeNum(r.oe);
-    const site = r.site || 'Unassigned Site';
-
+    const dy = safeNum(r.dy), ot = safeNum(r.ot), dw = safeNum(r.dw), ow = safeNum(r.ow), la = safeNum(r.la), oe = safeNum(r.oe);
     st.totalRows += 1;
-    st.siteVisits[site] = (st.siteVisits[site] || 0) + 1;
-
     if (r.s === 'present') {
-      if (isC) {
-        st.extManpowerDays += 1;
-      } else if (ot > 0) {
-        st.present += 1;
-        st.overtimeDays += 1;
-      } else {
-        st.present += 1;
-      }
+      if (isC) st.extManpowerDays += 1;
+      else if (ot > 0) { st.present += 1; st.overtimeDays += 1; }
+      else st.present += 1;
       mb.presentDays += 1;
     } else if (r.s === 'no_work') {
-      st.noWork += 1;
-      mb.noWorkDays += 1;
+      st.noWork += 1; mb.noWorkDays += 1;
     } else {
-      st.absent += 1;
-      mb.absentDays += 1;
+      st.absent += 1; mb.absentDays += 1;
       if (r.lt === 'annual') { st.annualLeave += 1; mb.annual += 1; }
       else if (r.lt === 'ml') { st.medicalLeave += 1; mb.ml += 1; }
       else if (r.lt === 'casual') { st.otherLeave += 1; mb.casual += 1; }
@@ -421,75 +567,40 @@ export function buildMasterWorkbook(XLSX, spec, data) {
       else if (r.lt === 'unpaid') { st.otherLeave += 1; mb.unpaid += 1; }
       else { st.otherLeave += 1; mb.unspecified += 1; }
     }
-
     st.otherExp += oe;
-    mb.totalDutyHours += dy;
-    mb.totalOvertimeHours += ot;
-    mb.totalDailyWage += dw;
-    mb.totalOvertimeWage += ow;
-    mb.totalLunchAllow += la;
-
-    if (isC) {
-      st.extHrs += dy + ot;
-      st.extSalary += dw + ow;
-    } else {
-      st.dutyHrs += dy;
-      st.otHrs += ot;
-      st.dutySalary += dw;
-      st.otSalary += ow;
-      st.lunchAllow += la;
-      st.compTotalSalary += dw + ow + la;
-    }
+    mb.totalDutyHours += dy; mb.totalOvertimeHours += ot; mb.totalDailyWage += dw; mb.totalOvertimeWage += ow; mb.totalLunchAllow += la;
+    if (isC) { st.extHrs += dy + ot; st.extSalary += dw + ow; }
+    else { st.dutyHrs += dy; st.otHrs += ot; st.dutySalary += dw; st.otSalary += ow; st.lunchAllow += la; st.compTotalSalary += dw + ow + la; }
   }
 
-  // Round accumulated attendance money & compute per-worker housing + UAE gratuity across overlapping month slices
   for (const w of allWorkers) {
     const st = ensureWStat(w);
-    st.dutyHrs = round2(st.dutyHrs);
-    st.otHrs = round2(st.otHrs);
-    st.extHrs = round2(st.extHrs);
-    st.dutySalary = round2(st.dutySalary);
-    st.otSalary = round2(st.otSalary);
-    st.lunchAllow = round2(st.lunchAllow);
-    st.extSalary = round2(st.extSalary);
-    st.compTotalSalary = round2(st.compTotalSalary);
-    st.otherExp = round2(st.otherExp);
+    st.dutyHrs = round2(st.dutyHrs); st.otHrs = round2(st.otHrs); st.extHrs = round2(st.extHrs);
+    st.dutySalary = round2(st.dutySalary); st.otSalary = round2(st.otSalary); st.lunchAllow = round2(st.lunchAllow);
+    st.extSalary = round2(st.extSalary); st.compTotalSalary = round2(st.compTotalSalary); st.otherExp = round2(st.otherExp);
 
     const endGrat = computeWorkerGratuity(w, spec.end);
     st.yearsOfService = round2(endGrat.yearsOfService);
     st.gratuityTotal = endGrat.totalGratuity;
-
-    let hSum = 0;
-    let gSum = 0;
+    let hSum = 0, gSum = 0;
     for (const sl of monthSlices) {
-      const hMo = getEffectiveMonthHousing(w, housingOverridesByMonth, sl.ym);
-      hSum += hMo * sl.ratio;
-      const gMo = computeWorkerGratuity(w, sl.moEnd).monthlyAccrual;
-      gSum += gMo * sl.ratio;
+      hSum += getEffectiveMonthHousing(w, housingOverridesByMonth, sl.ym) * sl.ratio;
+      gSum += computeWorkerGratuity(w, sl.moEnd).monthlyAccrual * sl.ratio;
     }
     st.housingExp = round2(hSum);
     st.gratuityPeriod = round2(gSum);
   }
 
-  // ── Compute Payslip Values (Payroll & SPS1) accurately for Month / Year / Weekly-Range ──
+  // ── Per-worker Payslip values ──
   const payslipRows = allWorkers.map((w, idx) => {
     const st = ensureWStat(w);
     const slipNo = idx + 1;
-
     if (spec.mode === 'month') {
-      const ov = payslipOverridesByMonth?.[spec.year + '-' + spec.month]?.[w.id] || w.payslipOverride || null;
-      const pv = resolvePayslipValues(w, {
-        year: spec.year,
-        month: spec.month,
-        daysInMonth: spec.totalDays,
-        mp: 1,
-        override: ov,
-      });
+      const ov = payslipOverridesByMonth?.[`${spec.year}-${spec.month}`]?.[w.id] || w.payslipOverride || null;
+      const pv = resolvePayslipValues(w, { year: spec.year, month: spec.month, daysInMonth: spec.totalDays, mp: 1, override: ov });
       return { worker: w, stat: st, slipNo, pv };
     }
-
     if (spec.mode === 'year') {
-      // Sum each month that actually has attendance or a saved payslip override
       const yearMonths = buildMonthsInRange(spec.start, spec.end).filter(
         (ym) => monthsWithRecordsSet.has(ym) || Boolean(payslipOverridesByMonth?.[ym]?.[w.id])
       );
@@ -500,124 +611,68 @@ export function buildMasterWorkbook(XLSX, spec, data) {
         );
         return { worker: w, stat: st, slipNo, pv: { ...pv, housingExpense: 0, netPay: 0, netPayExact: 0, netPayRounded: 0, totalEarnings: 0, totalDeductions: 0 } };
       }
-      let acc = {
-        dutyHrs: 0, otHrs: 0, dutyPay: 0, basic: 0, allowance: 0, specialAllow: 0,
-        otPay: 0, deduction: 0, housingExpense: 0, luluCharge: 0, absentDays: 0, leaveDays: 0,
-        totalEarnings: 0, totalDeductions: 0, netPayExact: 0, netPay: 0,
+      const acc = {
+        dutyHrs: 0, otHrs: 0, dutyPay: 0, basic: 0, allowance: 0, specialAllow: 0, otPay: 0, deduction: 0,
+        housingExpense: 0, luluCharge: 0, absentDays: 0, leaveDays: 0, totalEarnings: 0, totalDeductions: 0, netPayExact: 0, netPay: 0,
         name: w.name, designation: w.designation || w.department || '–', doj: w.doj ? String(w.doj).slice(0, 10) : '–',
         paidIn: w.paid_in || 'Cash / WPS', wpsProvider: w.wps_provider || 'AL ANSARI EXCHANGE',
         referenceNo: w.reference_no || `PS-${slipNo}`, paySlipNo: String(slipNo), isContract: st.isContract,
       };
       for (const ym of yearMonths) {
         const [yy, mm] = ym.split('-');
-        const dim = getDaysInYearMonth(Number(yy), Number(mm));
-        const mb = getWMB(w.id, ym);
-        const ov = payslipOverridesByMonth?.[ym]?.[w.id] || null;
-        const mw = { ...w, ...mb };
-        const mpv = resolvePayslipValues(mw, { year: yy, month: mm, daysInMonth: dim, mp: 1, override: ov });
-        acc.dutyHrs += mpv.dutyHrs;
-        acc.otHrs += mpv.otHrs;
-        acc.dutyPay += mpv.dutyPay;
-        acc.basic += mpv.basic;
-        acc.allowance += mpv.allowance;
-        acc.specialAllow += mpv.specialAllow;
-        acc.otPay += mpv.otPay;
-        acc.deduction += mpv.deduction;
-        acc.housingExpense += mpv.housingExpense;
-        acc.luluCharge += mpv.luluCharge;
-        acc.absentDays += mpv.absentDays;
-        acc.leaveDays += mpv.leaveDays;
-        acc.totalEarnings += mpv.totalEarnings;
-        acc.totalDeductions += mpv.totalDeductions;
-        acc.netPayExact += mpv.netPayExact;
-        acc.netPay += mpv.netPay;
+        const mpv = resolvePayslipValues(
+          { ...w, ...getWMB(w.id, ym) },
+          { year: yy, month: mm, daysInMonth: getDaysInYearMonth(Number(yy), Number(mm)), mp: 1, override: payslipOverridesByMonth?.[ym]?.[w.id] || null }
+        );
+        acc.dutyHrs += mpv.dutyHrs; acc.otHrs += mpv.otHrs; acc.dutyPay += mpv.dutyPay;
+        acc.basic += mpv.basic; acc.allowance += mpv.allowance; acc.specialAllow += mpv.specialAllow;
+        acc.otPay += mpv.otPay; acc.deduction += mpv.deduction; acc.housingExpense += mpv.housingExpense;
+        acc.luluCharge += mpv.luluCharge; acc.absentDays += mpv.absentDays; acc.leaveDays += mpv.leaveDays;
+        acc.totalEarnings += mpv.totalEarnings; acc.totalDeductions += mpv.totalDeductions;
+        acc.netPayExact += mpv.netPayExact; acc.netPay += mpv.netPay;
       }
-      acc.dutyHrs = round2(acc.dutyHrs);
-      acc.otHrs = round2(acc.otHrs);
-      acc.dutyPay = round2(acc.dutyPay);
-      acc.basic = round2(acc.basic);
-      acc.allowance = round2(acc.allowance);
-      acc.specialAllow = round2(acc.specialAllow);
-      acc.otPay = round2(acc.otPay);
-      acc.deduction = round2(acc.deduction);
-      acc.housingExpense = round2(acc.housingExpense);
-      acc.luluCharge = round2(acc.luluCharge);
-      acc.totalEarnings = round2(acc.totalEarnings);
-      acc.totalDeductions = round2(acc.totalDeductions);
-      acc.netPayExact = round2(acc.netPayExact);
-      acc.netPay = round2(acc.netPay);
+      for (const k of ['dutyHrs', 'otHrs', 'dutyPay', 'basic', 'allowance', 'specialAllow', 'otPay', 'deduction', 'housingExpense', 'luluCharge', 'totalEarnings', 'totalDeductions', 'netPayExact', 'netPay']) {
+        acc[k] = round2(acc[k]);
+      }
       acc.netPayRounded = acc.netPay;
       acc.basePay = acc.isContract ? acc.dutyPay : acc.basic;
       acc.allowancesTotal = round2(acc.allowance + acc.specialAllow);
       return { worker: w, stat: st, slipNo, pv: acc };
     }
-
-    // Weekly / Custom sub-month range: strictly use actual attendance-earned wages (never inflate to full month basic)
-    const dutyPay = st.isContract ? st.extSalary - st.otSalary : st.dutySalary;
     const baseEarned = st.isContract ? st.extSalary : st.dutySalary;
     const specialAllow = st.isContract ? 0 : st.lunchAllow;
     const otPay = st.isContract ? 0 : st.otSalary;
-    const housingExp = st.housingExp;
-    const totalEarnings = round2(baseEarned + specialAllow + otPay + housingExp);
-    const totalDeductions = 0;
-    const netPayExact = Math.max(0, totalEarnings);
-    const netPay = roundSalaryHalfDown(netPayExact);
-    const pv = {
-      isContract: st.isContract,
-      name: w.name,
-      designation: w.designation || w.department || '–',
-      doj: w.doj ? String(w.doj).slice(0, 10) : '–',
-      absentDays: st.absent,
-      leaveDays: st.annualLeave + st.medicalLeave + st.otherLeave,
-      dutyHrs: st.isContract ? st.extHrs : st.dutyHrs,
-      otHrs: st.isContract ? 0 : st.otHrs,
-      dutyPay: round2(dutyPay),
-      basic: st.isContract ? 0 : round2(st.dutySalary),
-      allowance: 0,
-      specialAllow: round2(specialAllow),
-      otPay: round2(otPay),
-      deduction: 0,
-      housingExpense: round2(housingExp),
-      totalEarnings,
-      totalDeductions,
-      netPayExact,
-      netPayRounded: netPay,
-      netPay,
-      basePay: round2(baseEarned),
-      allowancesTotal: round2(specialAllow),
-      luluCharge: 0,
-      paidIn: w.paid_in || 'Cash / WPS',
-      wpsProvider: 'AL ANSARI EXCHANGE',
-      referenceNo: w.reference_no || `PS-${slipNo}`,
-      paySlipNo: String(slipNo),
+    const totalEarnings = round2(baseEarned + specialAllow + otPay + st.housingExp);
+    const netPay = roundSalaryHalfDown(Math.max(0, totalEarnings));
+    return {
+      worker: w, stat: st, slipNo,
+      pv: {
+        isContract: st.isContract, name: w.name, designation: w.designation || w.department || '–',
+        doj: w.doj ? String(w.doj).slice(0, 10) : '–',
+        absentDays: st.absent, leaveDays: st.annualLeave + st.medicalLeave + st.otherLeave,
+        dutyHrs: st.isContract ? st.extHrs : st.dutyHrs, otHrs: st.isContract ? 0 : st.otHrs,
+        dutyPay: round2(st.isContract ? st.extSalary - st.otSalary : st.dutySalary),
+        basic: st.isContract ? 0 : round2(st.dutySalary), allowance: 0, specialAllow: round2(specialAllow),
+        otPay: round2(otPay), deduction: 0, housingExpense: round2(st.housingExp),
+        totalEarnings, totalDeductions: 0, netPayExact: totalEarnings, netPayRounded: netPay, netPay,
+        basePay: round2(baseEarned), allowancesTotal: round2(specialAllow), luluCharge: 0,
+        paidIn: w.paid_in || 'Cash / WPS', wpsProvider: 'AL ANSARI EXCHANGE',
+        referenceNo: w.reference_no || `PS-${slipNo}`, paySlipNo: String(slipNo),
+      },
     };
-    return { worker: w, stat: st, slipNo, pv };
   });
 
-  // ── Site-level Man Hours + AUTO report P&L (matching AdminAnalyticsPage proration to the exact fil) ──
+  // ── Site-level Man Hours + AUTO report P&L ──
   const siteRollup = {};
   const ensureSite = (sName) => {
     if (!siteRollup[sName]) {
       siteRollup[sName] = {
-        site: sName,
-        extHrs: 0,
-        dutyHrs: 0,
-        otHrs: 0,
-        perDaySalary: 0,
-        otSalary: 0,
-        lunchAllow: 0,
-        extSalary: 0,
-        compTotalSalary: 0,
-        otherExp: 0,
-        housingExp: 0,
-        gratuityPeriod: 0,
-        sponsorExp: 0,
-        invoiceAmount: 0,
+        site: sName, extHrs: 0, dutyHrs: 0, otHrs: 0, perDaySalary: 0, otSalary: 0, lunchAllow: 0,
+        extSalary: 0, compTotalSalary: 0, otherExp: 0, housingExp: 0, gratuityPeriod: 0, sponsorExp: 0, invoiceAmount: 0,
       };
     }
     return siteRollup[sName];
   };
-
   const monthSiteTotals = {};
   const workerMonthSites = {};
   for (const r of records) {
@@ -625,35 +680,18 @@ export function buildMasterWorkbook(XLSX, spec, data) {
     const isC = isContractWorker(w);
     const sName = r.site || 'Unassigned Site';
     const sr = ensureSite(sName);
-    const dy = safeNum(r.dy);
-    const ot = safeNum(r.ot);
-    const dw = safeNum(r.dw);
-    const ow = safeNum(r.ow);
-    const la = safeNum(r.la);
-    const oe = safeNum(r.oe);
-
-    if (isC) {
-      sr.extHrs += dy + ot;
-      sr.extSalary += dw + ow;
-    } else {
-      sr.dutyHrs += dy;
-      sr.otHrs += ot;
-      sr.perDaySalary += dw;
-      sr.otSalary += ow;
-      sr.lunchAllow += la;
-      sr.compTotalSalary += dw + ow + la;
-    }
+    const dy = safeNum(r.dy), ot = safeNum(r.ot), dw = safeNum(r.dw), ow = safeNum(r.ow), la = safeNum(r.la), oe = safeNum(r.oe);
+    if (isC) { sr.extHrs += dy + ot; sr.extSalary += dw + ow; }
+    else { sr.dutyHrs += dy; sr.otHrs += ot; sr.perDaySalary += dw; sr.otSalary += ow; sr.lunchAllow += la; sr.compTotalSalary += dw + ow + la; }
     sr.otherExp += oe;
-
     const ym = r.d.slice(0, 7);
     if (!monthSiteTotals[ym]) monthSiteTotals[ym] = {};
     monthSiteTotals[ym][sName] = (monthSiteTotals[ym][sName] || 0) + (isC ? dw + ow : dw + ow + la + oe);
-    const wmKey = `${w.id}:${ym}`;
-    if (!workerMonthSites[wmKey]) workerMonthSites[wmKey] = {};
-    workerMonthSites[wmKey][sName] = (workerMonthSites[wmKey][sName] || 0) + 1;
+    const wk = `${w.id}:${ym}`;
+    if (!workerMonthSites[wk]) workerMonthSites[wk] = {};
+    workerMonthSites[wk][sName] = (workerMonthSites[wk][sName] || 0) + 1;
   }
 
-  // Allocate Housing + UAE Gratuity per overlapping month slice across attended sites
   for (const sl of monthSlices) {
     for (const w of allWorkers) {
       const hMo = getEffectiveMonthHousing(w, housingOverridesByMonth, sl.ym) * sl.ratio;
@@ -661,17 +699,13 @@ export function buildMasterWorkbook(XLSX, spec, data) {
       if (hMo <= 0 && gMo <= 0) continue;
       const counts = workerMonthSites[`${w.id}:${sl.ym}`];
       const entries = counts ? Object.entries(counts) : [['Unassigned Site', 1]];
-      const totalVisits = entries.reduce((s, [, c]) => s + c, 0) || 1;
+      const totalV = entries.reduce((s, [, c]) => s + c, 0) || 1;
       for (const [sName, cnt] of entries) {
-        const share = cnt / totalVisits;
+        const share = cnt / totalV;
         const sr = ensureSite(sName);
-        sr.housingExp += hMo * share;
-        sr.gratuityPeriod += gMo * share;
-        sr.otherExp += (hMo + gMo) * share;
+        sr.housingExp += hMo * share; sr.gratuityPeriod += gMo * share; sr.otherExp += (hMo + gMo) * share;
       }
     }
-
-    // Allocate Invoice Amount & Sponsor Work Expense from saved monthly statements
     const ie = incomeExpenseByMonth?.[sl.ym];
     if (!ie) continue;
     const savedSites = ie.sites || {};
@@ -706,56 +740,325 @@ export function buildMasterWorkbook(XLSX, spec, data) {
 
   const siteRows = Object.values(siteRollup)
     .map((sr) => {
-      const extHrs = round2(sr.extHrs);
-      const dutyHrs = round2(sr.dutyHrs);
-      const otHrs = round2(sr.otHrs);
-      const perDaySalary = round2(sr.perDaySalary);
-      const otSalary = round2(sr.otSalary);
-      const lunchAllow = round2(sr.lunchAllow);
-      const extSalary = round2(sr.extSalary);
-      const compTotalSalary = round2(sr.compTotalSalary);
-      const otherExp = round2(sr.otherExp);
-      const sponsorExp = round2(sr.sponsorExp);
-      const invoiceAmount = round2(sr.invoiceAmount);
+      const extHrs = round2(sr.extHrs), dutyHrs = round2(sr.dutyHrs), otHrs = round2(sr.otHrs);
+      const perDaySalary = round2(sr.perDaySalary), otSalary = round2(sr.otSalary), lunchAllow = round2(sr.lunchAllow);
+      const extSalary = round2(sr.extSalary), compTotalSalary = round2(sr.compTotalSalary);
+      const otherExp = round2(sr.otherExp), sponsorExp = round2(sr.sponsorExp), invoiceAmount = round2(sr.invoiceAmount);
       const totalExpense = round2(extSalary + compTotalSalary + otherExp + sponsorExp);
       const balance = round2(invoiceAmount - totalExpense);
-      const profitFrac = invoiceAmount > 0 ? balance / invoiceAmount : 0;
       return {
-        ...sr,
-        extHrs, dutyHrs, otHrs, perDaySalary, otSalary, lunchAllow,
-        extSalary, compTotalSalary, otherExp,
-        housingExp: round2(sr.housingExp),
-        gratuityPeriod: round2(sr.gratuityPeriod),
-        sponsorExp, invoiceAmount, totalExpense, balance, profitFrac,
+        ...sr, extHrs, dutyHrs, otHrs, perDaySalary, otSalary, lunchAllow,
+        extSalary, compTotalSalary, otherExp, housingExp: round2(sr.housingExp), gratuityPeriod: round2(sr.gratuityPeriod),
+        sponsorExp, invoiceAmount, totalExpense, balance, profitFrac: invoiceAmount > 0 ? balance / invoiceAmount : 0,
       };
     })
     .sort((a, b) => a.site.localeCompare(b.site));
 
-  const wb = XLSX.utils.book_new();
+  const companyWorkers = allWorkers.filter((w) => !isContractWorker(w));
+  const contractWorkers = allWorkers.filter((w) => isContractWorker(w));
+
+  const wb = new ExcelJS.Workbook();
+  wb.creator = 'AL TABA Technical Services L.L.C';
+  wb.created = new Date();
   const NUM2 = '#,##0.00';
   const NUM0 = '#,##0';
   const PCT2 = '0.00%';
 
+  // ── Shared table builders matching sample workbook styling ──
+  function writeTimeSheetBlock(ws, startR, { absentFirst = false, titleBg = CLR.yellow, hdrBg = CLR.steelBlue, labelBarBg = CLR.steelBlue } = {}) {
+    let r = startR;
+    ws.getCell(r, 2).value = 'company';
+    ws.getCell(r, 3).value = activeCompanies.length === 1 ? activeCompanies[0] : `${activeCompanies.length} Active Sites`;
+    styleRange(ws, r, 2, r, 4, { bg: CLR.mint, fnt: font({ bold: true }), align: { vertical: 'middle' }, border: THIN_BORDER });
+
+    ws.mergeCells(r, 5, r, 8);
+    ws.getCell(r, 5).value = 'Time Sheet';
+    styleRange(ws, r, 5, r, 8, { bg: titleBg, fnt: font({ size: 15, bold: true, color: CLR.navyDeep }), align: { horizontal: 'center', vertical: 'middle' }, border: THIN_BORDER });
+
+    ws.mergeCells(r, 9, r, 11);
+    ws.getCell(r, 9).value = spec.periodLabel;
+    styleRange(ws, r, 9, r, 11, { bg: titleBg, fnt: font({ size: 12, bold: true, color: CLR.navyDeep }), align: { horizontal: 'center', vertical: 'middle' }, border: THIN_BORDER });
+    ws.getRow(r).height = 28;
+    r += 1;
+
+    ws.mergeCells(r, 2, r, 3);
+    ws.getCell(r, 2).value = 'Count of STATUS';
+    ws.mergeCells(r, 4, r, 11);
+    ws.getCell(r, 4).value = 'STATUS';
+    styleRange(ws, r, 2, r, 11, { bg: labelBarBg, fnt: font({ bold: true }), align: { horizontal: 'center', vertical: 'middle' }, border: THIN_BORDER });
+    ws.getRow(r).height = 20;
+    r += 1;
+
+    const cols = absentFirst
+      ? ['employee2', 'employee', 'Absent', 'present', 'Overtime', 'Ext. Man Power', 'Annual leave', 'Medical leave', 'No Work', 'Grand Total']
+      : ['employee2', 'employee', 'present', 'Absent', 'Overtime', 'Ext. Man Power', 'Annual leave', 'Medical leave', 'No Work', 'Grand Total'];
+    cols.forEach((h, i) => {
+      const c = ws.getCell(r, 2 + i);
+      c.value = h;
+      c.fill = fill(hdrBg);
+      c.font = font({ bold: true, size: 10 });
+      c.alignment = { horizontal: 'center', vertical: 'middle', wrapText: true };
+      c.border = THIN_BORDER;
+    });
+    ws.getRow(r).height = 26;
+    r += 1;
+
+    const sumGrp = (list) => list.reduce((a, w) => {
+      const st = ensureWStat(w);
+      return {
+        present: a.present + st.present, absent: a.absent + st.absent, otDays: a.otDays + st.overtimeDays,
+        ext: a.ext + st.extManpowerDays, annual: a.annual + st.annualLeave, ml: a.ml + st.medicalLeave,
+        nw: a.nw + st.noWork, total: a.total + st.totalRows,
+      };
+    }, { present: 0, absent: 0, otDays: 0, ext: 0, annual: 0, ml: 0, nw: 0, total: 0 });
+
+    const writeGroup = (groupName, list) => {
+      if (!list.length) return sumGrp([]);
+      const gStart = r;
+      list.forEach((w, idx) => {
+        const st = ensureWStat(w);
+        const bg = idx % 2 === 0 ? CLR.skyIce : CLR.iceAlt;
+        const vals = absentFirst
+          ? [st.absent, st.present, st.overtimeDays, st.extManpowerDays, st.annualLeave, st.medicalLeave, st.noWork, st.totalRows]
+          : [st.present, st.absent, st.overtimeDays, st.extManpowerDays, st.annualLeave, st.medicalLeave, st.noWork, st.totalRows];
+        const grpCell = ws.getCell(r, 2);
+        grpCell.fill = fill(CLR.navy);
+        grpCell.font = font({ bold: true, color: CLR.white });
+        grpCell.border = THIN_BORDER;
+        grpCell.alignment = { horizontal: 'center', vertical: 'middle' };
+        if (idx === 0) grpCell.value = groupName;
+
+        const nm = ws.getCell(r, 3);
+        nm.value = w.name; nm.fill = fill(bg); nm.font = font({ bold: true }); nm.border = THIN_BORDER; nm.alignment = { vertical: 'middle' };
+
+        vals.forEach((v, i) => {
+          const cell = ws.getCell(r, 4 + i);
+          cell.value = v; cell.fill = fill(bg); cell.font = font({}); cell.border = THIN_BORDER;
+          cell.numFmt = NUM0; cell.alignment = { horizontal: 'center', vertical: 'middle' };
+        });
+        ws.getRow(r).height = 19;
+        r += 1;
+      });
+      if (r - gStart > 1) ws.mergeCells(gStart, 2, r - 1, 2);
+
+      const g = sumGrp(list);
+      const tVals = absentFirst
+        ? [g.absent, g.present, g.otDays, g.ext, g.annual, g.ml, g.nw, g.total]
+        : [g.present, g.absent, g.otDays, g.ext, g.annual, g.ml, g.nw, g.total];
+      ws.mergeCells(r, 2, r, 3);
+      ws.getCell(r, 2).value = `${groupName} Total`;
+      styleRange(ws, r, 2, r, 3, { bg: CLR.noWorkBlue, fnt: font({ bold: true }), align: { vertical: 'middle' }, border: THIN_BORDER });
+      tVals.forEach((v, i) => {
+        const col = colLetter(4 + i);
+        const cell = ws.getCell(r, 4 + i);
+        cell.value = { formula: `SUM(${col}${gStart}:${col}${r - 1})`, result: v };
+        cell.fill = fill(CLR.noWorkBlue); cell.font = font({ bold: true }); cell.border = THIN_BORDER;
+        cell.numFmt = NUM0; cell.alignment = { horizontal: 'center', vertical: 'middle' };
+      });
+      ws.getRow(r).height = 20;
+      r += 1;
+      return { ...g, totRow: r - 1 };
+    };
+
+    const g1 = writeGroup('Group1', companyWorkers);
+    const g2 = writeGroup('Ext. Manpower', contractWorkers);
+    const gtArr = absentFirst
+      ? [g1.absent + g2.absent, g1.present + g2.present, g1.otDays + g2.otDays, g1.ext + g2.ext, g1.annual + g2.annual, g1.ml + g2.ml, g1.nw + g2.nw, g1.total + g2.total]
+      : [g1.present + g2.present, g1.absent + g2.absent, g1.otDays + g2.otDays, g1.ext + g2.ext, g1.annual + g2.annual, g1.ml + g2.ml, g1.nw + g2.nw, g1.total + g2.total];
+
+    ws.mergeCells(r, 2, r, 3);
+    ws.getCell(r, 2).value = 'Grand Total';
+    styleRange(ws, r, 2, r, 3, { bg: CLR.limeTotal, fnt: font({ bold: true, size: 11 }), align: { vertical: 'middle' }, border: THIN_BORDER });
+    gtArr.forEach((v, i) => {
+      const col = colLetter(4 + i);
+      const cell = ws.getCell(r, 4 + i);
+      const parts = [g1.totRow, g2.totRow].filter(Boolean).map((rn) => `${col}${rn}`);
+      cell.value = parts.length ? { formula: parts.join('+'), result: v } : v;
+      cell.fill = fill(CLR.limeTotal); cell.font = font({ bold: true, size: 11 }); cell.border = THIN_BORDER;
+      cell.numFmt = NUM0; cell.alignment = { horizontal: 'center', vertical: 'middle' };
+    });
+    ws.getRow(r).height = 22;
+    return r + 1;
+  }
+
+  function writeSalaryBlock(ws, startR) {
+    let r = startR;
+    ws.getCell(r, 2).value = 'DAY'; ws.getCell(r, 3).value = '(All)';
+    styleRange(ws, r, 2, r, 4, { bg: CLR.softLime, fnt: font({ bold: true }), align: { vertical: 'middle' }, border: THIN_BORDER });
+    ws.mergeCells(r, 5, r, 8); ws.getCell(r, 5).value = 'Salary amount';
+    styleRange(ws, r, 5, r, 8, { bg: CLR.yellow, fnt: font({ size: 15, bold: true, color: CLR.navyDeep }), align: { horizontal: 'center', vertical: 'middle' }, border: THIN_BORDER });
+    ws.mergeCells(r, 9, r, 11); ws.getCell(r, 9).value = spec.periodLabel;
+    styleRange(ws, r, 9, r, 11, { bg: CLR.yellow, fnt: font({ size: 12, bold: true, color: CLR.navyDeep }), align: { horizontal: 'center', vertical: 'middle' }, border: THIN_BORDER });
+    ws.getRow(r).height = 28;
+    r += 1;
+
+    const headers = [
+      'employee2', 'employee', 'Total Ext. Manpower Hours', 'Total Ext. Manpower salary',
+      'Total of Duty Hours', 'Total Overtime', 'total per day salary',
+      'Total Over time amount', 'Lunch Allow', 'Company Emp. Total salary',
+    ];
+    headers.forEach((h, i) => {
+      const c = ws.getCell(r, 2 + i);
+      c.value = h; c.fill = fill(CLR.hdrBlue); c.font = font({ bold: true, size: 9.5 });
+      c.alignment = { horizontal: 'center', vertical: 'middle', wrapText: true }; c.border = THIN_BORDER;
+    });
+    ws.getRow(r).height = 30;
+    r += 1;
+
+    const sumSal = (list) => list.reduce((a, w) => {
+      const st = ensureWStat(w);
+      return {
+        extHrs: round2(a.extHrs + st.extHrs), extSalary: round2(a.extSalary + st.extSalary),
+        dutyHrs: round2(a.dutyHrs + st.dutyHrs), otHrs: round2(a.otHrs + st.otHrs),
+        dutySalary: round2(a.dutySalary + st.dutySalary), otSalary: round2(a.otSalary + st.otSalary),
+        lunchAllow: round2(a.lunchAllow + st.lunchAllow), compTotal: round2(a.compTotal + st.compTotalSalary),
+      };
+    }, { extHrs: 0, extSalary: 0, dutyHrs: 0, otHrs: 0, dutySalary: 0, otSalary: 0, lunchAllow: 0, compTotal: 0 });
+
+    const writeGroup = (groupName, list) => {
+      if (!list.length) return sumSal([]);
+      const gStart = r;
+      list.forEach((w, idx) => {
+        const st = ensureWStat(w);
+        const bg = idx % 2 === 0 ? CLR.skyIce : CLR.iceAlt;
+        const gCell = ws.getCell(r, 2);
+        gCell.fill = fill(CLR.navy); gCell.font = font({ bold: true, color: CLR.white }); gCell.border = THIN_BORDER; gCell.alignment = { horizontal: 'center', vertical: 'middle' };
+        if (idx === 0) gCell.value = groupName;
+        const nm = ws.getCell(r, 3);
+        nm.value = w.name; nm.fill = fill(bg); nm.font = font({ bold: true }); nm.border = THIN_BORDER; nm.alignment = { vertical: 'middle' };
+        [st.extHrs, st.extSalary, st.dutyHrs, st.otHrs, st.dutySalary, st.otSalary, st.lunchAllow, st.compTotalSalary].forEach((v, i) => {
+          const cell = ws.getCell(r, 4 + i);
+          cell.value = v; cell.fill = fill(bg); cell.font = font({}); cell.border = THIN_BORDER;
+          cell.numFmt = NUM2; cell.alignment = { horizontal: 'right', vertical: 'middle' };
+        });
+        ws.getRow(r).height = 19;
+        r += 1;
+      });
+      if (r - gStart > 1) ws.mergeCells(gStart, 2, r - 1, 2);
+      const g = sumSal(list);
+      ws.mergeCells(r, 2, r, 3); ws.getCell(r, 2).value = `${groupName} Total`;
+      styleRange(ws, r, 2, r, 3, { bg: CLR.noWorkBlue, fnt: font({ bold: true }), align: { vertical: 'middle' }, border: THIN_BORDER });
+      [g.extHrs, g.extSalary, g.dutyHrs, g.otHrs, g.dutySalary, g.otSalary, g.lunchAllow, g.compTotal].forEach((v, i) => {
+        const col = colLetter(4 + i);
+        const cell = ws.getCell(r, 4 + i);
+        cell.value = { formula: `SUM(${col}${gStart}:${col}${r - 1})`, result: v };
+        cell.fill = fill(CLR.noWorkBlue); cell.font = font({ bold: true }); cell.border = THIN_BORDER;
+        cell.numFmt = NUM2; cell.alignment = { horizontal: 'right', vertical: 'middle' };
+      });
+      ws.getRow(r).height = 20;
+      r += 1;
+      return { ...g, totRow: r - 1 };
+    };
+
+    const g1 = writeGroup('Group1', companyWorkers);
+    const g2 = writeGroup('Ext. Manpower', contractWorkers);
+    ws.mergeCells(r, 2, r, 3); ws.getCell(r, 2).value = 'Grand Total';
+    styleRange(ws, r, 2, r, 3, { bg: CLR.limeTotal, fnt: font({ bold: true, size: 10.5 }), align: { vertical: 'middle' }, border: THIN_BORDER });
+    [
+      round2(g1.extHrs + g2.extHrs), round2(g1.extSalary + g2.extSalary),
+      round2(g1.dutyHrs + g2.dutyHrs), round2(g1.otHrs + g2.otHrs),
+      round2(g1.dutySalary + g2.dutySalary), round2(g1.otSalary + g2.otSalary),
+      round2(g1.lunchAllow + g2.lunchAllow), round2(g1.compTotal + g2.compTotal),
+    ].forEach((v, i) => {
+      const col = colLetter(4 + i);
+      const parts = [g1.totRow, g2.totRow].filter(Boolean).map((rn) => `${col}${rn}`);
+      const cell = ws.getCell(r, 4 + i);
+      cell.value = parts.length ? { formula: parts.join('+'), result: v } : v;
+      cell.fill = fill(CLR.limeTotal); cell.font = font({ bold: true, size: 10.5 }); cell.border = THIN_BORDER;
+      cell.numFmt = NUM2; cell.alignment = { horizontal: 'right', vertical: 'middle' };
+    });
+    ws.getRow(r).height = 22;
+    return r + 1;
+  }
+
+  function writeManHoursBlock(ws, startR) {
+    let r = startR;
+    ws.mergeCells(r, 2, r, 8); ws.getCell(r, 2).value = 'Man Hours';
+    styleRange(ws, r, 2, r, 8, { bg: CLR.yellow, fnt: font({ size: 14, bold: true, color: CLR.navyDeep }), align: { horizontal: 'center', vertical: 'middle' }, border: THIN_BORDER });
+    ws.mergeCells(r, 9, r, 11); ws.getCell(r, 9).value = spec.periodLabel;
+    styleRange(ws, r, 9, r, 11, { bg: CLR.yellow, fnt: font({ size: 11, bold: true, color: CLR.navyDeep }), align: { horizontal: 'center', vertical: 'middle' }, border: THIN_BORDER });
+    ws.getRow(r).height = 26;
+    r += 1;
+
+    const headers = [
+      'company', 'Total Ext. Manpower Hours', 'Total Duty Hours', 'Overtime Hours',
+      'Total Per day salary', 'Total Over time amount', 'Lunch Allowance',
+      'Total Ext. Manpower salary', 'Company Emp. Total salary', 'Total Other Expense',
+    ];
+    headers.forEach((h, i) => {
+      const c = ws.getCell(r, 2 + i);
+      c.value = h; c.fill = fill(CLR.steelBlue); c.font = font({ bold: true, size: 9.5 });
+      c.alignment = { horizontal: 'center', vertical: 'middle', wrapText: true }; c.border = THIN_BORDER;
+    });
+    ws.getRow(r).height = 30;
+    r += 1;
+
+    const dStart = r;
+    const gt = { extHrs: 0, dutyHrs: 0, otHrs: 0, perDay: 0, otSal: 0, lunch: 0, extSal: 0, compSal: 0, oe: 0 };
+    siteRows.forEach((sr, idx) => {
+      const bg = idx % 2 === 0 ? CLR.skyIce : CLR.white;
+      const nm = ws.getCell(r, 2);
+      nm.value = sr.site; nm.fill = fill(bg); nm.font = font({ bold: true }); nm.border = THIN_BORDER; nm.alignment = { vertical: 'middle' };
+      [sr.extHrs, sr.dutyHrs, sr.otHrs, sr.perDaySalary, sr.otSalary, sr.lunchAllow, sr.extSalary, sr.compTotalSalary, sr.otherExp].forEach((v, i) => {
+        const cell = ws.getCell(r, 3 + i);
+        cell.value = v; cell.fill = fill(bg); cell.font = font({}); cell.border = THIN_BORDER;
+        cell.numFmt = NUM2; cell.alignment = { horizontal: 'right', vertical: 'middle' };
+      });
+      gt.extHrs += sr.extHrs; gt.dutyHrs += sr.dutyHrs; gt.otHrs += sr.otHrs;
+      gt.perDay += sr.perDaySalary; gt.otSal += sr.otSalary; gt.lunch += sr.lunchAllow;
+      gt.extSal += sr.extSalary; gt.compSal += sr.compTotalSalary; gt.oe += sr.otherExp;
+      ws.getRow(r).height = 20;
+      r += 1;
+    });
+
+    const nm = ws.getCell(r, 2);
+    nm.value = 'Grand Total'; nm.fill = fill(CLR.limeTotal); nm.font = font({ bold: true }); nm.border = THIN_BORDER;
+    [gt.extHrs, gt.dutyHrs, gt.otHrs, gt.perDay, gt.otSal, gt.lunch, gt.extSal, gt.compSal, gt.oe].forEach((v, i) => {
+      const col = colLetter(3 + i);
+      const cell = ws.getCell(r, 3 + i);
+      cell.value = r > dStart ? { formula: `SUM(${col}${dStart}:${col}${r - 1})`, result: round2(v) } : round2(v);
+      cell.fill = fill(CLR.limeTotal); cell.font = font({ bold: true }); cell.border = THIN_BORDER;
+      cell.numFmt = NUM2; cell.alignment = { horizontal: 'right', vertical: 'middle' };
+    });
+    ws.getRow(r).height = 22;
+    return r + 1;
+  }
+
   // ═══════════════════════════════════════════════════════════════════════════
-  // SHEET 1: CONTROL
+  // SHEET 1: CONTROL (Tab: RED)
   // ═══════════════════════════════════════════════════════════════════════════
   {
-    const ws = {};
-    merge(ws, 0, 0, 0, 17);
-    setCell(ws, 0, 0, `AL TABA TECHNICAL SERVICES L.L.C — CONTROL MASTER (${spec.periodLabel})`);
-    setCell(ws, 1, 0, 'Period Start');
-    setCell(ws, 1, 1, spec.start);
-    setCell(ws, 1, 2, 'Period End');
-    setCell(ws, 1, 3, spec.end);
-    setCell(ws, 1, 4, spec.totalDays, { z: NUM0 });
-    setCell(ws, 1, 5, 'Days');
-    merge(ws, 1, 13, 1, 17);
-    setCell(ws, 1, 13, 'Gratuity formula (UAE Labor Law)');
+    const ws = wb.addWorksheet('CONTROL', {
+      properties: { tabColor: { argb: 'FFFF0000' } },
+      views: [{ showGridLines: true }],
+    });
 
-    setCell(ws, 3, 3, 'LUNCH');
-    setCell(ws, 4, 3, 2, { z: NUM2 });
-    merge(ws, 4, 13, 4, 17);
-    setCell(ws, 4, 13, 'Total gratuity payout amount');
+    ws.mergeCells(1, 1, 1, 18);
+    ws.getCell(1, 1).value = `AL TABA TECHNICAL SERVICES L.L.C — CONTROL MASTER (${spec.periodLabel})`;
+    styleRange(ws, 1, 1, 1, 18, { bg: CLR.navy, fnt: font({ size: 15, bold: true, color: CLR.white }), align: { horizontal: 'center', vertical: 'middle' } });
+    ws.getRow(1).height = 30;
+
+    ws.mergeCells(2, 2, 2, 4);
+    ws.getCell(2, 2).value = `${spec.start}  to  ${spec.end}`;
+    styleRange(ws, 2, 2, 2, 4, { bg: CLR.yellow, fnt: font({ size: 12, bold: true, color: CLR.black }), align: { horizontal: 'center', vertical: 'middle' }, border: THIN_BORDER });
+
+    ws.mergeCells(2, 6, 2, 7);
+    ws.getCell(2, 6).value = `${spec.totalDays} Days`;
+    styleRange(ws, 2, 6, 2, 7, { bg: CLR.black, fnt: font({ size: 12, bold: true, color: CLR.white }), align: { horizontal: 'center', vertical: 'middle' }, border: THIN_BORDER });
+
+    ws.mergeCells(2, 15, 2, 18);
+    ws.getCell(2, 15).value = 'Gratuity formula (UAE Labor Law)';
+    styleRange(ws, 2, 15, 2, 18, { bg: CLR.orangeHdr, fnt: font({ size: 11, bold: true, color: CLR.navyDeep }), align: { horizontal: 'center', vertical: 'middle' }, border: THIN_BORDER });
+    ws.getRow(2).height = 24;
+
+    ws.getCell(4, 4).value = 'LUNCH';
+    styleRange(ws, 4, 4, 4, 4, { bg: CLR.orangeHdr, fnt: font({ bold: true }), align: { horizontal: 'center', vertical: 'middle' }, border: THIN_BORDER });
+    ws.getCell(5, 4).value = 2;
+    styleRange(ws, 5, 4, 5, 4, { bg: CLR.yellow, fnt: font({ bold: true }), align: { horizontal: 'center', vertical: 'middle' }, border: THIN_BORDER, numFmt: NUM2 });
+    ws.mergeCells(5, 15, 5, 18);
+    ws.getCell(5, 15).value = 'Total gratuity payout amount';
+    styleRange(ws, 5, 15, 5, 18, { bg: CLR.orangeHdr, fnt: font({ size: 12, bold: true, color: CLR.black }), align: { horizontal: 'center', vertical: 'middle' }, border: THIN_BORDER });
+    ws.getRow(5).height = 22;
 
     const ctrlHeaders = [
       'Name', 'basic', 'allowance', 'Lunch Allowance', 'Duty / hour', 'OT / hours',
@@ -763,115 +1066,135 @@ export function buildMasterWorkbook(XLSX, spec, data) {
       'Housing per mo', 'Date of Joining', 'Designation', 'Worker Type', 'AAE Charge',
       'End of period', 'No of Year service', 'Total gratuity payout amount', 'Period payout',
     ];
-    setRow(ws, 5, ctrlHeaders, 0);
+    ctrlHeaders.forEach((h, i) => {
+      const c = ws.getCell(6, i + 1);
+      c.value = h; c.fill = fill(CLR.navy); c.font = font({ bold: true, color: CLR.white, size: 10 });
+      c.alignment = { horizontal: 'center', vertical: 'middle', wrapText: true }; c.border = THIN_BORDER;
+    });
+    ws.getRow(6).height = 32;
 
-    let r = 6;
-    const dataStartR = 7; // 1-indexed Excel row
+    const dStart = 7;
+    let r = dStart;
     for (const w of allWorkers) {
       const st = ensureWStat(w);
       const isC = st.isContract;
-      const basic = safeNum(w.basic_salary);
-      const allow = safeNum(w.allowance);
+      const basic = safeNum(w.basic_salary), allow = safeNum(w.allowance);
       const lunchMo = isC ? 0 : safeNum(w.lunch_allowance);
       const dutyHr = safeNum(w.duty_rate_hr) || (!isC && (basic + allow) > 0 ? round4((basic + allow) / 30 / 8) : 0);
       const otHr = safeNum(w.ot_rate) || (!isC && basic > 0 ? round4(basic / 30 / 8) : 0);
-      const rov = safeNum(w.rov_monthly);
-      const trans = safeNum(w.transport_monthly);
+      const rov = safeNum(w.rov_monthly), trans = safeNum(w.transport_monthly);
       const otherHr = safeNum(w.other_expense_hr) || ((rov + trans) > 0 ? round4((rov + trans) / 30 / 8) : 0);
-      const housingMo = safeNum(w.housing_expense);
-      const doj = w.doj ? String(w.doj).slice(0, 10) : '';
-      const aae = safeNum(w.lulu_charge);
+      const housingMo = safeNum(w.housing_expense), doj = w.doj ? String(w.doj).slice(0, 10) : '', aae = safeNum(w.lulu_charge);
 
-      setRow(
-        ws,
-        r,
-        [
-          w.name,
-          basic,
-          allow,
-          lunchMo,
-          round4(dutyHr),
-          round4(otHr),
-          rov,
-          trans,
-          round4(otherHr),
-          housingMo,
-          doj,
-          w.designation || w.department || '',
-          isC ? 'Ext. Manpower' : 'Company',
-          aae,
-          spec.end,
-          st.yearsOfService,
-          st.gratuityTotal,
-          st.gratuityPeriod,
-        ],
-        0,
-        { z: [null, NUM2, NUM2, NUM2, NUM2, NUM2, NUM2, NUM2, NUM2, NUM2, null, null, null, NUM2, null, NUM2, NUM2, NUM2] }
-      );
+      const vals = [w.name, basic, allow, lunchMo, round4(dutyHr), round4(otHr), rov, trans, round4(otherHr), housingMo, doj, w.designation || w.department || '', isC ? 'Ext. Manpower' : 'Company', aae, spec.end, st.yearsOfService, st.gratuityTotal, st.gratuityPeriod];
+      const bgs = [isC ? CLR.sage : CLR.peach, CLR.softYellow, CLR.softYellow, CLR.softPeach, CLR.white, CLR.white, CLR.softYellow, CLR.softYellow, CLR.white, CLR.softYellow, CLR.softLime, CLR.softLime, isC ? CLR.sage : CLR.skyIce, CLR.white, CLR.softGreen, CLR.softGreen, CLR.softGreen, CLR.softGreen];
+      vals.forEach((v, i) => {
+        const c = ws.getCell(r, i + 1);
+        c.value = v; c.fill = fill(bgs[i]);
+        c.font = font({ bold: i === 0 || i >= 16, size: 10 });
+        c.border = THIN_BORDER;
+        if ([1, 2, 3, 4, 5, 6, 7, 8, 9, 13, 15, 16, 17].includes(i)) {
+          c.numFmt = NUM2; c.alignment = { horizontal: 'right', vertical: 'middle' };
+        } else if (i === 10 || i === 12 || i === 14) {
+          c.alignment = { horizontal: 'center', vertical: 'middle' };
+        } else {
+          c.alignment = { vertical: 'middle' };
+        }
+      });
+      ws.getRow(r).height = 20;
       r += 1;
     }
 
-    const dataEndR = Math.max(dataStartR, r);
     const sumRow = r;
-    setCell(ws, sumRow, 0, 'TOTAL');
-    for (const [colIdx, colLetter] of [[1, 'B'], [2, 'C'], [3, 'D'], [6, 'G'], [7, 'H'], [9, 'J'], [13, 'N'], [16, 'Q'], [17, 'R']]) {
+    ws.getCell(sumRow, 1).value = 'TOTAL';
+    styleRange(ws, sumRow, 1, sumRow, 18, { bg: CLR.limeTotal, fnt: font({ bold: true, size: 10.5 }), align: { horizontal: 'right', vertical: 'middle' }, border: THIN_BORDER });
+    ws.getCell(sumRow, 1).alignment = { horizontal: 'left', vertical: 'middle' };
+    for (const ci of [2, 3, 4, 7, 8, 10, 14, 17, 18]) {
+      const col = colLetter(ci);
       let tot = 0;
-      for (let i = 0; i < allWorkers.length; i++) {
-        const w = allWorkers[i];
+      for (const w of allWorkers) {
         const st = ensureWStat(w);
-        if (colIdx === 1) tot += safeNum(w.basic_salary);
-        else if (colIdx === 2) tot += safeNum(w.allowance);
-        else if (colIdx === 3) tot += st.isContract ? 0 : safeNum(w.lunch_allowance);
-        else if (colIdx === 6) tot += safeNum(w.rov_monthly);
-        else if (colIdx === 7) tot += safeNum(w.transport_monthly);
-        else if (colIdx === 9) tot += safeNum(w.housing_expense);
-        else if (colIdx === 13) tot += safeNum(w.lulu_charge);
-        else if (colIdx === 16) tot += st.gratuityTotal;
-        else if (colIdx === 17) tot += st.gratuityPeriod;
+        if (ci === 2) tot += safeNum(w.basic_salary);
+        else if (ci === 3) tot += safeNum(w.allowance);
+        else if (ci === 4) tot += st.isContract ? 0 : safeNum(w.lunch_allowance);
+        else if (ci === 7) tot += safeNum(w.rov_monthly);
+        else if (ci === 8) tot += safeNum(w.transport_monthly);
+        else if (ci === 10) tot += safeNum(w.housing_expense);
+        else if (ci === 14) tot += safeNum(w.lulu_charge);
+        else if (ci === 17) tot += st.gratuityTotal;
+        else if (ci === 18) tot += st.gratuityPeriod;
       }
-      setCell(ws, sumRow, colIdx, round2(tot), { f: `SUM(${colLetter}${dataStartR}:${colLetter}${dataEndR})`, z: NUM2 });
+      const c = ws.getCell(sumRow, ci);
+      c.value = r > dStart ? { formula: `SUM(${col}${dStart}:${col}${r - 1})`, result: round2(tot) } : round2(tot);
+      c.numFmt = NUM2;
     }
+    ws.getRow(sumRow).height = 23;
 
     // Companies Name block
     let br = sumRow + 3;
-    setCell(ws, br, 0, 'Companies Name');
-    setCell(ws, br, 4, activeCompanies.length, { z: NUM0 });
+    ws.mergeCells(br, 1, br, 2); ws.getCell(br, 1).value = 'Companies Name';
+    styleRange(ws, br, 1, br, 2, { bg: CLR.navy, fnt: font({ bold: true, color: CLR.white }), align: { vertical: 'middle' }, border: THIN_BORDER });
+    ws.getCell(br, 3).value = activeCompanies.length;
+    styleRange(ws, br, 3, br, 3, { bg: CLR.yellow, fnt: font({ bold: true }), align: { horizontal: 'center', vertical: 'middle' }, border: THIN_BORDER, numFmt: NUM0 });
     br += 1;
-    for (const cName of activeCompanies) {
-      setCell(ws, br, 0, cName);
+    activeCompanies.forEach((cn, i) => {
+      ws.mergeCells(br, 1, br, 3); ws.getCell(br, 1).value = cn;
+      styleRange(ws, br, 1, br, 3, { bg: i % 2 === 0 ? CLR.skyIce : CLR.white, fnt: font({ bold: true }), align: { vertical: 'middle' }, border: THIN_BORDER });
+      ws.getRow(br).height = 19;
       br += 1;
-    }
+    });
 
-    // Work Status legend block
+    // Work Status legend
     br += 2;
-    setCell(ws, br, 0, 'Work Status');
+    ws.mergeCells(br, 1, br, 2); ws.getCell(br, 1).value = 'Work Status';
+    styleRange(ws, br, 1, br, 2, { bg: CLR.navy, fnt: font({ bold: true, color: CLR.white }), align: { vertical: 'middle' }, border: THIN_BORDER });
     br += 1;
-    for (const statusTxt of ['Medical leave', 'Annual leave', 'NO Work', 'Absent', 'present', 'Ext. Man Power', 'Overtime', 'Overtime(H)']) {
-      setCell(ws, br, 0, statusTxt);
+    [
+      ['Medical leave', CLR.purpleSoft], ['Annual leave', CLR.softYellow], ['NO Work', CLR.noWorkBlue],
+      ['Absent', CLR.softPeach], ['present', CLR.mint], ['Ext. Man Power', CLR.sage],
+      ['Overtime', CLR.orangeHdr], ['Overtime(H)', CLR.orangeHdr],
+    ].forEach(([lbl, bg]) => {
+      ws.mergeCells(br, 1, br, 2); ws.getCell(br, 1).value = lbl;
+      styleRange(ws, br, 1, br, 2, { bg, fnt: font({ bold: true }), align: { vertical: 'middle' }, border: THIN_BORDER });
       br += 1;
-    }
+    });
 
-    finalizeSheet(ws, br, 17, [30, 12, 12, 14, 12, 11, 20, 16, 16, 14, 14, 22, 15, 11, 14, 14, 20, 14]);
-    XLSX.utils.book_append_sheet(wb, ws, 'CONTROL');
+    setCols(ws, [30, 12, 12, 14, 12, 11, 20, 16, 16, 14, 14, 22, 15, 11, 14, 14, 20, 14]);
   }
 
   // ═══════════════════════════════════════════════════════════════════════════
-  // SHEET 2: <MON> - <YEAR> / FY - <YEAR> (Daily Attendance Log)
+  // SHEET 2: <MON> - <YEAR> / FY - <YEAR> (Tab: GREEN)
   // ═══════════════════════════════════════════════════════════════════════════
   {
-    const ws = {};
-    merge(ws, 0, 0, 0, 20);
-    setCell(ws, 0, 0, `AL TABA TECHNICAL SERVICES L.L.C — Daily Attendance Log (${spec.periodLabel})`);
+    const ws = wb.addWorksheet(spec.logSheetName, {
+      properties: { tabColor: { argb: 'FF00B050' } },
+      views: [{ state: 'frozen', ySplit: 2, showGridLines: true }],
+    });
+
+    ws.mergeCells(1, 1, 1, 21);
+    ws.getCell(1, 1).value = `AL TABA TECHNICAL SERVICES L.L.C — Daily Attendance Log (${spec.periodLabel})`;
+    styleRange(ws, 1, 1, 1, 21, { bg: CLR.navy, fnt: font({ size: 13, bold: true, color: CLR.white }), align: { horizontal: 'center', vertical: 'middle' } });
+    ws.getRow(1).height = 26;
+
     const headers = [
       'sl', 'employee', 'date', 'DAY', 'STATUS', 'company', 'From ', 'TO',
       'total hours', 'Lunch', 'Duty Hours', 'Overtime', 'Per hour salary',
-      'Per day salary', 'Over time  amount', 'Lunch Allow',
-      'Ext. Manpower Supply Hours', 'Ext.Manpower Supply salary',
+      'Per day salary', 'Over time amount', 'Lunch Allow',
+      'Ext. Manpower Supply Hours', 'Ext. Manpower Supply salary',
       'Comp. Emp. Total salary', 'Other Expense', 'remark',
     ];
-    setRow(ws, 1, headers, 0);
+    headers.forEach((h, i) => {
+      const c = ws.getCell(2, i + 1);
+      c.value = h;
+      c.fill = fill(i === 3 ? CLR.pinkDay : CLR.yellow);
+      c.font = font({ bold: true, size: 10 });
+      c.alignment = { horizontal: 'center', vertical: 'middle', wrapText: true };
+      c.border = THIN_BORDER;
+    });
+    ws.getRow(2).height = 30;
+    ws.autoFilter = { from: { row: 2, column: 1 }, to: { row: 2, column: 21 } };
 
-    let r = 2;
+    let r = 3;
     let sumTotalH = 0, sumLunchH = 0, sumDutyH = 0, sumOtH = 0, sumDaySal = 0, sumOtAmt = 0;
     let sumLunchAllow = 0, sumExtH = 0, sumExtSal = 0, sumCompSal = 0, sumOtherExp = 0;
 
@@ -884,13 +1207,7 @@ export function buildMasterWorkbook(XLSX, spec, data) {
       const dayName = WEEKDAYS[new Date(Date.UTC(yy, mm - 1, dd)).getUTCDay()];
       const statusLabel = excelStatusLabel(rec, isC);
 
-      const dy = safeNum(rec.dy);
-      const ot = safeNum(rec.ot);
-      const dw = safeNum(rec.dw);
-      const ow = safeNum(rec.ow);
-      const la = safeNum(rec.la);
-      const oe = safeNum(rec.oe);
-
+      const dy = safeNum(rec.dy), ot = safeNum(rec.ot), dw = safeNum(rec.dw), ow = safeNum(rec.ow), la = safeNum(rec.la), oe = safeNum(rec.oe);
       const fromVal = det.timeIn ? formatExcelTime(det.timeIn) : '';
       const toVal = det.timeOut ? formatExcelTime(det.timeOut) : '';
       const workedHrs = round2(dy + ot);
@@ -898,306 +1215,101 @@ export function buildMasterWorkbook(XLSX, spec, data) {
       let totalShiftH = workedHrs > 0 ? round2(workedHrs + lunchH) : 0;
       const fh = parseTimeToHours(det.timeIn);
       const th = parseTimeToHours(det.timeOut);
-      if (fh != null && th != null && th > fh) {
-        totalShiftH = round2(th - fh);
-      }
+      if (fh != null && th != null && th > fh) totalShiftH = round2(th - fh);
 
-      const perHrSal = isC
-        ? round2(safeNum(w.duty_rate_hr) || (workedHrs > 0 ? (dw + ow) / workedHrs : 0))
-        : round2(dy > 0 ? dw / dy : safeNum(w.duty_rate_hr));
+      const perHrSal = isC ? round2(safeNum(w.duty_rate_hr) || (workedHrs > 0 ? (dw + ow) / workedHrs : 0)) : round2(dy > 0 ? dw / dy : safeNum(w.duty_rate_hr));
+      const daySal = isC ? 0 : round2(dw), otAmt = isC ? 0 : round2(ow), lunchAmt = isC ? 0 : round2(la);
+      const extH = isC ? workedHrs : 0, extSal = isC ? round2(dw + ow) : 0, compSal = isC ? 0 : round2(dw + ow + la);
 
-      const daySal = isC ? 0 : round2(dw);
-      const otAmt = isC ? 0 : round2(ow);
-      const lunchAmt = isC ? 0 : round2(la);
-      const extH = isC ? workedHrs : 0;
-      const extSal = isC ? round2(dw + ow) : 0;
-      const compSal = isC ? 0 : round2(dw + ow + la);
+      const rem = [];
+      if (det.otType === 'full_ot') rem.push('Full Day OT');
+      if (rec.s === 'absent' && rec.lt && !['annual', 'ml', 'unspecified'].includes(rec.lt)) rem.push(String(rec.lt).replace(/_/g, ' '));
+      if (det.notes) rem.push(String(det.notes).trim());
 
-      const remarkParts = [];
-      if (det.otType === 'full_ot') remarkParts.push('Full Day OT');
-      if (rec.s === 'absent' && rec.lt && !['annual', 'ml', 'unspecified'].includes(rec.lt)) {
-        remarkParts.push(String(rec.lt).replace(/_/g, ' '));
-      }
-      if (det.notes) remarkParts.push(String(det.notes).trim());
+      const statusBg = statusLabel === 'present' ? CLR.mint
+        : statusLabel === 'Absent' ? CLR.softPeach
+        : statusLabel === 'Annual leave' ? CLR.softYellow
+        : statusLabel === 'Medical leave' ? CLR.purpleSoft
+        : statusLabel === 'NO Work' ? CLR.noWorkBlue
+        : CLR.sage;
+      const rowBg = i % 2 === 0 ? CLR.white : CLR.subtleRow;
 
-      setRow(
-        ws,
-        r,
-        [
-          i + 1,
-          w.name,
-          rec.d,
-          dayName,
-          statusLabel,
-          rec.site || 'Unassigned Site',
-          fromVal === '' ? '' : fromVal,
-          toVal === '' ? '' : toVal,
-          totalShiftH,
-          lunchH,
-          dy,
-          ot,
-          perHrSal,
-          daySal,
-          otAmt,
-          lunchAmt,
-          extH,
-          extSal,
-          compSal,
-          round2(oe),
-          remarkParts.join(' · '),
-        ],
-        0,
-        {
-          z: [NUM0, null, null, null, null, null, NUM2, NUM2, NUM2, NUM2, NUM2, NUM2, NUM2, NUM2, NUM2, NUM2, NUM2, NUM2, NUM2, NUM2, null],
-        }
-      );
-
-      sumTotalH += totalShiftH;
-      sumLunchH += lunchH;
-      sumDutyH += dy;
-      sumOtH += ot;
-      sumDaySal += daySal;
-      sumOtAmt += otAmt;
-      sumLunchAllow += lunchAmt;
-      sumExtH += extH;
-      sumExtSal += extSal;
-      sumCompSal += compSal;
-      sumOtherExp += oe;
-      r += 1;
-    }
-
-    const lastR = Math.max(3, r);
-    setCell(ws, r, 1, 'GRAND TOTAL');
-    const logSums = [
-      [8, 'I', sumTotalH], [9, 'J', sumLunchH], [10, 'K', sumDutyH], [11, 'L', sumOtH],
-      [13, 'N', sumDaySal], [14, 'O', sumOtAmt], [15, 'P', sumLunchAllow],
-      [16, 'Q', sumExtH], [17, 'R', sumExtSal], [18, 'S', sumCompSal], [19, 'T', sumOtherExp],
-    ];
-    for (const [colIdx, colLetter, val] of logSums) {
-      setCell(ws, r, colIdx, round2(val), { f: `SUM(${colLetter}3:${colLetter}${lastR})`, z: NUM2 });
-    }
-
-    finalizeSheet(ws, r, 20, [6, 28, 12, 11, 16, 24, 8, 8, 11, 8, 11, 10, 14, 14, 15, 11, 16, 17, 17, 13, 24]);
-    XLSX.utils.book_append_sheet(wb, ws, spec.logSheetName);
-  }
-
-  // Helper lists split by Group1 (company) & Ext. Manpower (contract)
-  const companyWorkers = allWorkers.filter((w) => !isContractWorker(w));
-  const contractWorkers = allWorkers.filter((w) => isContractWorker(w));
-
-  function writeTimeSheetBlock(ws, startR, { absentFirst = false } = {}) {
-    let r = startR;
-    setCell(ws, r, 1, 'Time Sheet');
-    setCell(ws, r, 6, spec.periodLabel);
-    r += 1;
-    const cols = absentFirst
-      ? ['employee2', 'employee', 'Absent', 'present', 'Overtime', 'Ext. Man Power', 'Annual leave', 'Medical leave', 'No Work', 'Grand Total']
-      : ['employee2', 'employee', 'present', 'Absent', 'Overtime', 'Ext. Man Power', 'Annual leave', 'Medical leave', 'No Work', 'Grand Total'];
-    setRow(ws, r, cols, 1);
-    r += 1;
-
-    const sumGroup = (list) => list.reduce(
-      (acc, w) => {
-        const st = ensureWStat(w);
-        return {
-          present: acc.present + st.present,
-          absent: acc.absent + st.absent,
-          otDays: acc.otDays + st.overtimeDays,
-          ext: acc.ext + st.extManpowerDays,
-          annual: acc.annual + st.annualLeave,
-          ml: acc.ml + st.medicalLeave,
-          nw: acc.nw + st.noWork,
-          total: acc.total + st.totalRows,
-        };
-      },
-      { present: 0, absent: 0, otDays: 0, ext: 0, annual: 0, ml: 0, nw: 0, total: 0 }
-    );
-
-    const writeGroup = (groupName, list) => {
-      list.forEach((w, idx) => {
-        const st = ensureWStat(w);
-        const vals = absentFirst
-          ? [idx === 0 ? groupName : '', w.name, st.absent, st.present, st.overtimeDays, st.extManpowerDays, st.annualLeave, st.medicalLeave, st.noWork, st.totalRows]
-          : [idx === 0 ? groupName : '', w.name, st.present, st.absent, st.overtimeDays, st.extManpowerDays, st.annualLeave, st.medicalLeave, st.noWork, st.totalRows];
-        setRow(ws, r, vals, 1, { z: [null, null, NUM0, NUM0, NUM0, NUM0, NUM0, NUM0, NUM0, NUM0] });
-        r += 1;
+      const rowVals = [i + 1, w.name, rec.d, dayName, statusLabel, rec.site || 'Unassigned Site', fromVal === '' ? '' : fromVal, toVal === '' ? '' : toVal, totalShiftH, lunchH, dy, ot, perHrSal, daySal, otAmt, lunchAmt, extH, extSal, compSal, round2(oe), rem.join(' · ')];
+      rowVals.forEach((v, ci) => {
+        const c = ws.getCell(r, ci + 1);
+        c.value = v;
+        c.fill = fill(ci === 3 ? CLR.pinkDay : ci === 4 ? statusBg : rowBg);
+        c.font = font({ bold: ci === 1 || ci === 4, size: 9.5 });
+        c.border = THIN_BORDER;
+        if (ci === 0) { c.numFmt = NUM0; c.alignment = { horizontal: 'center', vertical: 'middle' }; }
+        else if (ci >= 6 && ci <= 19) { c.numFmt = NUM2; c.alignment = { horizontal: 'right', vertical: 'middle' }; }
+        else if (ci === 2 || ci === 3 || ci === 4) c.alignment = { horizontal: 'center', vertical: 'middle' };
+        else c.alignment = { vertical: 'middle' };
       });
-      const g = sumGroup(list);
-      const tVals = absentFirst
-        ? [`${groupName} Total`, '', g.absent, g.present, g.otDays, g.ext, g.annual, g.ml, g.nw, g.total]
-        : [`${groupName} Total`, '', g.present, g.absent, g.otDays, g.ext, g.annual, g.ml, g.nw, g.total];
-      setRow(ws, r, tVals, 1, { z: [null, null, NUM0, NUM0, NUM0, NUM0, NUM0, NUM0, NUM0, NUM0] });
-      r += 1;
-      return g;
-    };
+      ws.getRow(r).height = 18;
 
-    const g1 = writeGroup('Group1', companyWorkers);
-    const g2 = writeGroup('Ext. Manpower', contractWorkers);
-    const gt = {
-      present: g1.present + g2.present,
-      absent: g1.absent + g2.absent,
-      otDays: g1.otDays + g2.otDays,
-      ext: g1.ext + g2.ext,
-      annual: g1.annual + g2.annual,
-      ml: g1.ml + g2.ml,
-      nw: g1.nw + g2.nw,
-      total: g1.total + g2.total,
-    };
-    const gtVals = absentFirst
-      ? ['Grand Total', '', gt.absent, gt.present, gt.otDays, gt.ext, gt.annual, gt.ml, gt.nw, gt.total]
-      : ['Grand Total', '', gt.present, gt.absent, gt.otDays, gt.ext, gt.annual, gt.ml, gt.nw, gt.total];
-    setRow(ws, r, gtVals, 1, { z: [null, null, NUM0, NUM0, NUM0, NUM0, NUM0, NUM0, NUM0, NUM0] });
-    return r + 1;
-  }
-
-  function writeSalaryBlock(ws, startR) {
-    let r = startR;
-    setCell(ws, r, 1, 'Salary amount');
-    setCell(ws, r, 6, spec.periodLabel);
-    r += 1;
-    setRow(
-      ws,
-      r,
-      [
-        'employee2', 'employee', 'Total Ext. Manpower Hours', 'Total Ext. Manpower salary',
-        'Total of Duty Hours', 'Total Overtime', 'total per day salary',
-        'Total Over time amount', 'Lunch Allow', 'Company Emp. Total salary',
-      ],
-      1
-    );
-    r += 1;
-
-    const sumSal = (list) => list.reduce(
-      (a, w) => {
-        const st = ensureWStat(w);
-        return {
-          extHrs: round2(a.extHrs + st.extHrs),
-          extSalary: round2(a.extSalary + st.extSalary),
-          dutyHrs: round2(a.dutyHrs + st.dutyHrs),
-          otHrs: round2(a.otHrs + st.otHrs),
-          dutySalary: round2(a.dutySalary + st.dutySalary),
-          otSalary: round2(a.otSalary + st.otSalary),
-          lunchAllow: round2(a.lunchAllow + st.lunchAllow),
-          compTotal: round2(a.compTotal + st.compTotalSalary),
-        };
-      },
-      { extHrs: 0, extSalary: 0, dutyHrs: 0, otHrs: 0, dutySalary: 0, otSalary: 0, lunchAllow: 0, compTotal: 0 }
-    );
-
-    const writeGroup = (groupName, list) => {
-      list.forEach((w, idx) => {
-        const st = ensureWStat(w);
-        setRow(
-          ws,
-          r,
-          [
-            idx === 0 ? groupName : '', w.name,
-            st.extHrs, st.extSalary, st.dutyHrs, st.otHrs,
-            st.dutySalary, st.otSalary, st.lunchAllow, st.compTotalSalary,
-          ],
-          1,
-          { z: [null, null, NUM2, NUM2, NUM2, NUM2, NUM2, NUM2, NUM2, NUM2] }
-        );
-        r += 1;
-      });
-      const g = sumSal(list);
-      setRow(
-        ws,
-        r,
-        [`${groupName} Total`, '', g.extHrs, g.extSalary, g.dutyHrs, g.otHrs, g.dutySalary, g.otSalary, g.lunchAllow, g.compTotal],
-        1,
-        { z: [null, null, NUM2, NUM2, NUM2, NUM2, NUM2, NUM2, NUM2, NUM2] }
-      );
-      r += 1;
-      return g;
-    };
-
-    const g1 = writeGroup('Group1', companyWorkers);
-    const g2 = writeGroup('Ext. Manpower', contractWorkers);
-    setRow(
-      ws,
-      r,
-      [
-        'Grand Total', '',
-        round2(g1.extHrs + g2.extHrs), round2(g1.extSalary + g2.extSalary),
-        round2(g1.dutyHrs + g2.dutyHrs), round2(g1.otHrs + g2.otHrs),
-        round2(g1.dutySalary + g2.dutySalary), round2(g1.otSalary + g2.otSalary),
-        round2(g1.lunchAllow + g2.lunchAllow), round2(g1.compTotal + g2.compTotal),
-      ],
-      1,
-      { z: [null, null, NUM2, NUM2, NUM2, NUM2, NUM2, NUM2, NUM2, NUM2] }
-    );
-    return r + 1;
-  }
-
-  function writeManHoursBlock(ws, startR) {
-    let r = startR;
-    setCell(ws, r, 1, 'Man Hours');
-    setCell(ws, r, 6, spec.periodLabel);
-    r += 1;
-    setRow(
-      ws,
-      r,
-      [
-        'company', 'Total Ext. Manpower Hours', 'Total Duty Hours', 'Overtime Hours',
-        'Total Per day salary', 'Total Over time amount', 'Lunch Allowance',
-        'Total Ext. Manpower salary', 'Company Emp. Total salary', 'Total Other Expense',
-      ],
-      1
-    );
-    r += 1;
-    const gt = { extHrs: 0, dutyHrs: 0, otHrs: 0, perDay: 0, otSal: 0, lunch: 0, extSal: 0, compSal: 0, oe: 0 };
-    for (const sr of siteRows) {
-      setRow(
-        ws,
-        r,
-        [sr.site, sr.extHrs, sr.dutyHrs, sr.otHrs, sr.perDaySalary, sr.otSalary, sr.lunchAllow, sr.extSalary, sr.compTotalSalary, sr.otherExp],
-        1,
-        { z: [null, NUM2, NUM2, NUM2, NUM2, NUM2, NUM2, NUM2, NUM2, NUM2] }
-      );
-      gt.extHrs += sr.extHrs;
-      gt.dutyHrs += sr.dutyHrs;
-      gt.otHrs += sr.otHrs;
-      gt.perDay += sr.perDaySalary;
-      gt.otSal += sr.otSalary;
-      gt.lunch += sr.lunchAllow;
-      gt.extSal += sr.extSalary;
-      gt.compSal += sr.compTotalSalary;
-      gt.oe += sr.otherExp;
+      sumTotalH += totalShiftH; sumLunchH += lunchH; sumDutyH += dy; sumOtH += ot;
+      sumDaySal += daySal; sumOtAmt += otAmt; sumLunchAllow += lunchAmt;
+      sumExtH += extH; sumExtSal += extSal; sumCompSal += compSal; sumOtherExp += oe;
       r += 1;
     }
-    setRow(
-      ws,
-      r,
-      [
-        'Grand Total', round2(gt.extHrs), round2(gt.dutyHrs), round2(gt.otHrs),
-        round2(gt.perDay), round2(gt.otSal), round2(gt.lunch),
-        round2(gt.extSal), round2(gt.compSal), round2(gt.oe),
-      ],
-      1,
-      { z: [null, NUM2, NUM2, NUM2, NUM2, NUM2, NUM2, NUM2, NUM2, NUM2] }
-    );
-    return r + 1;
+
+    const lastR = Math.max(3, r - 1);
+    ws.getCell(r, 2).value = 'GRAND TOTAL';
+    styleRange(ws, r, 1, r, 21, { bg: CLR.limeTotal, fnt: font({ bold: true, size: 10.5 }), align: { vertical: 'middle' }, border: THIN_BORDER });
+    [
+      [9, sumTotalH], [10, sumLunchH], [11, sumDutyH], [12, sumOtH],
+      [14, sumDaySal], [15, sumOtAmt], [16, sumLunchAllow],
+      [17, sumExtH], [18, sumExtSal], [19, sumCompSal], [20, sumOtherExp],
+    ].forEach(([ci, val]) => {
+      const col = colLetter(ci);
+      const cell = ws.getCell(r, ci);
+      cell.value = r > 3 ? { formula: `SUM(${col}3:${col}${lastR})`, result: round2(val) } : round2(val);
+      cell.numFmt = NUM2;
+      cell.alignment = { horizontal: 'right', vertical: 'middle' };
+    });
+    ws.getRow(r).height = 22;
+
+    setCols(ws, [6, 28, 12, 11, 16, 24, 8, 8, 11, 8, 11, 10, 14, 14, 15, 11, 16, 17, 17, 13, 24]);
   }
 
   // ═══════════════════════════════════════════════════════════════════════════
-  // SHEET 3: PIVOT TABLE
+  // SHEET 3: PIVOT TABLE (Tab: RED)
   // ═══════════════════════════════════════════════════════════════════════════
   {
-    const ws = {};
-    merge(ws, 0, 1, 0, 10);
-    setCell(ws, 0, 1, `AL TABA TECHNICAL SERVICES L.L.C — PIVOT SUMMARY (${spec.periodLabel})`);
-    let r = 2;
+    const ws = wb.addWorksheet('PIVOT TABLE', {
+      properties: { tabColor: { argb: 'FFFF0000' } },
+      views: [{ showGridLines: true }],
+    });
+
+    ws.mergeCells(1, 2, 1, 11);
+    ws.getCell(1, 2).value = `AL TABA TECHNICAL SERVICES L.L.C — PIVOT SUMMARY (${spec.periodLabel})`;
+    styleRange(ws, 1, 2, 1, 11, { bg: CLR.skyIce, fnt: font({ size: 14, bold: true, color: CLR.navyDeep }), align: { horizontal: 'center', vertical: 'middle' }, border: THIN_BORDER });
+    ws.getRow(1).height = 28;
+
+    let r = 3;
     r = writeTimeSheetBlock(ws, r) + 2;
     r = writeSalaryBlock(ws, r) + 2;
     r = writeManHoursBlock(ws, r) + 2;
 
-    // Section 4: Transport calculation (STATUS × date × site headcount pivot)
-    setCell(ws, r, 1, 'Transport calculation');
-    setCell(ws, r, 6, spec.periodLabel);
-    r += 1;
+    // Transport calculation (STATUS × date × site)
     const trSites = [...new Set(records.map((rec) => rec.site || 'Unassigned Site'))].sort((a, b) => a.localeCompare(b));
-    setRow(ws, r, ['STATUS', 'date', ...trSites, 'Grand Total'], 1);
+    const endCol = Math.max(11, 3 + trSites.length + 1);
+    ws.mergeCells(r, 2, r, Math.min(endCol, 8));
+    ws.getCell(r, 2).value = 'Transport calculation';
+    styleRange(ws, r, 2, r, Math.min(endCol, 8), { bg: CLR.yellow, fnt: font({ size: 14, bold: true, color: CLR.navyDeep }), align: { horizontal: 'center', vertical: 'middle' }, border: THIN_BORDER });
+    ws.mergeCells(r, 9, r, endCol);
+    ws.getCell(r, 9).value = spec.periodLabel;
+    styleRange(ws, r, 9, r, endCol, { bg: CLR.yellow, fnt: font({ size: 11, bold: true, color: CLR.navyDeep }), align: { horizontal: 'center', vertical: 'middle' }, border: THIN_BORDER });
+    ws.getRow(r).height = 24;
+    r += 1;
+
+    ['STATUS', 'date', ...trSites, 'Grand Total'].forEach((h, i) => {
+      const c = ws.getCell(r, 2 + i);
+      c.value = h; c.fill = fill(CLR.hdrBlue); c.font = font({ bold: true });
+      c.alignment = { horizontal: 'center', vertical: 'middle', wrapText: true }; c.border = THIN_BORDER;
+    });
+    ws.getRow(r).height = 24;
     r += 1;
 
     const trMap = {};
@@ -1212,408 +1324,485 @@ export function buildMasterWorkbook(XLSX, spec, data) {
     }
     const trRows = Object.values(trMap).sort((a, b) => (a.status !== b.status ? a.status.localeCompare(b.status) : a.date.localeCompare(b.date)));
     const trColTotals = Object.fromEntries(trSites.map((s) => [s, 0]));
-    let trGrandTotal = 0;
-    let prevStatus = '';
-    for (const tr of trRows) {
-      const rowVals = [tr.status !== prevStatus ? tr.status : '', tr.date];
-      prevStatus = tr.status;
-      for (const s of trSites) {
-        const cnt = tr.counts[s] || 0;
-        trColTotals[s] += cnt;
-        rowVals.push(cnt || '');
-      }
-      rowVals.push(tr.total);
-      trGrandTotal += tr.total;
-      setRow(ws, r, rowVals, 1);
+    let trGrand = 0, prevSt = '';
+    const trStart = r;
+    trRows.forEach((tr, idx) => {
+      const bg = idx % 2 === 0 ? CLR.white : CLR.iceAlt;
+      const stCell = ws.getCell(r, 2);
+      stCell.value = tr.status !== prevSt ? tr.status : ''; stCell.fill = fill(CLR.mint); stCell.font = font({ bold: true }); stCell.border = THIN_BORDER;
+      prevSt = tr.status;
+      const dCell = ws.getCell(r, 3);
+      dCell.value = tr.date; dCell.fill = fill(bg); dCell.font = font({}); dCell.border = THIN_BORDER; dCell.alignment = { horizontal: 'center' };
+      trSites.forEach((s, si) => {
+        const cnt = tr.counts[s] || 0; trColTotals[s] += cnt;
+        const c = ws.getCell(r, 4 + si);
+        c.value = cnt || ''; c.fill = fill(bg); c.border = THIN_BORDER; c.numFmt = NUM0; c.alignment = { horizontal: 'center' };
+      });
+      const tc = ws.getCell(r, 4 + trSites.length);
+      tc.value = tr.total; tc.fill = fill(CLR.noWorkBlue); tc.font = font({ bold: true }); tc.border = THIN_BORDER; tc.numFmt = NUM0; tc.alignment = { horizontal: 'center' };
+      trGrand += tr.total;
+      ws.getRow(r).height = 18;
       r += 1;
-    }
-    setRow(ws, r, ['Grand Total', '', ...trSites.map((s) => trColTotals[s]), trGrandTotal], 1);
+    });
 
-    const maxCol = Math.max(11, 2 + trSites.length + 1);
-    finalizeSheet(ws, r, maxCol, [4, 20, 28, 16, 16, 16, 16, 16, 16, 16, 18, ...trSites.map(() => 18)]);
-    XLSX.utils.book_append_sheet(wb, ws, 'PIVOT TABLE');
+    ws.mergeCells(r, 2, r, 3); ws.getCell(r, 2).value = 'Grand Total';
+    styleRange(ws, r, 2, r, 3, { bg: CLR.limeTotal, fnt: font({ bold: true }), border: THIN_BORDER });
+    [...trSites.map((s) => trColTotals[s]), trGrand].forEach((v, i) => {
+      const col = colLetter(4 + i);
+      const c = ws.getCell(r, 4 + i);
+      c.value = r > trStart ? { formula: `SUM(${col}${trStart}:${col}${r - 1})`, result: v } : v;
+      c.fill = fill(CLR.limeTotal); c.font = font({ bold: true }); c.border = THIN_BORDER; c.numFmt = NUM0; c.alignment = { horizontal: 'center' };
+    });
+    ws.getRow(r).height = 21;
+
+    setCols(ws, [3, 18, 28, 15, 15, 15, 15, 15, 15, 15, 18, ...trSites.map(() => 18)]);
   }
 
   // ═══════════════════════════════════════════════════════════════════════════
-  // SHEET 4: Payroll
+  // SHEET 4: Payroll (Tab: LIME GREEN)
   // ═══════════════════════════════════════════════════════════════════════════
   {
-    const ws = {};
-    merge(ws, 0, 1, 0, 18);
-    setCell(ws, 0, 1, `Company Employees Payroll — ${spec.periodLabel}`);
+    const ws = wb.addWorksheet('Payroll', {
+      properties: { tabColor: { argb: 'FF92D050' } },
+      views: [{ showGridLines: true }],
+    });
 
-    let r = 2;
-    r = writeTimeSheetBlock(ws, r, { absentFirst: true }) + 2;
+    ws.mergeCells(2, 2, 4, 10);
+    ws.getCell(2, 2).value = `Company Employees Payroll — ${spec.periodLabel}`;
+    styleRange(ws, 2, 2, 4, 10, { bg: CLR.cyanBanner, fnt: font({ size: 22, bold: true, color: CLR.navyDeep }), align: { horizontal: 'center', vertical: 'middle' }, border: THIN_BORDER });
+    applyOuterBoxBorder(ws, 2, 2, 4, 10);
+    ws.getRow(2).height = 22; ws.getRow(3).height = 22; ws.getRow(4).height = 22;
+
+    let r = 6;
+    r = writeTimeSheetBlock(ws, r, { absentFirst: true, labelBarBg: CLR.orangeHdr, hdrBg: CLR.hdrBlue }) + 2;
 
     const totalNetRounded = round2(payslipRows.reduce((s, p) => s + safeNum(p.pv.netPay), 0));
     const totalGratPeriod = round2(allWorkers.reduce((s, w) => s + ensureWStat(w).gratuityPeriod, 0));
     const totalHousing = round2(payslipRows.reduce((s, p) => s + safeNum(p.pv.housingExpense), 0));
     const totalAaeCharge = round2(payslipRows.reduce((s, p) => s + safeNum(p.pv.luluCharge), 0));
 
-    // Summary KPI box (matching sample Excel Payroll R57..R58)
-    setCell(ws, r, 12, 'Payroll payment (Rounded)');
-    setCell(ws, r, 14, totalNetRounded, { z: NUM2 });
-    setCell(ws, r + 1, 12, 'Period gratuity amount');
-    setCell(ws, r + 1, 14, totalGratPeriod, { z: NUM2 });
-    setCell(ws, r + 2, 12, 'Total Housing Expense');
-    setCell(ws, r + 2, 14, totalHousing, { z: NUM2 });
-    setCell(ws, r + 3, 12, 'AL ANSARI EXCHANGE Charge');
-    setCell(ws, r + 3, 14, totalAaeCharge, { z: NUM2 });
+    [
+      ['Payroll payment (Rounded)', totalNetRounded, CLR.limeTotal],
+      ['Period gratuity amount', totalGratPeriod, CLR.yellow],
+      ['Total Housing Expense', totalHousing, CLR.softLime],
+      ['AL ANSARI EXCHANGE Charge', totalAaeCharge, CLR.skyIce],
+    ].forEach(([lbl, val, vBg], i) => {
+      ws.mergeCells(r + i, 13, r + i, 15);
+      ws.getCell(r + i, 13).value = lbl;
+      styleRange(ws, r + i, 13, r + i, 15, { bg: CLR.navy, fnt: font({ bold: true, color: CLR.white }), align: { vertical: 'middle' }, border: THIN_BORDER });
+      ws.mergeCells(r + i, 16, r + i, 17);
+      ws.getCell(r + i, 16).value = val;
+      styleRange(ws, r + i, 16, r + i, 17, { bg: vBg, fnt: font({ bold: true, size: 11 }), align: { horizontal: 'right', vertical: 'middle' }, border: THIN_BORDER, numFmt: NUM2 });
+      ws.getRow(r + i).height = 21;
+    });
     r += 5;
 
-    // Salary amount table (left) + Payslip Index (right) side-by-side
-    const salStartR = r;
-    setCell(ws, salStartR, 1, 'Salary amount');
-    setCell(ws, salStartR, 6, spec.periodLabel);
-    setCell(ws, salStartR, 13, 'Total days');
-    setCell(ws, salStartR, 15, spec.totalDays, { z: NUM0 });
+    // Side-by-side Salary amount (left B..K) + Payslip Index (right M..T)
+    ws.mergeCells(r, 2, r, 7); ws.getCell(r, 2).value = 'Salary amount';
+    styleRange(ws, r, 2, r, 7, { bg: CLR.yellow, fnt: font({ size: 14, bold: true, color: CLR.navyDeep }), align: { horizontal: 'center', vertical: 'middle' }, border: THIN_BORDER });
+    ws.mergeCells(r, 8, r, 11); ws.getCell(r, 8).value = spec.periodLabel;
+    styleRange(ws, r, 8, r, 11, { bg: CLR.yellow, fnt: font({ size: 11, bold: true, color: CLR.navyDeep }), align: { horizontal: 'center', vertical: 'middle' }, border: THIN_BORDER });
 
-    const hdrR = salStartR + 1;
-    setRow(
-      ws,
-      hdrR,
-      [
-        'employee2', 'employee', 'Total of Duty Hours', 'Total Overtime',
-        'total per day salary', 'Total Over time amount', 'Lunch Allow',
-        'Housing Expense', 'Gratuity / Period', 'Company Emp. Total (incl. Housing)',
-      ],
-      1
-    );
-    setRow(
-      ws,
-      hdrR,
-      ['PAY slip no', 'employee', 'Present', 'Absent', 'Total over time amount', 'Housing', 'Deduction', 'Net Salary (Rounded)'],
-      12
-    );
+    ws.mergeCells(r, 13, r, 18); ws.getCell(r, 13).value = 'Payslip Index (Rounded Net Salary)';
+    styleRange(ws, r, 13, r, 18, { bg: CLR.orangeHdr, fnt: font({ bold: true, size: 12 }), align: { horizontal: 'center', vertical: 'middle' }, border: THIN_BORDER });
+    ws.getCell(r, 19).value = 'Total days';
+    ws.getCell(r, 20).value = spec.totalDays;
+    styleRange(ws, r, 19, r, 20, { bg: CLR.yellow, fnt: font({ bold: true }), align: { horizontal: 'center', vertical: 'middle' }, border: THIN_BORDER });
+    ws.getRow(r).height = 26;
+    r += 1;
 
-    let sr = hdrR + 1;
+    const leftHdr = ['employee2', 'employee', 'Total of Duty Hours', 'Total Overtime', 'total per day salary', 'Total Over time amount', 'Lunch Allow', 'Housing Expense', 'Gratuity / Period', 'Company Total (incl. Housing)'];
+    leftHdr.forEach((h, i) => {
+      const c = ws.getCell(r, 2 + i);
+      c.value = h; c.fill = fill(CLR.hdrBlue); c.font = font({ bold: true, size: 9.5 });
+      c.alignment = { horizontal: 'center', vertical: 'middle', wrapText: true }; c.border = THIN_BORDER;
+    });
+    const rightHdr = ['PAY slip no', 'employee', 'Present', 'Absent', 'OT Amount', 'Housing', 'Deduction', 'Net Salary (Rounded)'];
+    rightHdr.forEach((h, i) => {
+      const c = ws.getCell(r, 13 + i);
+      c.value = h; c.fill = fill(CLR.steelBlue); c.font = font({ bold: true, size: 9.5 });
+      c.alignment = { horizontal: 'center', vertical: 'middle', wrapText: true }; c.border = THIN_BORDER;
+    });
+    ws.getRow(r).height = 30;
+    r += 1;
+
+    const dStart = r;
     let tDutyH = 0, tOtH = 0, tDaySal = 0, tOtAmt = 0, tLunch = 0, tHsg = 0, tGrat = 0, tComp = 0;
+    let tPres = 0, tAbs = 0, tPvOt = 0, tDed = 0;
     payslipRows.forEach((pr, idx) => {
-      const st = pr.stat;
-      const pv = pr.pv;
-      const grp = idx === 0 ? 'Group1' : '';
+      const st = pr.stat, pv = pr.pv;
+      const bg = idx % 2 === 0 ? CLR.skyIce : CLR.white;
       const dispDutyH = st.isContract ? st.extHrs : st.dutyHrs;
       const dispDaySal = st.isContract ? st.extSalary : st.dutySalary;
-      setRow(
-        ws,
-        sr,
-        [
-          st.isContract && idx > 0 && !payslipRows[idx - 1].stat.isContract ? 'Ext. Manpower' : grp,
-          pr.worker.name,
-          dispDutyH, st.otHrs, dispDaySal, st.otSalary, st.lunchAllow,
-          pv.housingExpense, st.gratuityPeriod,
-          st.isContract ? st.extSalary : round2(st.compTotalSalary + pv.housingExpense),
-        ],
-        1,
-        { z: [null, null, NUM2, NUM2, NUM2, NUM2, NUM2, NUM2, NUM2, NUM2] }
-      );
-      setRow(
-        ws,
-        sr,
-        [
-          pr.slipNo, pr.worker.name,
-          st.present + st.extManpowerDays, st.absent,
-          pv.otPay, pv.housingExpense, pv.deduction, pv.netPay,
-        ],
-        12,
-        { z: [NUM0, null, NUM0, NUM0, NUM2, NUM2, NUM2, NUM2] }
-      );
-      tDutyH += dispDutyH;
-      tOtH += st.otHrs;
-      tDaySal += dispDaySal;
-      tOtAmt += st.otSalary;
-      tLunch += st.lunchAllow;
-      tHsg += pv.housingExpense;
-      tGrat += st.gratuityPeriod;
-      tComp += st.isContract ? st.extSalary : st.compTotalSalary + pv.housingExpense;
-      sr += 1;
+      const dispComp = st.isContract ? st.extSalary : round2(st.compTotalSalary + pv.housingExpense);
+
+      const gCell = ws.getCell(r, 2);
+      gCell.value = st.isContract ? 'Ext. Manpower' : 'Group1';
+      gCell.fill = fill(st.isContract ? CLR.sage : CLR.navy);
+      gCell.font = font({ bold: true, color: st.isContract ? CLR.black : CLR.white, size: 9.5 });
+      gCell.alignment = { horizontal: 'center', vertical: 'middle' }; gCell.border = THIN_BORDER;
+
+      const nmL = ws.getCell(r, 3);
+      nmL.value = pr.worker.name; nmL.fill = fill(bg); nmL.font = font({ bold: true }); nmL.border = THIN_BORDER;
+      [dispDutyH, st.otHrs, dispDaySal, st.otSalary, st.lunchAllow, pv.housingExpense, st.gratuityPeriod, dispComp].forEach((v, i) => {
+        const c = ws.getCell(r, 4 + i);
+        c.value = v; c.fill = fill(bg); c.font = font({ bold: i === 7 }); c.border = THIN_BORDER;
+        c.numFmt = NUM2; c.alignment = { horizontal: 'right', vertical: 'middle' };
+      });
+
+      const slNo = ws.getCell(r, 13);
+      slNo.value = pr.slipNo; slNo.fill = fill(CLR.mint); slNo.font = font({ bold: true }); slNo.border = THIN_BORDER; slNo.alignment = { horizontal: 'center' };
+      const nmR = ws.getCell(r, 14);
+      nmR.value = pr.worker.name; nmR.fill = fill(bg); nmR.font = font({ bold: true }); nmR.border = THIN_BORDER;
+      [st.present + st.extManpowerDays, st.absent, pv.otPay, pv.housingExpense, pv.deduction, pv.netPay].forEach((v, i) => {
+        const c = ws.getCell(r, 15 + i);
+        c.value = v; c.fill = fill(i === 5 ? CLR.softLime : bg); c.font = font({ bold: i === 5 }); c.border = THIN_BORDER;
+        c.numFmt = i < 2 ? NUM0 : NUM2; c.alignment = { horizontal: i < 2 ? 'center' : 'right', vertical: 'middle' };
+      });
+
+      tDutyH += dispDutyH; tOtH += st.otHrs; tDaySal += dispDaySal; tOtAmt += st.otSalary;
+      tLunch += st.lunchAllow; tHsg += pv.housingExpense; tGrat += st.gratuityPeriod; tComp += dispComp;
+      tPres += st.present + st.extManpowerDays; tAbs += st.absent; tPvOt += pv.otPay; tDed += pv.deduction;
+      ws.getRow(r).height = 19;
+      r += 1;
     });
 
-    setRow(
-      ws,
-      sr,
-      ['Grand Total', '', round2(tDutyH), round2(tOtH), round2(tDaySal), round2(tOtAmt), round2(tLunch), round2(tHsg), round2(tGrat), round2(tComp)],
-      1,
-      { z: [null, null, NUM2, NUM2, NUM2, NUM2, NUM2, NUM2, NUM2, NUM2] }
-    );
-    const tDed = round2(payslipRows.reduce((s, p) => s + safeNum(p.pv.deduction), 0));
-    const tPresent = payslipRows.reduce((s, p) => s + p.stat.present + p.stat.extManpowerDays, 0);
-    const tAbsent = payslipRows.reduce((s, p) => s + p.stat.absent, 0);
-    const tPvOt = round2(payslipRows.reduce((s, p) => s + safeNum(p.pv.otPay), 0));
-    setRow(ws, sr, ['TOTAL', '', tPresent, tAbsent, tPvOt, round2(tHsg), tDed, totalNetRounded], 12, {
-      z: [null, null, NUM0, NUM0, NUM2, NUM2, NUM2, NUM2],
+    ws.mergeCells(r, 2, r, 3); ws.getCell(r, 2).value = 'Grand Total';
+    styleRange(ws, r, 2, r, 3, { bg: CLR.limeTotal, fnt: font({ bold: true }), border: THIN_BORDER });
+    [tDutyH, tOtH, tDaySal, tOtAmt, tLunch, tHsg, tGrat, tComp].forEach((v, i) => {
+      const col = colLetter(4 + i);
+      const c = ws.getCell(r, 4 + i);
+      c.value = r > dStart ? { formula: `SUM(${col}${dStart}:${col}${r - 1})`, result: round2(v) } : round2(v);
+      c.fill = fill(CLR.limeTotal); c.font = font({ bold: true }); c.border = THIN_BORDER; c.numFmt = NUM2; c.alignment = { horizontal: 'right' };
     });
+    ws.mergeCells(r, 13, r, 14); ws.getCell(r, 13).value = 'TOTAL';
+    styleRange(ws, r, 13, r, 14, { bg: CLR.limeTotal, fnt: font({ bold: true }), border: THIN_BORDER });
+    [tPres, tAbs, tPvOt, tHsg, tDed, totalNetRounded].forEach((v, i) => {
+      const col = colLetter(15 + i);
+      const c = ws.getCell(r, 15 + i);
+      c.value = r > dStart ? { formula: `SUM(${col}${dStart}:${col}${r - 1})`, result: round2(v) } : round2(v);
+      c.fill = fill(CLR.limeTotal); c.font = font({ bold: true }); c.border = THIN_BORDER;
+      c.numFmt = i < 2 ? NUM0 : NUM2; c.alignment = { horizontal: i < 2 ? 'center' : 'right' };
+    });
+    ws.getRow(r).height = 22;
 
-    finalizeSheet(ws, sr, 20, [3, 16, 26, 14, 13, 15, 15, 12, 14, 14, 18, 3, 11, 26, 10, 10, 16, 13, 13, 18]);
-    XLSX.utils.book_append_sheet(wb, ws, 'Payroll');
+    setCols(ws, [3, 16, 26, 13, 12, 14, 14, 12, 13, 13, 17, 3, 10, 26, 9, 9, 13, 12, 12, 16]);
   }
 
   // ═══════════════════════════════════════════════════════════════════════════
-  // SHEET 5: SPS1 (Individual AL TABA Salary Pay Slips — NO blanks, AL ANSARI EXCHANGE)
+  // SHEET 5: SPS1 (Tab: SKY BLUE — Exact AL TABA Pay Slip Cards with Logo)
   // ═══════════════════════════════════════════════════════════════════════════
   {
-    const ws = {};
-    let r = 0;
-    const merges = [];
-    for (const pr of payslipRows) {
+    const ws = wb.addWorksheet('SPS1', {
+      properties: { tabColor: { argb: 'FF00B0F0' } },
+      views: [{ showGridLines: false }],
+      pageSetup: { paperSize: 9, orientation: 'portrait', fitToPage: true, fitToWidth: 1, fitToHeight: 0 },
+    });
+
+    const logoId = assets.logoBuffer ? wb.addImage({ buffer: assets.logoBuffer, extension: 'png' }) : null;
+    let r = 1;
+    payslipRows.forEach((pr, idx) => {
       const pv = pr.pv;
       const w = pr.worker;
-      const blockStart = r;
+      const topR = r;
 
-      // Company Header
-      merge(ws, r, 0, r, 14);
-      setCell(ws, r, 0, 'AL TABA TECHNICAL SERVICES L.L.C');
-      merge(ws, r + 1, 0, r + 1, 14);
-      setCell(ws, r + 1, 0, 'P.O. Box: 410634, Deira Murar Building No. 14, Flat No. 204, Frij Al Murra, Deira Dubai – UAE  |  +971 4 3470252  |  altabadubai@gmail.com');
-      r += 3;
-
-      // Title Row
-      merge(ws, r, 0, r, 9);
-      setCell(ws, r, 0, 'SALARY PAY SLIP');
-      merge(ws, r, 10, r, 12);
-      setCell(ws, r, 10, 'PAY SLIP NO');
-      merge(ws, r, 13, r, 14);
-      setCell(ws, r, 13, pv.paySlipNo || pr.slipNo);
-      r += 2;
-
-      // Employee Meta Rows
-      merge(ws, r, 0, r, 1);
-      setCell(ws, r, 0, 'Name :');
-      merge(ws, r, 2, r, 6);
-      setCell(ws, r, 2, pv.name || w.name);
-      merge(ws, r, 7, r, 8);
-      setCell(ws, r, 7, 'Month :');
-      merge(ws, r, 9, r, 14);
-      setCell(ws, r, 9, spec.periodLabel);
+      // Company header banner (dark navy #17365D)
+      ws.mergeCells(r, 1, r, 11);
+      ws.getCell(r, 1).value = 'AL TABA TECHNICAL SERVICES L.L.C';
+      styleRange(ws, r, 1, r, 11, { bg: CLR.navy, fnt: font({ size: 16, bold: true, color: CLR.white }), align: { horizontal: 'center', vertical: 'middle' } });
+      ws.getRow(r).height = 28;
+      if (logoId != null) {
+        ws.addImage(logoId, { tl: { col: 0.15, row: r - 0.92 }, ext: { width: 42, height: 42 } });
+      }
       r += 1;
 
-      merge(ws, r, 0, r, 1);
-      setCell(ws, r, 0, 'Designation :');
-      merge(ws, r, 2, r, 6);
-      setCell(ws, r, 2, pv.designation || w.designation || '–');
-      setCell(ws, r, 7, 'DOJ :');
-      merge(ws, r, 8, r, 10);
-      setCell(ws, r, 8, pv.doj && pv.doj !== '–' ? pv.doj : '–');
-      setCell(ws, r, 11, 'Absent :');
-      merge(ws, r, 12, r, 14);
-      setCell(ws, r, 12, safeNum(pv.absentDays), { z: NUM0 });
+      ws.mergeCells(r, 1, r, 11);
+      ws.getCell(r, 1).value = 'P.O. Box: 410634, Deira Murar Building No. 14, Flat No. 204, Frij Al Murra, Deira Dubai – UAE  |  +971 4 3470252  |  altabadubai@gmail.com';
+      styleRange(ws, r, 1, r, 11, { bg: CLR.iceAlt, fnt: font({ size: 9, bold: true, color: CLR.navyDeep }), align: { horizontal: 'center', vertical: 'middle', wrapText: true } });
+      ws.getRow(r).height = 20;
       r += 1;
 
-      // Hours summary strip
-      merge(ws, r, 0, r, 2);
-      setCell(ws, r, 0, 'Working Hours');
-      merge(ws, r, 3, r, 4);
-      setCell(ws, r, 3, round2(pv.dutyHrs), { z: NUM2 });
-      merge(ws, r, 5, r, 7);
-      setCell(ws, r, 5, 'Overtime Hours');
-      merge(ws, r, 8, r, 9);
-      setCell(ws, r, 8, round2(pv.otHrs), { z: NUM2 });
-      merge(ws, r, 10, r, 12);
-      setCell(ws, r, 10, 'Leave Days');
-      merge(ws, r, 13, r, 14);
-      setCell(ws, r, 13, safeNum(pv.leaveDays), { z: NUM0 });
+      // Title row
+      ws.mergeCells(r, 1, r, 7);
+      ws.getCell(r, 1).value = 'SALARY PAY SLIP';
+      styleRange(ws, r, 1, r, 7, { bg: CLR.navyMid, fnt: font({ size: 14, bold: true, color: CLR.white }), align: { horizontal: 'center', vertical: 'middle' }, border: THIN_BORDER });
+      ws.mergeCells(r, 8, r, 9);
+      ws.getCell(r, 8).value = 'PAY SLIP NO';
+      styleRange(ws, r, 8, r, 9, { bg: CLR.navy, fnt: font({ size: 10, bold: true, color: CLR.white }), align: { horizontal: 'center', vertical: 'middle' }, border: THIN_BORDER });
+      ws.mergeCells(r, 10, r, 11);
+      ws.getCell(r, 10).value = pv.paySlipNo || pr.slipNo;
+      styleRange(ws, r, 10, r, 11, { bg: CLR.yellow, fnt: font({ size: 12, bold: true, color: CLR.navyDeep }), align: { horizontal: 'center', vertical: 'middle' }, border: THIN_BORDER });
+      ws.getRow(r).height = 24;
       r += 1;
 
-      // Particulars / Amount breakdown (matching website payslip template + Housing in Earnings!)
-      const lineItems = [
-        ['EARNINGS', null, false],
-        ...(pv.isContract ? [['Duty Hours Wage', pv.dutyPay, true]] : []),
-        ['Basic', pv.basic, true],
-        ['Allowance', pv.allowance, true],
-        ['Special Allowance', pv.specialAllow, true],
-        [`Over time (${round2(pv.otHrs)} Hrs)`, pv.otPay, true],
-        ['HOUSING', null, false],
-        ['Housing Expense', pv.housingExpense, true],
-        ['DEDUCTIONS', null, false],
-        ['Deduction', pv.deduction, true],
+      // Name + Month
+      ws.mergeCells(r, 1, r, 2); ws.getCell(r, 1).value = 'Name :';
+      styleRange(ws, r, 1, r, 2, { bg: CLR.navy, fnt: font({ size: 11, bold: true, color: CLR.white }), align: { vertical: 'middle' }, border: THIN_BORDER });
+      ws.mergeCells(r, 3, r, 7); ws.getCell(r, 3).value = pv.name || w.name;
+      styleRange(ws, r, 3, r, 7, { bg: CLR.white, fnt: font({ size: 13, bold: true, color: CLR.navyDeep }), align: { vertical: 'middle' }, border: THIN_BORDER });
+      ws.mergeCells(r, 8, r, 9); ws.getCell(r, 8).value = 'Month :';
+      styleRange(ws, r, 8, r, 9, { bg: CLR.navy, fnt: font({ size: 11, bold: true, color: CLR.white }), align: { horizontal: 'center', vertical: 'middle' }, border: THIN_BORDER });
+      ws.mergeCells(r, 10, r, 11); ws.getCell(r, 10).value = spec.periodLabel;
+      styleRange(ws, r, 10, r, 11, { bg: CLR.skyIce, fnt: font({ size: 11, bold: true, color: CLR.navyDeep }), align: { horizontal: 'center', vertical: 'middle' }, border: THIN_BORDER });
+      ws.getRow(r).height = 24;
+      r += 1;
+
+      // Designation + DOJ + Absent
+      ws.mergeCells(r, 1, r, 2); ws.getCell(r, 1).value = 'Designation :';
+      styleRange(ws, r, 1, r, 2, { bg: CLR.navy, fnt: font({ size: 11, bold: true, color: CLR.white }), align: { vertical: 'middle' }, border: THIN_BORDER });
+      ws.mergeCells(r, 3, r, 5); ws.getCell(r, 3).value = pv.designation || w.designation || '–';
+      styleRange(ws, r, 3, r, 5, { bg: CLR.white, fnt: font({ size: 11.5, bold: true, color: CLR.navyDeep }), align: { vertical: 'middle' }, border: THIN_BORDER });
+      ws.getCell(r, 6).value = 'DOJ :';
+      styleRange(ws, r, 6, r, 6, { bg: CLR.navy, fnt: font({ size: 10, bold: true, color: CLR.white }), align: { horizontal: 'center', vertical: 'middle' }, border: THIN_BORDER });
+      ws.mergeCells(r, 7, r, 8); ws.getCell(r, 7).value = pv.doj && pv.doj !== '–' ? pv.doj : '–';
+      styleRange(ws, r, 7, r, 8, { bg: CLR.white, fnt: font({ size: 11, bold: true, color: CLR.navyDeep }), align: { horizontal: 'center', vertical: 'middle' }, border: THIN_BORDER });
+      ws.getCell(r, 9).value = 'Absent :';
+      styleRange(ws, r, 9, r, 9, { bg: CLR.navy, fnt: font({ size: 10, bold: true, color: CLR.white }), align: { horizontal: 'center', vertical: 'middle' }, border: THIN_BORDER });
+      ws.mergeCells(r, 10, r, 11); ws.getCell(r, 10).value = safeNum(pv.absentDays);
+      styleRange(ws, r, 10, r, 11, { bg: CLR.softPeach, fnt: font({ size: 12, bold: true, color: CLR.black }), align: { horizontal: 'center', vertical: 'middle' }, border: THIN_BORDER, numFmt: NUM0 });
+      ws.getRow(r).height = 23;
+      r += 1;
+
+      // Working / OT / Leave strip
+      ws.mergeCells(r, 1, r, 2); ws.getCell(r, 1).value = 'Working Hrs';
+      ws.mergeCells(r, 3, r, 4); ws.getCell(r, 3).value = round2(pv.dutyHrs);
+      ws.mergeCells(r, 5, r, 6); ws.getCell(r, 5).value = 'Overtime Hrs';
+      ws.getCell(r, 7).value = round2(pv.otHrs);
+      ws.mergeCells(r, 8, r, 9); ws.getCell(r, 8).value = 'Leave Days';
+      ws.mergeCells(r, 10, r, 11); ws.getCell(r, 10).value = safeNum(pv.leaveDays);
+      styleRange(ws, r, 1, r, 2, { bg: CLR.steelBlue, fnt: font({ bold: true }), align: { horizontal: 'center', vertical: 'middle' }, border: THIN_BORDER });
+      styleRange(ws, r, 3, r, 4, { bg: CLR.subtleRow, fnt: font({ bold: true }), align: { horizontal: 'center', vertical: 'middle' }, border: THIN_BORDER, numFmt: NUM2 });
+      styleRange(ws, r, 5, r, 6, { bg: CLR.steelBlue, fnt: font({ bold: true }), align: { horizontal: 'center', vertical: 'middle' }, border: THIN_BORDER });
+      styleRange(ws, r, 7, r, 7, { bg: CLR.subtleRow, fnt: font({ bold: true }), align: { horizontal: 'center', vertical: 'middle' }, border: THIN_BORDER, numFmt: NUM2 });
+      styleRange(ws, r, 8, r, 9, { bg: CLR.steelBlue, fnt: font({ bold: true }), align: { horizontal: 'center', vertical: 'middle' }, border: THIN_BORDER });
+      styleRange(ws, r, 10, r, 11, { bg: CLR.subtleRow, fnt: font({ bold: true }), align: { horizontal: 'center', vertical: 'middle' }, border: THIN_BORDER, numFmt: NUM0 });
+      ws.getRow(r).height = 20;
+      r += 1;
+
+      const items = [
+        ['EARNINGS', null, 'section'],
+        ...(pv.isContract ? [['Duty Hours Wage', pv.dutyPay, 'item']] : []),
+        ['Basic', pv.basic, 'item'],
+        ['Allowance', pv.allowance, 'item'],
+        ['Special Allowance', pv.specialAllow, 'item'],
+        [`Over time (${round2(pv.otHrs)} Hrs)`, pv.otPay, 'item'],
+        ['HOUSING', null, 'section'],
+        ['Housing Expense', pv.housingExpense, 'item'],
+        ['DEDUCTIONS', null, 'section'],
+        ['Deduction', pv.deduction, 'ded'],
       ];
-      for (const [label, amt, isAmt] of lineItems) {
-        merge(ws, r, 0, r, 8);
-        setCell(ws, r, 0, label);
-        if (isAmt) {
-          setCell(ws, r, 9, 'AED.');
-          merge(ws, r, 10, r, 14);
-          setCell(ws, r, 10, round2(amt), { z: NUM2 });
+      for (const [label, amt, kind] of items) {
+        if (kind === 'section') {
+          ws.mergeCells(r, 1, r, 11); ws.getCell(r, 1).value = label;
+          styleRange(ws, r, 1, r, 11, { bg: CLR.skyIce, fnt: font({ bold: true, italic: true, color: CLR.navyDeep }), align: { vertical: 'middle' }, border: THIN_BORDER });
+          ws.getRow(r).height = 18;
+        } else {
+          ws.mergeCells(r, 1, r, 7); ws.getCell(r, 1).value = label;
+          styleRange(ws, r, 1, r, 7, { bg: CLR.navyMid, fnt: font({ bold: true, color: CLR.white }), align: { vertical: 'middle' }, border: THIN_BORDER });
+          ws.getCell(r, 8).value = 'AED.';
+          styleRange(ws, r, 8, r, 8, { bg: CLR.navyMid, fnt: font({ bold: true, color: CLR.white }), align: { horizontal: 'center', vertical: 'middle' }, border: THIN_BORDER });
+          ws.mergeCells(r, 9, r, 11); ws.getCell(r, 9).value = round2(amt);
+          styleRange(ws, r, 9, r, 11, { bg: kind === 'ded' && amt > 0 ? CLR.softPeach : CLR.white, fnt: font({ bold: true, size: 11, color: CLR.navyDeep }), align: { horizontal: 'right', vertical: 'middle' }, border: THIN_BORDER, numFmt: NUM2 });
+          ws.getRow(r).height = 20;
         }
         r += 1;
       }
 
       // Totals strip
-      merge(ws, r, 0, r, 3);
-      setCell(ws, r, 0, 'Total Earnings :');
-      merge(ws, r, 4, r, 5);
-      setCell(ws, r, 4, round2(pv.totalEarnings), { z: NUM2 });
-      merge(ws, r, 6, r, 8);
-      setCell(ws, r, 6, 'Total Deductions :');
-      setCell(ws, r, 9, round2(pv.totalDeductions), { z: NUM2 });
-      merge(ws, r, 10, r, 11);
-      setCell(ws, r, 10, 'Total Salary :');
-      merge(ws, r, 12, r, 14);
-      setCell(ws, r, 12, round2(pv.netPay), { z: NUM2 });
+      ws.mergeCells(r, 1, r, 2); ws.getCell(r, 1).value = 'Total Earnings';
+      styleRange(ws, r, 1, r, 2, { bg: CLR.iceAlt, fnt: font({ bold: true }), align: { horizontal: 'center', vertical: 'middle' }, border: THIN_BORDER });
+      ws.mergeCells(r, 3, r, 4); ws.getCell(r, 3).value = round2(pv.totalEarnings);
+      styleRange(ws, r, 3, r, 4, { bg: CLR.white, fnt: font({ bold: true, size: 11 }), align: { horizontal: 'right', vertical: 'middle' }, border: THIN_BORDER, numFmt: NUM2 });
+      ws.mergeCells(r, 5, r, 6); ws.getCell(r, 5).value = 'Total Deductions';
+      styleRange(ws, r, 5, r, 6, { bg: CLR.iceAlt, fnt: font({ bold: true }), align: { horizontal: 'center', vertical: 'middle' }, border: THIN_BORDER });
+      ws.getCell(r, 7).value = round2(pv.totalDeductions);
+      styleRange(ws, r, 7, r, 7, { bg: CLR.white, fnt: font({ bold: true, size: 11 }), align: { horizontal: 'right', vertical: 'middle' }, border: THIN_BORDER, numFmt: NUM2 });
+      ws.mergeCells(r, 8, r, 9); ws.getCell(r, 8).value = 'Total Salary';
+      styleRange(ws, r, 8, r, 9, { bg: CLR.navy, fnt: font({ bold: true, size: 12, color: CLR.white }), align: { horizontal: 'center', vertical: 'middle' }, border: THIN_BORDER });
+      ws.mergeCells(r, 10, r, 11); ws.getCell(r, 10).value = round2(pv.netPay);
+      styleRange(ws, r, 10, r, 11, { bg: CLR.limeTotal, fnt: font({ bold: true, size: 13.5, color: CLR.navyDeep }), align: { horizontal: 'right', vertical: 'middle' }, border: THIN_BORDER, numFmt: NUM2 });
+      ws.getRow(r).height = 25;
       r += 1;
 
       // Amount in Words
-      merge(ws, r, 0, r, 2);
-      setCell(ws, r, 0, 'Amount in Words :');
-      merge(ws, r, 3, r, 14);
-      setCell(ws, r, 3, numToWords(pv.netPay));
+      ws.mergeCells(r, 1, r, 2); ws.getCell(r, 1).value = 'Amount in Words :';
+      styleRange(ws, r, 1, r, 2, { bg: CLR.skyIce, fnt: font({ bold: true, size: 10.5 }), align: { vertical: 'middle' }, border: THIN_BORDER });
+      ws.mergeCells(r, 3, r, 11); ws.getCell(r, 3).value = numToWords(pv.netPay);
+      styleRange(ws, r, 3, r, 11, { bg: CLR.white, fnt: font({ bold: true, size: 11, color: CLR.navyDeep }), align: { vertical: 'middle', wrapText: true }, border: THIN_BORDER });
+      ws.getRow(r).height = 22;
       r += 1;
 
-      // Paid in | WPS AL ANSARI EXCHANGE | Reference no
-      merge(ws, r, 0, r, 3);
-      setCell(ws, r, 0, `Paid in: ${pv.paidIn || 'Cash / WPS'}`);
-      merge(ws, r, 4, r, 8);
-      const wpsTxt = pv.wpsProvider && pv.wpsProvider !== '–' && !/lulu/i.test(pv.wpsProvider)
-        ? pv.wpsProvider
-        : 'AL ANSARI EXCHANGE';
-      setCell(ws, r, 4, `WPS: ${wpsTxt}`);
-      merge(ws, r, 9, r, 14);
-      setCell(ws, r, 9, `Reference no: ${pv.referenceNo && pv.referenceNo !== '–' ? pv.referenceNo : ''}`);
+      // Payment info bar (AL ANSARI EXCHANGE)
+      const wpsTxt = pv.wpsProvider && pv.wpsProvider !== '–' && !/lulu/i.test(pv.wpsProvider) ? pv.wpsProvider : 'AL ANSARI EXCHANGE';
+      ws.mergeCells(r, 1, r, 3); ws.getCell(r, 1).value = `Paid in: ${pv.paidIn || 'Cash / WPS'}`;
+      ws.mergeCells(r, 4, r, 7); ws.getCell(r, 4).value = `WPS: ${wpsTxt}`;
+      ws.mergeCells(r, 8, r, 11); ws.getCell(r, 8).value = `Reference no: ${pv.referenceNo && pv.referenceNo !== '–' ? pv.referenceNo : ''}`;
+      styleRange(ws, r, 1, r, 11, { bg: CLR.iceAlt, fnt: font({ bold: true, size: 10, color: CLR.navyDeep }), align: { horizontal: 'center', vertical: 'middle' }, border: THIN_BORDER });
+      ws.getRow(r).height = 21;
       r += 1;
 
       // Signatures
-      merge(ws, r, 0, r, 6);
-      setCell(ws, r, 0, 'Manager Signature');
-      merge(ws, r, 7, r, 14);
-      setCell(ws, r, 7, 'Employee Signature');
-      r += 3; // Blank spacer rows between payslips
-      void blockStart;
-    }
-    void merges;
-    finalizeSheet(ws, Math.max(0, r - 1), 14, [10, 10, 10, 10, 10, 10, 10, 10, 10, 8, 10, 10, 10, 10, 10]);
-    XLSX.utils.book_append_sheet(wb, ws, 'SPS1');
+      ws.mergeCells(r, 1, r, 5); ws.getCell(r, 1).value = 'Manager Signature';
+      ws.mergeCells(r, 6, r, 11); ws.getCell(r, 6).value = 'Employee Signature';
+      styleRange(ws, r, 1, r, 11, { bg: CLR.navyMid, fnt: font({ bold: true, color: CLR.white }), align: { horizontal: 'center', vertical: 'middle' }, border: THIN_BORDER });
+      ws.getRow(r).height = 19;
+      r += 1;
+
+      ws.mergeCells(r, 1, r, 5);
+      ws.mergeCells(r, 6, r, 11);
+      styleRange(ws, r, 1, r, 11, { bg: CLR.white, border: THIN_BORDER });
+      ws.getRow(r).height = 30;
+      applyOuterBoxBorder(ws, topR, 1, r, 11);
+
+      // Spacer + page break every 2 payslips
+      r += 2;
+      if ((idx + 1) % 2 === 0 && idx < payslipRows.length - 1) {
+        ws.getRow(r - 1).addPageBreak();
+      }
+    });
+
+    setCols(ws, [10, 10, 11, 11, 10, 10, 11, 9, 10, 12, 12]);
   }
 
   // ═══════════════════════════════════════════════════════════════════════════
-  // SHEET 6: AUTO report (Time Sheet, Salary + AAE Charge, Man Hours, P&L Statement)
+  // SHEET 6: AUTO report (Tab: ORANGE — EXACT P&L + Embedded Turnover Chart)
   // ═══════════════════════════════════════════════════════════════════════════
   {
-    const ws = {};
-    merge(ws, 0, 1, 0, 24);
-    setCell(ws, 0, 1, `AL TABA TECHNICAL SERVICES L.L.C — AUTO REPORT (${spec.periodLabel})`);
+    const ws = wb.addWorksheet('AUTO report', {
+      properties: { tabColor: { argb: 'FFC96009' } },
+      views: [{ showGridLines: true }],
+    });
 
-    let r = 2;
+    ws.mergeCells(1, 2, 1, 21);
+    ws.getCell(1, 2).value = `AL TABA TECHNICAL SERVICES L.L.C — AUTO REPORT (${spec.periodLabel})`;
+    styleRange(ws, 1, 2, 1, 21, { bg: CLR.skyIce, fnt: font({ size: 15, bold: true, color: CLR.navyDeep }), align: { horizontal: 'center', vertical: 'middle' }, border: THIN_BORDER });
+    ws.getRow(1).height = 30;
+
+    let r = 3;
     r = writeTimeSheetBlock(ws, r) + 2;
 
-    // Salary amount (left cols B..K) + AL ANSARI EXCHANGE charge table (right cols N..Q)
     const salStartR = r;
     const salEndR = writeSalaryBlock(ws, salStartR);
 
-    setCell(ws, salStartR, 13, 'Employees Salary — AL ANSARI EXCHANGE (AAE)');
-    const aaeChargeSum = round2(payslipRows.reduce((s, p) => s + safeNum(p.pv.luluCharge), 0));
-    setRow(ws, salStartR + 1, ['Employee', 'AAE Charge', 'Net Salary (Rounded)', 'Total Payment (incl. AAE)'], 13);
+    // Right side: AL ANSARI EXCHANGE (AAE) Charge table
+    ws.mergeCells(salStartR, 13, salStartR, 16);
+    ws.getCell(salStartR, 13).value = 'Employees Salary — AL ANSARI EXCHANGE (AAE)';
+    styleRange(ws, salStartR, 13, salStartR, 16, { bg: CLR.navy, fnt: font({ bold: true, color: CLR.white, size: 11 }), align: { horizontal: 'center', vertical: 'middle' }, border: THIN_BORDER });
+    ['Employee', 'AAE Charge', 'Net Salary (Rounded)', 'Total Payment'].forEach((h, i) => {
+      const c = ws.getCell(salStartR + 1, 13 + i);
+      c.value = h; c.fill = fill(CLR.hdrBlue); c.font = font({ bold: true, size: 9.5 });
+      c.alignment = { horizontal: 'center', vertical: 'middle', wrapText: true }; c.border = THIN_BORDER;
+    });
     let ar = salStartR + 2;
-    let totalAaePayment = 0;
+    const aaeStart = ar;
+    let totalAaeChg = 0, totalAaeNet = 0, totalAaePay = 0;
     for (const pr of payslipRows) {
       if (pr.stat.isContract) continue;
-      const charge = safeNum(pr.pv.luluCharge);
-      const net = safeNum(pr.pv.netPay);
-      const totPay = round2(net + charge);
-      totalAaePayment += totPay;
-      setRow(ws, ar, [pr.worker.name, charge, net, totPay], 13, { z: [null, NUM2, NUM2, NUM2] });
+      const charge = safeNum(pr.pv.luluCharge), net = safeNum(pr.pv.netPay), tot = round2(net + charge);
+      const bg = (ar - aaeStart) % 2 === 0 ? CLR.skyIce : CLR.white;
+      ws.getCell(ar, 13).value = pr.worker.name; ws.getCell(ar, 13).fill = fill(bg); ws.getCell(ar, 13).font = font({ bold: true }); ws.getCell(ar, 13).border = THIN_BORDER;
+      [charge, net, tot].forEach((v, i) => {
+        const c = ws.getCell(ar, 14 + i);
+        c.value = v; c.fill = fill(bg); c.border = THIN_BORDER; c.numFmt = NUM2; c.alignment = { horizontal: 'right' };
+      });
+      totalAaeChg += charge; totalAaeNet += net; totalAaePay += tot;
       ar += 1;
     }
-    setRow(ws, ar, ['Total Payment for AL ANSARI EXCHANGE', aaeChargeSum, round2(totalAaePayment - aaeChargeSum), round2(totalAaePayment)], 13, {
-      z: [null, NUM2, NUM2, NUM2],
+    ws.getCell(ar, 13).value = 'Total Payment for AL ANSARI EXCHANGE';
+    styleRange(ws, ar, 13, ar, 16, { bg: CLR.limeTotal, fnt: font({ bold: true }), border: THIN_BORDER });
+    [totalAaeChg, totalAaeNet, totalAaePay].forEach((v, i) => {
+      const col = colLetter(14 + i);
+      const c = ws.getCell(ar, 14 + i);
+      c.value = ar > aaeStart ? { formula: `SUM(${col}${aaeStart}:${col}${ar - 1})`, result: round2(v) } : round2(v);
+      c.numFmt = NUM2; c.alignment = { horizontal: 'right' };
     });
 
-    // Man Hours (left cols B..K) + Income & Expense Statement (right cols N..V)
+    // Man Hours (left B..K) + Monthly Income & expense statement (right M..U)
     const mhStartR = Math.max(salEndR, ar + 1) + 2;
     const mhEndR = writeManHoursBlock(ws, mhStartR);
 
-    merge(ws, mhStartR, 13, mhStartR, 21);
-    setCell(ws, mhStartR, 13, spec.mode === 'month' ? 'Monthly Income & expense statement' : `Income & expense statement (${spec.periodLabel})`);
-    setRow(
-      ws,
-      mhStartR + 1,
-      [
-        'Site Name',
-        'Total Ext. Manpower salary',
-        'Company Emp. Total salary',
-        'other Expense',
-        'Sponsor Work expense',
-        'Total Expense',
-        'Invoice amount',
-        'Balance',
-        'Profit %',
-      ],
-      13
-    );
-    let pr = mhStartR + 2;
-    const gtPnl = { extSal: 0, compSal: 0, otherExp: 0, sponsorExp: 0, totalExp: 0, invoice: 0, balance: 0 };
-    for (const sr of siteRows) {
-      setRow(
-        ws,
-        pr,
-        [
-          sr.site,
-          sr.extSalary,
-          sr.compTotalSalary,
-          sr.otherExp,
-          sr.sponsorExp,
-          sr.totalExpense,
-          sr.invoiceAmount,
-          sr.balance,
-          sr.profitFrac,
-        ],
-        13,
-        { z: [null, NUM2, NUM2, NUM2, NUM2, NUM2, NUM2, NUM2, PCT2] }
-      );
-      gtPnl.extSal += sr.extSalary;
-      gtPnl.compSal += sr.compTotalSalary;
-      gtPnl.otherExp += sr.otherExp;
-      gtPnl.sponsorExp += sr.sponsorExp;
-      gtPnl.totalExp += sr.totalExpense;
-      gtPnl.invoice += sr.invoiceAmount;
-      gtPnl.balance += sr.balance;
-      pr += 1;
-    }
-    const gtProfitFrac = gtPnl.invoice > 0 ? gtPnl.balance / gtPnl.invoice : 0;
-    setRow(
-      ws,
-      pr,
-      [
-        'Grand Total',
-        round2(gtPnl.extSal),
-        round2(gtPnl.compSal),
-        round2(gtPnl.otherExp),
-        round2(gtPnl.sponsorExp),
-        round2(gtPnl.totalExp),
-        round2(gtPnl.invoice),
-        round2(gtPnl.balance),
-        gtProfitFrac,
-      ],
-      13,
-      { z: [null, NUM2, NUM2, NUM2, NUM2, NUM2, NUM2, NUM2, PCT2] }
-    );
+    ws.mergeCells(mhStartR, 13, mhStartR, 21);
+    ws.getCell(mhStartR, 13).value = spec.mode === 'month' ? 'Monthly Income & expense statement' : `Income & expense statement (${spec.periodLabel})`;
+    styleRange(ws, mhStartR, 13, mhStartR, 21, { bg: CLR.softLime, fnt: font({ bold: true, size: 13, color: CLR.navyDeep }), align: { horizontal: 'center', vertical: 'middle' }, border: THIN_BORDER });
+    const pnlHdrs = [
+      'Site Name', 'Total Ext. Manpower salary', 'Company Emp. Total salary', 'other Expense',
+      'Sponsor Work expense', 'Total Expense', 'Invoice amount', 'Balance', 'Profit %',
+    ];
+    pnlHdrs.forEach((h, i) => {
+      const c = ws.getCell(mhStartR + 1, 13 + i);
+      c.value = h;
+      c.fill = fill(i === 6 ? CLR.greenInvoice : i === 7 ? CLR.yellow : CLR.hdrBlue);
+      c.font = font({ bold: true, size: 9.5 });
+      c.alignment = { horizontal: 'center', vertical: 'middle', wrapText: true }; c.border = THIN_BORDER;
+    });
 
-    // Note on Other Expense breakdown
-    const noteR = Math.max(mhEndR, pr + 1) + 1;
+    let prRow = mhStartR + 2;
+    const pStart = prRow;
+    const gtPnl = { extSal: 0, compSal: 0, otherExp: 0, sponsorExp: 0, totalExp: 0, invoice: 0, balance: 0 };
+    siteRows.forEach((sr, idx) => {
+      const bg = idx % 2 === 0 ? CLR.white : CLR.subtleRow;
+      ws.getCell(prRow, 13).value = sr.site;
+      ws.getCell(prRow, 13).fill = fill(bg); ws.getCell(prRow, 13).font = font({ bold: true }); ws.getCell(prRow, 13).border = THIN_BORDER;
+      [sr.extSalary, sr.compTotalSalary, sr.otherExp, sr.sponsorExp, sr.totalExpense, sr.invoiceAmount, sr.balance, sr.profitFrac].forEach((v, i) => {
+        const c = ws.getCell(prRow, 14 + i);
+        if (i === 4) c.value = { formula: `SUM(N${prRow}:Q${prRow})`, result: v };
+        else if (i === 6) c.value = { formula: `S${prRow}-R${prRow}`, result: v };
+        else if (i === 7) c.value = { formula: `IF(S${prRow}>0,T${prRow}/S${prRow},0)`, result: v };
+        else c.value = v;
+        c.fill = fill(i === 5 ? 'FFE2EFDA' : i === 6 ? CLR.softYellow : bg);
+        c.font = font({ bold: i >= 4 });
+        c.border = THIN_BORDER;
+        c.numFmt = i === 7 ? PCT2 : NUM2;
+        c.alignment = { horizontal: 'right', vertical: 'middle' };
+      });
+      gtPnl.extSal += sr.extSalary; gtPnl.compSal += sr.compTotalSalary; gtPnl.otherExp += sr.otherExp;
+      gtPnl.sponsorExp += sr.sponsorExp; gtPnl.totalExp += sr.totalExpense; gtPnl.invoice += sr.invoiceAmount; gtPnl.balance += sr.balance;
+      prRow += 1;
+    });
+
+    const gtProfitFrac = gtPnl.invoice > 0 ? gtPnl.balance / gtPnl.invoice : 0;
+    ws.getCell(prRow, 13).value = 'Grand Total';
+    styleRange(ws, prRow, 13, prRow, 21, { bg: CLR.pinkGrand, fnt: font({ bold: true, size: 10.5 }), border: THIN_BORDER });
+    [
+      [14, gtPnl.extSal], [15, gtPnl.compSal], [16, gtPnl.otherExp], [17, gtPnl.sponsorExp],
+      [18, gtPnl.totalExp], [19, gtPnl.invoice], [20, gtPnl.balance],
+    ].forEach(([ci, val]) => {
+      const col = colLetter(ci);
+      const c = ws.getCell(prRow, ci);
+      c.value = prRow > pStart ? { formula: `SUM(${col}${pStart}:${col}${prRow - 1})`, result: round2(val) } : round2(val);
+      c.numFmt = NUM2; c.alignment = { horizontal: 'right', vertical: 'middle' };
+    });
+    const profC = ws.getCell(prRow, 21);
+    profC.value = { formula: `IF(S${prRow}>0,T${prRow}/S${prRow},0)`, result: gtProfitFrac };
+    profC.numFmt = PCT2; profC.alignment = { horizontal: 'right', vertical: 'middle' };
+    ws.getRow(prRow).height = 23;
+
+    const noteR = prRow + 1;
     const sumGratInPnl = round2(siteRows.reduce((s, x) => s + x.gratuityPeriod, 0));
     const sumHsgInPnl = round2(siteRows.reduce((s, x) => s + x.housingExp, 0));
-    merge(ws, noteR, 13, noteR, 21);
-    setCell(
-      ws,
-      noteR,
-      13,
-      `Note: "other Expense" includes ROV + Transport overhead, Housing Expense (AED ${sumHsgInPnl.toFixed(2)}), and UAE Gratuity accrual (AED ${sumGratInPnl.toFixed(2)}).`
-    );
+    ws.mergeCells(noteR, 13, noteR, 21);
+    ws.getCell(noteR, 13).value = `Note: "other Expense" includes ROV + Transport overhead, Housing Expense (AED ${sumHsgInPnl.toFixed(2)}), and UAE Gratuity accrual (AED ${sumGratInPnl.toFixed(2)}).`;
+    styleRange(ws, noteR, 13, noteR, 21, { bg: CLR.subtleRow, fnt: font({ italic: true, size: 9.5, color: CLR.navy }), align: { vertical: 'middle', wrapText: true }, border: THIN_BORDER });
+    ws.getRow(noteR).height = 20;
 
-    finalizeSheet(
-      ws,
-      noteR,
-      21,
-      [3, 18, 28, 16, 16, 15, 14, 15, 16, 13, 18, 3, 3, 26, 18, 18, 14, 15, 15, 15, 14, 11]
-    );
-    XLSX.utils.book_append_sheet(wb, ws, 'AUTO report');
+    // Embed crisp Turnover Chart right underneath the P&L statement (matching client's AUTO report!)
+    const chartPng = assets.turnoverChartBuffer ?? (await renderTurnoverChartPng(siteRows, gtPnl, spec.periodLabel));
+    if (chartPng) {
+      const chartId = wb.addImage({ buffer: chartPng, extension: 'png' });
+      ws.addImage(chartId, {
+        tl: { col: 12, row: noteR + 1 },
+        ext: { width: 920, height: 410 },
+      });
+    }
+    void mhEndR;
+    setCols(ws, [3, 18, 28, 15, 15, 14, 13, 14, 15, 13, 17, 3, 25, 17, 17, 14, 14, 15, 15, 14, 11]);
   }
 
   return wb;
 }
 
 /**
- * Fetches live data from the backend for any period (Weekly / Monthly / Yearly / Custom range)
- * and triggers an immediate browser download of the 6-sheet Excel master workbook.
+ * Fetches live data and downloads the styled 6-sheet Master Excel workbook (with Logo + Turnover Chart).
  */
 export async function generateMonthlyMasterExcel(options = {}) {
   const spec = resolvePeriodSpec(options);
@@ -1623,7 +1812,7 @@ export async function generateMonthlyMasterExcel(options = {}) {
     ? [`${spec.year}-${spec.month}`]
     : buildMonthsInRange(spec.start, spec.end);
 
-  const [ovRes, attRes, anRes, compRes, ovResults, XLSX] = await Promise.all([
+  const [ovRes, attRes, anRes, compRes, ovResults, logoBuffer, ExcelJSMod] = await Promise.all([
     api.overview(spec.year, spec.mode === 'month' ? spec.month : '', today),
     api.attendanceDetails(spec.start, spec.end, today),
     api.analytics(spec.start, spec.end, today),
@@ -1636,29 +1825,47 @@ export async function generateMonthlyMasterExcel(options = {}) {
           .catch(() => [ym, {}]);
       })
     ),
-    import('xlsx'),
+    fetchLogoBuffer(),
+    import('exceljs'),
   ]);
 
+  const ExcelJS = ExcelJSMod.default || ExcelJSMod;
   const payslipOverridesByMonth = {};
-  for (const [ym, map] of ovResults) {
-    payslipOverridesByMonth[ym] = map;
-  }
-
+  for (const [ym, map] of ovResults) payslipOverridesByMonth[ym] = map;
   const companiesList = Array.isArray(compRes) ? compRes : (compRes?.companies || []);
 
-  const wb = buildMasterWorkbook(XLSX, spec, {
-    ovWorkers: ovRes?.rows || [],
-    anWorkers: anRes?.workers || [],
-    anRecords: anRes?.records || [],
-    attWorkers: attRes?.workers || [],
-    companies: companiesList,
-    shiftConfig: ovRes?.shiftConfig || anRes?.shiftConfig || {},
-    incomeExpenseByMonth: anRes?.incomeExpenseByMonth || {},
-    housingOverridesByMonth: anRes?.housingOverridesByMonth || {},
-    payslipOverridesByMonth,
-    activeMonths: anRes?.activeMonths || monthsToFetchOverrides,
-  });
+  const wb = await buildMasterWorkbook(
+    ExcelJS,
+    spec,
+    {
+      ovWorkers: ovRes?.rows || [],
+      anWorkers: anRes?.workers || [],
+      anRecords: anRes?.records || [],
+      attWorkers: attRes?.workers || [],
+      companies: companiesList,
+      shiftConfig: ovRes?.shiftConfig || anRes?.shiftConfig || {},
+      incomeExpenseByMonth: anRes?.incomeExpenseByMonth || {},
+      housingOverridesByMonth: anRes?.housingOverridesByMonth || {},
+      payslipOverridesByMonth,
+      activeMonths: anRes?.activeMonths || monthsToFetchOverrides,
+    },
+    { logoBuffer }
+  );
 
-  XLSX.writeFile(wb, spec.fileName, { bookType: 'xlsx' });
-  return { fileName: spec.fileName, sheetNames: wb.SheetNames };
+  const buffer = await wb.xlsx.writeBuffer();
+  const blob = new Blob([buffer], {
+    type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+  });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = spec.fileName;
+  document.body.appendChild(a);
+  a.click();
+  setTimeout(() => {
+    a.remove();
+    URL.revokeObjectURL(url);
+  }, 1500);
+
+  return { fileName: spec.fileName, sheetNames: wb.worksheets.map((s) => s.name) };
 }

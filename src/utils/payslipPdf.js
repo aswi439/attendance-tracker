@@ -141,45 +141,61 @@ export function drawPayslipPage(doc, assets, w, monthLabel, year, mp = 1, isFirs
   const x = (px) => px * P;
   const y = (px) => px * P;
 
-  const NAVY = [10, 34, 89];
-  const ROYAL = [12, 68, 168];
-  const SLATE_NAVY = [42, 66, 112];
+  const NAVY = [6, 22, 64];
+  const ROYAL = [10, 62, 162];
+  const SLATE_NAVY = [18, 42, 92];
   const WHITE = [255, 255, 255];
 
   // ── 1. Month Pill (empty right box: x = 592..696, y = 152..193) ──
   doc.setTextColor(...NAVY);
   setFont('bold');
-  doc.setFontSize(9.2);
-  doc.text(periodText, x(644), y(172.5), { align: 'center', baseline: 'middle', maxWidth: x(100) });
+  doc.setFontSize(10.8);
+  const mText = String(periodText);
+  if (doc.getTextWidth(mText) > x(98)) doc.setFontSize(9.5);
+  doc.text(mText, x(644), y(172.5), { align: 'center', baseline: 'middle', maxWidth: x(102) });
   if (pv.paySlipNo) {
-    doc.setTextColor(...SLATE_NAVY);
+    doc.setTextColor(...NAVY);
     setFont('bold');
-    doc.setFontSize(7.5);
+    doc.setFontSize(9.0);
     doc.text(`PAY SLIP NO: ${pv.paySlipNo}`, x(644), y(141), { align: 'center', baseline: 'middle' });
   }
 
   // ── 2. Employee Info Strip (y = 207..274; label ends y = 234 -> empty slot midpoint y = 254) ──
+  doc.setTextColor(...NAVY);
   setFont('bold');
   const rawName = String(pv.name || '—');
-  doc.setFontSize(10);
-  const nameFontSize = doc.getTextWidth(rawName) > x(160) ? 8.4 : 10;
+  let nameFontSize = 12.2;
   doc.setFontSize(nameFontSize);
-  doc.text(rawName, x(111), y(254), { baseline: 'middle', maxWidth: x(162) });
-
-  doc.setTextColor(...NAVY);
-  setFont('semibold');
-  doc.setFontSize(9.2);
-  doc.text(String(desig), x(355), y(254), { align: 'center', baseline: 'middle', maxWidth: x(138) });
-
-  doc.setTextColor(...NAVY);
-  setFont('semibold');
-  doc.setFontSize(9.2);
-  doc.text(doj, x(483), y(253), { baseline: 'middle', maxWidth: x(84) });
+  while (doc.getTextWidth(rawName) > x(166) && nameFontSize > 9.8) {
+    nameFontSize -= 0.4;
+    doc.setFontSize(nameFontSize);
+  }
+  const nameLines = doc.splitTextToSize(rawName, x(168));
+  const nameY = nameLines.length > 1 ? y(248) : y(255);
+  doc.text(nameLines.slice(0, 2), x(109), nameY, { baseline: 'middle', lineHeightFactor: 1.08 });
 
   doc.setTextColor(...NAVY);
   setFont('bold');
-  doc.setFontSize(11);
-  doc.text(String(absent), x(656), y(253), { align: 'center', baseline: 'middle' });
+  const rawDesig = String(desig || '–');
+  let desigFontSize = 10.8;
+  doc.setFontSize(desigFontSize);
+  while (doc.getTextWidth(rawDesig) > x(138) && desigFontSize > 9.0) {
+    desigFontSize -= 0.4;
+    doc.setFontSize(desigFontSize);
+  }
+  const desigLines = doc.splitTextToSize(rawDesig, x(140));
+  const desigY = desigLines.length > 1 ? y(248) : y(255);
+  doc.text(desigLines.slice(0, 2), x(355), desigY, { align: 'center', baseline: 'middle', lineHeightFactor: 1.08 });
+
+  doc.setTextColor(...NAVY);
+  setFont('bold');
+  doc.setFontSize(10.8);
+  doc.text(String(doj || '–'), x(504), y(255), { align: 'center', baseline: 'middle', maxWidth: x(102) });
+
+  doc.setTextColor(...NAVY);
+  setFont('bold');
+  doc.setFontSize(13.0);
+  doc.text(String(absent), x(656), y(254), { align: 'center', baseline: 'middle' });
 
   // ── 3. Table Columns (Details = 330.5, Rate = 488.5, Amount = 641.0) ──
   const cDet = x(330.5);
@@ -188,14 +204,14 @@ export function drawPayslipPage(doc, assets, w, monthLabel, year, mp = 1, isFirs
 
   const drawRow = (rowY, det, rate, amt, boldAmt = true) => {
     doc.setTextColor(...SLATE_NAVY);
-    setFont('semibold');
-    doc.setFontSize(8.8);
+    setFont('bold');
+    doc.setFontSize(9.5);
     if (det) doc.text(det, cDet, rowY, { align: 'center', baseline: 'middle' });
     if (rate) doc.text(rate, cRate, rowY, { align: 'center', baseline: 'middle' });
 
     doc.setTextColor(...(boldAmt ? NAVY : SLATE_NAVY));
-    setFont(boldAmt ? 'bold' : 'semibold');
-    doc.setFontSize(boldAmt ? 9.2 : 8.8);
+    setFont('bold');
+    doc.setFontSize(boldAmt ? 10.2 : 9.6);
     if (amt) doc.text(amt, cAmt, rowY, { align: 'center', baseline: 'middle' });
   };
 
@@ -232,26 +248,26 @@ export function drawPayslipPage(doc, assets, w, monthLabel, year, mp = 1, isFirs
   drawRow(y(662.5), dedLabel, '–', deduction.toFixed(2), deduction > 0);
 
   // ── 4. Summary Bar (v5 template: box y = 700..765; labels end y = 728 -> value midpoint y = 745.0) ──
-  const rSum = y(745.0);
+  const rSum = y(745.5);
   doc.setTextColor(...NAVY);
   setFont('bold');
-  doc.setFontSize(10.5);
+  doc.setFontSize(11.4);
   doc.text(`AED ${totalEarnings.toFixed(2)}`, x(150), rSum, { align: 'center', baseline: 'middle' });
   doc.text(`AED ${totalDeductions.toFixed(2)}`, x(372), rSum, { align: 'center', baseline: 'middle' });
 
   // Net Salary sits inside deep royal-blue corner panel -> crisp PURE WHITE BOLD
   doc.setTextColor(...WHITE);
   setFont('bold');
-  doc.setFontSize(12);
+  doc.setFontSize(13.2);
   doc.text(`AED ${netSalary.toFixed(2)}`, x(604), rSum, { align: 'center', baseline: 'middle' });
 
   // ── 5. Amount in Words (v5 template: pill y = 781..817 -> center 799.0, label ends at x = 210) ──
   const wordsText = numToWords(netSalary);
   doc.setTextColor(...NAVY);
   setFont('bold');
-  let wordsFontSize = 10.5;
+  let wordsFontSize = 11.0;
   doc.setFontSize(wordsFontSize);
-  while (doc.getTextWidth(wordsText) > x(468) && wordsFontSize > 8.5) {
+  while (doc.getTextWidth(wordsText) > x(468) && wordsFontSize > 8.8) {
     wordsFontSize -= 0.4;
     doc.setFontSize(wordsFontSize);
   }
@@ -261,9 +277,9 @@ export function drawPayslipPage(doc, assets, w, monthLabel, year, mp = 1, isFirs
   const rPay = y(869.5);
   doc.setTextColor(...NAVY);
   setFont('bold');
-  doc.setFontSize(9.5);
+  doc.setFontSize(10.5);
   doc.text(pv.paidIn, x(103), rPay, { baseline: 'middle', maxWidth: x(150) });
-  setFont('semibold');
+  setFont('bold');
   doc.text(pv.wpsProvider === '–' ? 'AL ANSARI EXCHANGE' : pv.wpsProvider, x(322), rPay, { baseline: 'middle', maxWidth: x(150) });
   doc.text(pv.referenceNo, x(551), rPay, { baseline: 'middle', maxWidth: x(135) });
 }

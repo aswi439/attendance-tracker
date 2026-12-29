@@ -886,8 +886,6 @@ export default function Admin({ me, onSignOut, initialTab = 'dashboard' }) {
         onDismissAutoJump={() => setAutoJumpNotice(null)}
       />
 
-      <ShiftConfigManager />
-
       {/* Worker table card with shiny borders realism wrapper */}
       <div ref={workersSectionRef} className="ad-card-wrapper" style={{ scrollMarginTop: '115px' }}>
         <div className="ad-card-border-glow" aria-hidden="true" />

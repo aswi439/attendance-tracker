@@ -904,11 +904,23 @@ app.post('/api/attendance', async (c) => {
   const justMarkedAbsent = status === 'absent' && (!prior || prior.status === 'present');
 
   const shiftCfg = (status === 'present' || (status === 'absent' && leaveType === 'annual')) ? await getShiftConfig(sb) : null;
+  let isSpecialShiftDate = false;
+  if (status === 'present') {
+    const dow = new Date(`${date}T00:00:00Z`).getUTCDay();
+    if (dow === 0 || dow === 6) {
+      isSpecialShiftDate = true;
+    } else if (!validTime(body.timeIn) || !validTime(body.timeOut)) {
+      const { data: holRow } = await sb.from('holidays').select('id').eq('date', date).limit(1);
+      if (holRow && holRow.length > 0) isSpecialShiftDate = true;
+    }
+  }
+  const fallbackStart = isSpecialShiftDate ? '07:00' : (shiftCfg?.shift_start || '07:00');
+  const fallbackEnd = isSpecialShiftDate ? '15:00' : (shiftCfg?.shift_end || '16:00');
   const timeIn = status === 'present'
-    ? (validTime(body.timeIn) ? body.timeIn : (isWeeklyOff ? null : (shiftCfg?.shift_start || '07:00')))
+    ? (validTime(body.timeIn) ? body.timeIn : fallbackStart)
     : null;
   const timeOut = status === 'present'
-    ? (validTime(body.timeOut) ? body.timeOut : (isWeeklyOff ? null : (shiftCfg?.shift_end || '16:00')))
+    ? (validTime(body.timeOut) ? body.timeOut : fallbackEnd)
     : null;
 
   let wageCalc = null;
