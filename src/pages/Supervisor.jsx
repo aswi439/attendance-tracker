@@ -1506,9 +1506,11 @@ function ClockOutModal({ worker, mark, date, shiftConfig, onClose, onSaved }) {
   return (
     <div className="overlay sv-modal-overlay" onClick={onClose}>
       <div className="modal sv-time-modal" onClick={(e) => e.stopPropagation()}>
-        {/* Shiny top glow line & ambient corner blob */}
-        <div className="sv-modal-shine-top" aria-hidden="true" />
-        <div className="sv-modal-glow-blob" aria-hidden="true" />
+        {/* Shiny top glow line & ambient corner blob clipped independently so modal stays overflow: visible */}
+        <div className="sv-modal-fx" aria-hidden="true">
+          <div className="sv-modal-shine-top" />
+          <div className="sv-modal-glow-blob" />
+        </div>
 
         {/* Modal Header */}
         <div className="sv-tmodal-header">
