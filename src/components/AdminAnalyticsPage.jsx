@@ -4,6 +4,7 @@ import { computeWorkerGratuity, getDaysInYearMonth, getMonthEndDateIso } from '.
 import { generateMonthlyMasterPdf } from '../utils/monthlyReportPdf.js';
 import { MAX_CALENDAR_DATE, getCalendarYears } from '../utils/uaeHolidays.js';
 import { TurnoverBarChart, MultiSeriesChart, DonutShareChart, formatMetricValue } from './AnalyticsCharts.jsx';
+import YearSelect from './YearSelect.jsx';
 
 const MONTH_NAMES = [
   'January', 'February', 'March', 'April', 'May', 'June',
@@ -1574,20 +1575,24 @@ export default function AdminAnalyticsPage({ yearsList = [], initialYear, initia
                     <option key={mn} value={pad2(i + 1)}>{mn}</option>
                   ))}
                 </select>
-                <select className="ad-select an-compact-sel" value={selYear} onChange={(e) => setSelYear(e.target.value)} aria-label="Select year">
-                  {yearsOptions.map((y) => (
-                    <option key={y} value={y}>{y}</option>
-                  ))}
-                </select>
+                <YearSelect
+                  value={selYear}
+                  options={yearsOptions}
+                  onChange={(val) => setSelYear(val)}
+                  className="an-compact-sel"
+                  ariaLabel="Select year"
+                />
               </>
             )}
 
             {periodMode === 'year' && (
-              <select className="ad-select an-compact-sel" value={selYear} onChange={(e) => setSelYear(e.target.value)} aria-label="Select year">
-                {yearsOptions.map((y) => (
-                  <option key={y} value={y}>{y}</option>
-                ))}
-              </select>
+              <YearSelect
+                value={selYear}
+                options={yearsOptions}
+                onChange={(val) => setSelYear(val)}
+                className="an-compact-sel"
+                ariaLabel="Select year"
+              />
             )}
 
             {periodMode === 'custom' && (

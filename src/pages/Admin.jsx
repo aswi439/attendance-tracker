@@ -8,6 +8,7 @@ import TeamLanyardRail from '@/components/ui/team-lanyard-rail';
 import { BrandLogoHeader } from '../components/BrandIntro.jsx';
 import AdminExecutiveDashboard from '../components/AdminExecutiveDashboard.jsx';
 import PayslipEditorModal from '../components/PayslipEditorModal.jsx';
+import YearSelect from '../components/YearSelect.jsx';
 import { computeWorkerPayroll, computeWorkerOverhead, computeWorkerGratuity, getWorkerGratuityForPeriod, getMonthEndDateIso, resolvePayslipValues } from '../utils/payrollCalc.js';
 import { generateMonthlyMasterPdf } from '../utils/monthlyReportPdf.js';
 import { getCalendarYears, getUaeHolidaysForYear, MAX_CALENDAR_DATE } from '../utils/uaeHolidays.js';
@@ -904,9 +905,7 @@ export default function Admin({ me, onSignOut, initialTab = 'dashboard' }) {
                   return <option key={m} value={m}>{monthName(m)}</option>;
                 })}
               </select>
-              <select className="ad-select" value={year} onChange={(e) => setYear(e.target.value)}>
-                {years().map((y) => <option key={y} value={y}>{y}</option>)}
-              </select>
+              <YearSelect value={year} options={years()} onChange={(val) => setYear(val)} ariaLabel="Select year" />
               <div className="ad-export-btns" style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
                 {[
                   { label: 'PDF', cls: 'ad-btn-export-pdf', fn: () => downloadWorkersReport('pdf', sorted, monthName(month) || 'Year', year, deptFilter) },
@@ -1128,9 +1127,7 @@ export default function Admin({ me, onSignOut, initialTab = 'dashboard' }) {
                       return <option key={m} value={m}>{monthName(m)}</option>;
                     })}
                   </select>
-                  <select className="ad-select" value={year} onChange={(e) => setYear(e.target.value)}>
-                    {years().map((y) => <option key={y} value={y}>{y}</option>)}
-                  </select>
+                  <YearSelect value={year} options={years()} onChange={(val) => setYear(val)} ariaLabel="Select year" />
                 </div>
                 <div className="ad-export-btns" style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
                   {[
@@ -1427,19 +1424,15 @@ export default function Admin({ me, onSignOut, initialTab = 'dashboard' }) {
                           <option key={i + 1} value={i + 1}>{m}</option>
                         ))}
                       </select>
-                      <select
-                        className="ad-select"
+                      <YearSelect
                         value={payYear}
-                        onChange={e => {
-                          const y = e.target.value;
+                        options={years()}
+                        onChange={(y) => {
                           setPayYear(y);
                           setYear(String(y));
                         }}
-                      >
-                        {years().map(y => (
-                          <option key={y} value={y}>{y}</option>
-                        ))}
-                      </select>
+                        ariaLabel="Select year"
+                      />
                     </div>
 
                     <div className="ad-export-btns" style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>

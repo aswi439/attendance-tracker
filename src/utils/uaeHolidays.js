@@ -3,15 +3,18 @@ export const MAX_CALENDAR_YEAR = 2037;
 export const MAX_CALENDAR_DATE = `${MAX_CALENDAR_YEAR}-12-31`;
 
 /**
- * Returns year options from MAX_CALENDAR_YEAR (2037) down to minYear (default 2024).
+ * Returns year options starting from the active year (2026+) ascending through
+ * MAX_CALENDAR_YEAR (2037), followed by any earlier historical years (e.g. 2025, 2024).
  */
-export function getCalendarYears(minYear = MIN_CALENDAR_YEAR, maxYear = MAX_CALENDAR_YEAR, desc = true) {
+export function getCalendarYears(minYear = MIN_CALENDAR_YEAR, maxYear = MAX_CALENDAR_YEAR, desc = false) {
   const out = [];
   if (desc) {
     for (let y = maxYear; y >= minYear; y--) out.push(y);
-  } else {
-    for (let y = minYear; y <= maxYear; y++) out.push(y);
+    return out;
   }
+  const anchor = Math.min(maxYear, Math.max(minYear, new Date().getFullYear(), 2026));
+  for (let y = anchor; y <= maxYear; y++) out.push(y);
+  for (let y = anchor - 1; y >= minYear; y--) out.push(y);
   return out;
 }
 

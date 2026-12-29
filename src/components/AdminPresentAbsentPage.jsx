@@ -1,7 +1,8 @@
 import React, { useEffect, useMemo, useState, useRef } from 'react';
 import { Link } from 'react-router-dom';
 import { api, todayStr } from '../api.js';
-import { MAX_CALENDAR_DATE, MAX_CALENDAR_YEAR, MIN_CALENDAR_YEAR } from '../utils/uaeHolidays.js';
+import { MAX_CALENDAR_DATE, MAX_CALENDAR_YEAR, MIN_CALENDAR_YEAR, getCalendarYears } from '../utils/uaeHolidays.js';
+import YearSelect from './YearSelect.jsx';
 
 const MONTH_NAMES = [
   '', 'January', 'February', 'March', 'April', 'May', 'June',
@@ -502,9 +503,11 @@ export default function AdminPresentAbsentPage({ yearsList, onAttendanceChanged 
   };
 
   const yearChoices = useMemo(() => {
-    const set = new Set((yearsList || []).map(String));
-    set.add(monthYear);
-    return Array.from(set).sort((a, b) => Number(b) - Number(a));
+    const base = (yearsList?.length ? yearsList : getCalendarYears()).map(String);
+    if (monthYear && !base.includes(String(monthYear))) {
+      return [String(monthYear), ...base];
+    }
+    return base;
   }, [yearsList, monthYear]);
 
   return (
@@ -595,14 +598,13 @@ export default function AdminPresentAbsentPage({ yearsList, onAttendanceChanged 
                   })}
                 </select>
                 <span className="pa-capsule-divider" aria-hidden="true" />
-                <select
-                  className="pa-capsule-select"
+                <YearSelect
                   value={monthYear}
-                  onChange={(e) => setMonthYear(e.target.value)}
-                  aria-label="Select year"
-                >
-                  {yearChoices.map((y) => <option key={y} value={y}>{y}</option>)}
-                </select>
+                  options={yearChoices}
+                  onChange={(val) => setMonthYear(val)}
+                  variant="capsule"
+                  ariaLabel="Select year"
+                />
                 <button type="button" className="pa-capsule-step" onClick={() => shiftPeriod(1)} title="Next month" aria-label="Next month">›</button>
               </div>
             </div>

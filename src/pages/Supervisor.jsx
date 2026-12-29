@@ -1,6 +1,7 @@
 import React, { useEffect, useState, useRef, useCallback, useMemo } from 'react';
 import { api, todayStr, cleanDesignation } from '../api.js';
 import { getCalendarYears, MAX_CALENDAR_DATE } from '../utils/uaeHolidays.js';
+import YearSelect from '../components/YearSelect.jsx';
 import { useTheme, useIntro } from '../App.jsx';
 import { GlassFold } from '@/components/ui/glass-fold';
 import { BrandLogoHeader } from '../components/BrandIntro.jsx';
@@ -399,7 +400,11 @@ export default function Supervisor({ me, onSignOut }) {
             ? `☀️ ${worker.name} marked Sunday Overtime (07:00 – 16:00)`
             : otType === 'holiday'
               ? `🎉 ${worker.name} marked Holiday Overtime (07:00 – 16:00)`
-              : (isLate ? `⏰ ${worker.name} marked late present (07:00 – 16:00)` : `✓ ${worker.name} marked present (07:00 – 16:00)`))
+              : otType === 'full_ot'
+                ? `⚡ ${worker.name} marked Full Day Overtime (07:00 – 16:00)`
+                : (otType === 'weekly_off' || otType === 'saturday')
+                  ? `📅 ${worker.name} marked Saturday / Weekly Off OT (07:00 – 16:00)`
+                  : (isLate ? `⏰ ${worker.name} marked late present (07:00 – 16:00)` : `✓ ${worker.name} marked present (07:00 – 16:00)`))
         : (status === 'no_work'
           ? `⚪ ${worker.name} marked No Work`
           : `✕ ${worker.name} marked absent — ${LEAVES.find((l) => l[0] === leaveType)?.[1] || ''}`);
@@ -468,12 +473,12 @@ export default function Supervisor({ me, onSignOut }) {
     try {
       const bulkTimeIn = shiftConfig?.shift_start || '07:00';
       const bulkTimeOut = shiftConfig?.shift_end || '16:00';
-      const useFullOt = isSpecialDay && dayMode === 'ot';
+      const useFullOt = dayMode === 'ot';
       const bulkOtType = useFullOt
-        ? (isHoliday ? 'holiday' : isSunday ? 'sunday' : 'weekly_off')
+        ? (isHoliday ? 'holiday' : isSunday ? 'sunday' : isSaturday ? 'weekly_off' : 'full_ot')
         : null;
       const bulkNotes = useFullOt
-        ? (isHoliday ? `${todayHoliday?.name || 'Public'} Holiday Overtime` : isSunday ? 'Sunday Overtime' : 'Weekly Off / Saturday OT')
+        ? (isHoliday ? `${todayHoliday?.name || 'Public'} Holiday Overtime` : isSunday ? 'Sunday Overtime' : isSaturday ? 'Weekly Off / Saturday OT' : 'Full Day Overtime')
         : null;
       const responses = await Promise.all(unmarked.map((w) => api.mark({
         workerId: w.id,
@@ -513,7 +518,7 @@ export default function Supervisor({ me, onSignOut }) {
       });
       setMarks((prev) => ({ ...prev, ...m }));
       const otLabel = useFullOt
-        ? (isHoliday ? ' as Holiday Overtime' : isSunday ? ' as Sunday Overtime' : ' as Saturday OT')
+        ? (isHoliday ? ' as Holiday Overtime' : isSunday ? ' as Sunday Overtime' : isSaturday ? ' as Saturday OT' : ' as Full Day Overtime')
         : ' as Normal Shift';
       showToast(`✓ Marked ${unmarked.length} worker${unmarked.length > 1 ? 's' : ''}${otLabel} (${bulkTimeIn} – ${bulkTimeOut})`);
     } catch (e) {
@@ -716,6 +721,12 @@ export default function Supervisor({ me, onSignOut }) {
           <strong>Saturday (Weekly Off)</strong> — Use <strong>Present</strong> for Normal Shift (8h + extra OT) or <strong>OT (Sat)</strong> for Weekly Off OT (company staff keep 8h duty + full worked hrs as OT, no lunch deduction).
         </div>
       )}
+      {!todayHoliday && !isSunday && !isSaturday && dayMode === 'ot' && (
+        <div className="sv-holiday company">
+          <span>⚡</span>
+          <strong>Full Day OT Mode Active</strong> — <strong>Mark all</strong> will log all net worked hours as Overtime (Duty = 0h). Useful when working on a custom holiday or special OT shift.
+        </div>
+      )}
 
       {/* Closed banner */}
       {closed && (
@@ -817,30 +828,28 @@ export default function Supervisor({ me, onSignOut }) {
                   </span>
                 </button>
               )}
-              {isSpecialDay && (
-                <div className="day-mode-toggle" role="group" aria-label="Weekend or holiday calculation mode">
-                  <button
-                    type="button"
-                    className={`day-mode-btn${dayMode === 'normal' ? ' active' : ''}`}
-                    onClick={() => setDayMode('normal')}
-                    title="Mark All as Normal Shift (8h duty + hours past 8h as OT)"
-                  >
-                    Normal Shift
-                  </button>
-                  <button
-                    type="button"
-                    className={`day-mode-btn${dayMode === 'ot' ? ' active is-ot' : ''}`}
-                    onClick={() => setDayMode('ot')}
-                    title={isHoliday ? 'Mark All as Holiday Overtime' : isSunday ? 'Mark All as Sunday Overtime (all net hours as OT)' : 'Mark All as Saturday Weekly-Off OT'}
-                  >
-                    {isHoliday ? 'Full Hol OT' : isSunday ? 'Full Sun OT' : 'Full Sat OT'}
-                  </button>
-                </div>
-              )}
+              <div className="day-mode-toggle" role="group" aria-label="Day calculation mode (Normal Shift vs Full OT)">
+                <button
+                  type="button"
+                  className={`day-mode-btn${dayMode === 'normal' ? ' active' : ''}`}
+                  onClick={() => setDayMode('normal')}
+                  title="Mark All as Normal Shift (8h duty + hours past 8h as OT)"
+                >
+                  Normal Shift
+                </button>
+                <button
+                  type="button"
+                  className={`day-mode-btn${dayMode === 'ot' ? ' active is-ot' : ''}`}
+                  onClick={() => setDayMode('ot')}
+                  title={isHoliday ? 'Mark All as Holiday Overtime' : isSunday ? 'Mark All as Sunday Overtime (all net hours as OT)' : isSaturday ? 'Mark All as Saturday Weekly-Off OT' : 'Mark All as Full Day Overtime (all net hours as OT, Duty = 0h)'}
+                >
+                  {isHoliday ? 'Full Hol OT' : isSunday ? 'Full Sun OT' : isSaturday ? 'Full Sat OT' : 'Full Day OT'}
+                </button>
+              </div>
               <button className="sv-btn sv-btn-primary" onClick={markAllPresent} disabled={anyBusy}>
                 <span className="sv-btn-primary-inner">
-                  {isSpecialDay && dayMode === 'ot'
-                    ? (isHoliday ? 'Mark all OT (Hol)' : isSunday ? 'Mark all OT (Sun)' : 'Mark all OT (Sat)')
+                  {dayMode === 'ot'
+                    ? (isHoliday ? 'Mark all OT (Hol)' : isSunday ? 'Mark all OT (Sun)' : isSaturday ? 'Mark all OT (Sat)' : 'Mark all Full OT')
                     : 'Mark all present'}
                 </span>
               </button>
@@ -936,7 +945,7 @@ export default function Supervisor({ me, onSignOut }) {
                         <div className="sv-time-row">
                           {m.ot_type ? (
                             <span className={`sv-time-badge ot ${m.ot_type === 'holiday' ? 'ot-badge-hol' : 'ot-badge-sun'}`}>
-                              {m.overtime_hours || 0}h {m.ot_type === 'holiday' ? 'Holiday OT' : (m.ot_type === 'weekly_off' || m.ot_type === 'saturday') ? 'Saturday OT' : 'Sunday OT'}
+                              {m.overtime_hours || 0}h {m.ot_type === 'holiday' ? 'Holiday OT' : m.ot_type === 'full_ot' ? 'Full Day OT' : (m.ot_type === 'weekly_off' || m.ot_type === 'saturday') ? 'Saturday OT' : 'Sunday OT'}
                             </span>
                           ) : (
                             Number(m.overtime_hours) > 0 && <span className="sv-time-badge ot">+{m.overtime_hours}h OT</span>
@@ -999,7 +1008,16 @@ export default function Supervisor({ me, onSignOut }) {
                         >
                           OT (Sat)
                         </button>
-                      ) : null}
+                      ) : (
+                        <button
+                          className={m?.status === 'present' && m?.ot_type === 'full_ot' ? 'on-ots' : ''}
+                          onClick={() => !(m?.status === 'present' && m?.ot_type === 'full_ot') && save(w, 'present', null, 'Full Day Overtime', false, 'full_ot')}
+                          disabled={isBusy}
+                          title="Full Day Overtime — All net worked hours count as Overtime (Duty = 0h)"
+                        >
+                          OT (Full)
+                        </button>
+                      )}
                       {m && (
                         <button
                           type="button"
@@ -1063,7 +1081,7 @@ export default function Supervisor({ me, onSignOut }) {
           }));
           setClockingOut(null);
           const otSuffix = res.otType
-            ? `${res.hours.overtime}h ${res.otType === 'holiday' ? 'Holiday OT' : (res.otType === 'weekly_off' || res.otType === 'saturday') ? 'Saturday OT' : 'Sunday OT'}`
+            ? `${res.hours.overtime}h ${res.otType === 'holiday' ? 'Holiday OT' : res.otType === 'full_ot' ? 'Full Day OT' : (res.otType === 'weekly_off' || res.otType === 'saturday') ? 'Saturday OT' : 'Sunday OT'}`
             : `${res.hours.duty}h duty${res.hours.overtime > 0 ? `, +${res.hours.overtime}h OT` : ''}`;
           showToast(`✓ ${clockingOut.worker.name} time updated — ${otSuffix}`);
         }}
@@ -1418,8 +1436,9 @@ function ClockOutModal({ worker, mark, date, shiftConfig, onClose, onSaved }) {
   const [error, setError] = useState('');
   const isSundayOT = otType === 'sunday';
   const isHolidayOT = otType === 'holiday';
+  const isFullDayOT = otType === 'full_ot';
   const isWeeklyOffOT = otType === 'weekly_off' || otType === 'saturday';
-  const isSpecialOT = isSundayOT || isHolidayOT || isWeeklyOffOT;
+  const isSpecialOT = isSundayOT || isHolidayOT || isFullDayOT || isWeeklyOffOT;
 
   async function submit(e) {
     e.preventDefault();
@@ -1520,10 +1539,10 @@ function ClockOutModal({ worker, mark, date, shiftConfig, onClose, onSaved }) {
 
         {isSpecialOT && (
           <div className="sv-special-ot-banner">
-            <span className="sv-special-ot-icon">{isHolidayOT ? '🎉' : isWeeklyOffOT ? '📅' : '☀️'}</span>
+            <span className="sv-special-ot-icon">{isHolidayOT ? '🎉' : isFullDayOT ? '⚡' : isWeeklyOffOT ? '📅' : '☀️'}</span>
             <span>
               <strong>
-                {isHolidayOT ? 'Holiday Overtime' : isWeeklyOffOT ? 'Saturday / Weekly Off OT' : 'Sunday Overtime'} Shift:
+                {isHolidayOT ? 'Holiday Overtime' : isFullDayOT ? 'Full Day Overtime' : isWeeklyOffOT ? 'Saturday / Weekly Off OT' : 'Sunday Overtime'} Shift:
               </strong>{' '}
               {isWeeklyOffOT
                 ? 'Company staff keep 8h duty + all worked hours count as OT (no lunch deduction).'
@@ -1533,7 +1552,7 @@ function ClockOutModal({ worker, mark, date, shiftConfig, onClose, onSaved }) {
         )}
 
         <form onSubmit={submit} className="sv-tmodal-form">
-          {/* Explicit Day / Calculation Mode Selector (Normal Shift vs Full Weekend/Holiday OT) */}
+          {/* Explicit Day / Calculation Mode Selector (Normal Shift vs Full Day/Weekend/Holiday OT) */}
           <div className="sv-day-mode-field">
             <label htmlFor="sv-ot-mode-select" className="sv-tmodal-tc-label">DAY / OT CALCULATION MODE</label>
             <select
@@ -1543,6 +1562,7 @@ function ClockOutModal({ worker, mark, date, shiftConfig, onClose, onSaved }) {
               onChange={(e) => setOtType(e.target.value)}
             >
               <option value="">Normal Shift (8h Duty + extra hours as OT)</option>
+              <option value="full_ot">Full Day OT (All net worked hrs as OT, Duty = 0h)</option>
               <option value="weekly_off">Saturday / Weekly Off OT (8h Duty + all worked hrs OT, no lunch)</option>
               <option value="sunday">Sunday OT (All net worked hrs as OT, Duty = 0h)</option>
               <option value="holiday">Holiday OT (All net worked hrs as OT, Duty = 0h)</option>
@@ -1943,15 +1963,13 @@ function AbsentModal({ worker, current, currentDate, onClose, onSave, onSaveRang
                       <option key={name} value={i}>{name}</option>
                     ))}
                   </select>
-                  <select
-                    className="ad-select al-cal-dropdown al-cal-year-dropdown"
+                  <YearSelect
                     value={calYear}
-                    onChange={(e) => setCalYear(Number(e.target.value))}
-                  >
-                    {getCalendarYears(2024, 2037, false).map((y) => (
-                      <option key={y} value={y}>{y}</option>
-                    ))}
-                  </select>
+                    options={getCalendarYears(2024, 2037)}
+                    onChange={(val) => setCalYear(Number(val))}
+                    className="al-cal-dropdown al-cal-year-dropdown"
+                    ariaLabel="Select leave calendar year"
+                  />
                 </div>
                 <button
                   type="button"

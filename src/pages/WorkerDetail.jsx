@@ -2,6 +2,7 @@ import React, { useEffect, useState, useRef } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { api, formatExperience } from '../api.js';
 import { getCalendarYears } from '../utils/uaeHolidays.js';
+import YearSelect from '../components/YearSelect.jsx';
 import { useTheme, useIntro } from '../App.jsx';
 import Ring from '../Ring.jsx';
 import { GlassFold } from '@/components/ui/glass-fold';
@@ -1012,9 +1013,7 @@ export default function WorkerDetail({ me, onSignOut }) {
           </div>
         </div>
         <div className="ad-header-actions">
-          <select className="ad-select" value={year} onChange={(e) => setYear(e.target.value)}>
-            {years().map((y) => <option key={y} value={y}>{y}</option>)}
-          </select>
+          <YearSelect value={year} options={years()} onChange={(val) => setYear(val)} ariaLabel="Select year" />
         </div>
       </header>
 

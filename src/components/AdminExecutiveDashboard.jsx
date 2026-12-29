@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { todayStr } from '../api.js';
 import { computeWorkerOverhead, getWorkerGratuityForPeriod } from '../utils/payrollCalc.js';
 import { generateMonthlyMasterPdf } from '../utils/monthlyReportPdf.js';
+import YearSelect from './YearSelect.jsx';
 import { getUaeHolidaysForYear } from '../utils/uaeHolidays.js';
 import GradientASCII from './ui/GradientASCII.jsx';
 import GradientWaves from './ui/GradientWaves.jsx';
@@ -764,18 +765,13 @@ export default function AdminExecutiveDashboard({
             </select>
           </div>
 
-          <div className="ad-pill-select-wrap">
-            <select
-              className="ad-pill-select"
-              value={String(year)}
-              onChange={(e) => setYear(e.target.value)}
-              aria-label="Select year"
-            >
-              {yearsList.map((y) => (
-                <option key={y} value={String(y)}>{y}</option>
-              ))}
-            </select>
-          </div>
+          <YearSelect
+            value={String(year)}
+            options={yearsList}
+            onChange={(val) => setYear(val)}
+            variant="pill"
+            ariaLabel="Select year"
+          />
 
           <div className="ad-pill-select-wrap">
             <select

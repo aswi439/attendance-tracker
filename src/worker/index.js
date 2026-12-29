@@ -445,7 +445,7 @@ export function computeDailyMetricsFromWorker(worker, date, timeIn, timeOut, otT
     dutyHrs = isContract ? 0 : workHrs;
     otHrs = totalHrs;
     lunchHrs = 0;
-  } else if (otType === 'sunday' || otType === 'holiday') {
+  } else if (otType === 'sunday' || otType === 'holiday' || otType === 'full_ot') {
     const netHrs = Math.max(0, totalHrs - workerLunch);
     dutyHrs = 0;
     otHrs = netHrs;
@@ -848,6 +848,7 @@ app.get('/api/attendance', async (c) => {
     if (!r.ot_type && r.status === 'present') {
       if (r.notes?.includes('Sunday Overtime')) r.ot_type = 'sunday';
       else if (r.notes?.includes('Holiday Overtime')) r.ot_type = 'holiday';
+      else if (r.notes?.includes('Full Day Overtime') || r.notes?.includes('Full Day OT')) r.ot_type = 'full_ot';
       else if (r.notes?.includes('Weekly Off') || r.notes?.includes('Saturday OT')) r.ot_type = 'weekly_off';
     }
   }
@@ -859,10 +860,11 @@ app.post('/api/attendance', async (c) => {
   const body = await c.req.json();
   const { workerId, date, status } = body;
   const leaveType = status === 'absent' ? (body.leaveType || 'unspecified') : null;
-  const otType = status === 'present' && ['sunday', 'holiday', 'weekly_off', 'saturday'].includes(body.otType) ? body.otType : null;
+  const otType = status === 'present' && ['sunday', 'holiday', 'weekly_off', 'saturday', 'full_ot'].includes(body.otType) ? body.otType : null;
   const isWeeklyOff = otType === 'weekly_off' || otType === 'saturday';
   const defaultNotes = otType === 'sunday' ? 'Sunday Overtime'
     : otType === 'holiday' ? 'Holiday Overtime'
+    : otType === 'full_ot' ? 'Full Day Overtime'
     : isWeeklyOff ? 'Weekly Off / Saturday OT'
     : null;
   const notes = body.notes ? String(body.notes).slice(0, 300) : defaultNotes;
@@ -1314,6 +1316,7 @@ app.post('/api/attendance/clock-out', async (c) => {
   if (!otType && rec.notes) {
     if (rec.notes.includes('Sunday Overtime')) otType = 'sunday';
     else if (rec.notes.includes('Holiday Overtime')) otType = 'holiday';
+    else if (rec.notes.includes('Full Day Overtime') || rec.notes.includes('Full Day OT')) otType = 'full_ot';
     else if (rec.notes.includes('Weekly Off') || rec.notes.includes('Saturday OT')) otType = 'weekly_off';
   }
 
@@ -2594,6 +2597,8 @@ app.get('/api/admin/worker/:id', async (c) => {
     if (!r.ot_type && r.status === 'present') {
       if (r.notes?.includes('Sunday Overtime')) r.ot_type = 'sunday';
       else if (r.notes?.includes('Holiday Overtime')) r.ot_type = 'holiday';
+      else if (r.notes?.includes('Full Day Overtime') || r.notes?.includes('Full Day OT')) r.ot_type = 'full_ot';
+      else if (r.notes?.includes('Weekly Off') || r.notes?.includes('Saturday OT')) r.ot_type = 'weekly_off';
     }
   }
 

@@ -19005,6 +19005,110 @@ html[data-theme="dark"] .sv-day-mode-select,
   border-color: #38bdf8;
   box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.2);
 }
+
+/* Custom scrollable YearSelect (shows ~5-6 years cleanly with scrollbar) */
+.yr-sel-wrap {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+}
+.yr-sel-trigger {
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  cursor: pointer;
+  min-width: 88px;
+  text-align: left;
+  font-variant-numeric: tabular-nums;
+}
+.yr-sel-trigger.yr-sel-pill {
+  padding-right: 30px;
+}
+.yr-sel-trigger.yr-sel-std {
+  padding-right: 28px;
+}
+.yr-sel-trigger.yr-sel-capsule {
+  min-width: 72px;
+  padding-right: 18px;
+}
+.yr-sel-trigger.is-open {
+  border-color: #38bdf8 !important;
+  box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.22);
+}
+.yr-sel-menu {
+  position: fixed;
+  z-index: 9999;
+  max-height: 204px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 5px;
+  border-radius: 14px;
+  background: rgba(15, 23, 42, 0.96);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  border: 1px solid rgba(56, 189, 248, 0.35);
+  box-shadow: 0 18px 42px rgba(2, 6, 23, 0.65), 0 0 0 1px rgba(255, 255, 255, 0.05) inset;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(56, 189, 248, 0.55) transparent;
+}
+.yr-sel-menu::-webkit-scrollbar {
+  width: 6px;
+}
+.yr-sel-menu::-webkit-scrollbar-track {
+  background: transparent;
+}
+.yr-sel-menu::-webkit-scrollbar-thumb {
+  background: rgba(56, 189, 248, 0.5);
+  border-radius: 999px;
+}
+html[data-theme="light"] .yr-sel-menu {
+  background: rgba(255, 255, 255, 0.98);
+  border-color: rgba(14, 165, 233, 0.38);
+  box-shadow: 0 16px 36px rgba(15, 23, 42, 0.18), 0 2px 6px rgba(15, 23, 42, 0.08);
+  scrollbar-color: rgba(2, 132, 199, 0.45) transparent;
+}
+.yr-sel-opt {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 11px;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: #e2e8f0;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+  transition: background 0.12s ease, color 0.12s ease;
+}
+.yr-sel-opt:hover {
+  background: rgba(56, 189, 248, 0.18);
+  color: #ffffff;
+}
+.yr-sel-opt.is-selected {
+  background: linear-gradient(135deg, #0284c7, #0ea5e9);
+  color: #ffffff;
+}
+.yr-sel-check {
+  font-size: 11px;
+  font-weight: 900;
+}
+html[data-theme="light"] .yr-sel-opt {
+  color: #0f172a;
+}
+html[data-theme="light"] .yr-sel-opt:hover {
+  background: #e0f2fe;
+  color: #0369a1;
+}
+html[data-theme="light"] .yr-sel-opt.is-selected {
+  background: linear-gradient(135deg, #0284c7, #0ea5e9);
+  color: #ffffff;
+}
 @media (max-width: 640px) {
   .ad-monthly-pdf-btn {
     height: 36px;
